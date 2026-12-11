@@ -51,6 +51,13 @@ function fake(problem: number, evidence = 0.9, calls: { n: number } = { n: 0 }):
 	};
 }
 
+const spans = () => [{ path: "w.py", from: 1, to: 3 }];
+const stage = (
+	root: string,
+	findings: readonly ReviewedFinding[],
+	options: Parameters<typeof runJevStage>[2],
+) => runJevStage(root, findings, { spansOf: spans, ...options });
+
 describe("jev verdicts", () => {
 	test("uses a dead band and treats thin evidence as uncertain", () => {
 		expect(verdictOf({ problem: 0.9, evidence: 0.9 })).toBe("supports");
@@ -71,12 +78,16 @@ describe("jev packets", () => {
 				finding({ path: "../outside.py" }),
 				finding({ path: "gone.py" }),
 			],
-			() => [],
+			(f) => [{ path: f.path, from: 1, to: 3 }],
 		);
 		expect(built.packets).toHaveLength(1);
-		expect(built.packets[0]?.excerpts[0]?.text).toContain("class W");
+		expect(built.packets[0]?.record.excerpts[0]).toMatchObject({ file: "file-1" });
+		expect(built.packets[0]?.record.excerpts[0]?.text).toContain("class W");
+		expect(JSON.stringify(built.packets[0]?.record)).not.toContain("w.py");
+		expect(JSON.stringify(built.packets[0]?.record)).not.toContain("forwards");
+		expect(built.packets[0]?.truncated).toBe(false);
 		expect(built.skipped).toHaveLength(2);
-		const again = await buildPackets(root, [finding()], () => []);
+		const again = await buildPackets(root, [finding()], () => [{ path: "w.py", from: 1, to: 3 }]);
 		expect(again.packets[0]?.id).toBe(built.packets[0]?.id);
 	});
 });
@@ -85,26 +96,26 @@ describe("jev stage", () => {
 	test("dry run sends nothing; no client is unavailable", async () => {
 		const root = await repo();
 		const calls = { n: 0 };
-		const dry = await runJevStage(root, [finding()], {
+		const dry = await stage(root, [finding()], {
 			client: fake(0.9, 0.9, calls),
 			dryRun: true,
 		});
 		expect(dry).toMatchObject({ state: "dry-run" });
 		expect(calls.n).toBe(0);
-		expect(await runJevStage(root, [finding()], {})).toMatchObject({ state: "unavailable" });
+		expect(await stage(root, [finding()], {})).toMatchObject({ state: "unavailable" });
 	});
 
 	test("returns verdicts and caches by packet hash", async () => {
 		const root = await repo();
 		const cacheDir = join(root, "cache");
 		const calls = { n: 0 };
-		const first = await runJevStage(root, [finding()], { client: fake(0.9, 0.9, calls), cacheDir });
+		const first = await stage(root, [finding()], { client: fake(0.9, 0.9, calls), cacheDir });
 		expect(first).toMatchObject({ state: "complete", usage: { inputTokens: 10 } });
 		expect(first.state === "complete" && first.verdicts[0]).toMatchObject({
 			verdict: "supports",
 			cached: false,
 		});
-		const second = await runJevStage(root, [finding()], {
+		const second = await stage(root, [finding()], {
 			client: fake(0.1, 0.9, calls),
 			cacheDir,
 		});
@@ -122,8 +133,59 @@ describe("jev stage", () => {
 				throw new Error("HTTP 500");
 			},
 		};
-		const result = await runJevStage(root, [finding()], { client: failing });
+		const result = await stage(root, [finding()], { client: failing });
 		expect(result).toMatchObject({ state: "incomplete", reason: "HTTP 500", verdicts: [] });
+	});
+});
+
+describe("jev stage packet fidelity", () => {
+	test("a packet whose code does not fit is answered uncertain without asking the model", async () => {
+		const root = await repo();
+		await writeFile(join(root, "big.py"), `${"x = 1\n".repeat(2000)}`);
+		const calls = { n: 0 };
+		const result = await runJevStage(root, [finding({ path: "big.py" })], {
+			client: fake(0.9, 0.9, calls),
+			spansOf: () => [{ path: "big.py", from: 1, to: 2000 }],
+		});
+		expect(calls.n).toBe(0);
+		expect(result.state === "complete" && result.verdicts[0]).toMatchObject({
+			verdict: "uncertain",
+			problem: null,
+		});
+	});
+
+	test("one request per packet, and a failed or unanswered packet does not lose the others", async () => {
+		const root = await repo();
+		await writeFile(join(root, "v.py"), "def f():\n    return 1\n");
+		const sizes: number[] = [];
+		const client: JevClient = {
+			async ask(packets) {
+				sizes.push(packets.length);
+				const first = packets[0];
+				if (first?.path === "v.py") throw new Error("HTTP 500");
+				return {
+					model: JEV_MODEL,
+					answers: new Map(packets.map((p) => [p.id, { problem: 0.9, evidence: 0.9 }])),
+					usage: { inputTokens: 1, outputTokens: 1, cost: 0 },
+				};
+			},
+		};
+		const result = await runJevStage(root, [finding({ path: "v.py" }), finding()], {
+			client,
+			spansOf: (f) => [{ path: f.path, from: 1, to: 2 }],
+		});
+		expect(sizes).toEqual([1, 1]);
+		expect(result).toMatchObject({ state: "incomplete", reason: "HTTP 500" });
+		expect(result.state === "incomplete" && result.verdicts.map((v) => v.path)).toEqual(["w.py"]);
+		expect(result.state === "incomplete" && result.skipped.join()).toContain(
+			"v.py:1 (request failed)",
+		);
+	});
+
+	test("kinds without a question are listed as skipped", async () => {
+		const root = await repo();
+		const result = await stage(root, [finding({ kind: "aposd.unknown" })], { client: fake(0.9) });
+		expect(result.state === "complete" && result.skipped[0]).toContain("has no Jev question");
 	});
 });
 
@@ -157,7 +219,7 @@ describe("jev http client", () => {
 				apiKey: "k",
 				endpoint: `http://localhost:${server.port}/`,
 			});
-			const result = await runJevStage(root, [finding()], { client });
+			const result = await stage(root, [finding()], { client });
 			expect(result.state === "complete" && result.verdicts[0]?.verdict).toBe("supports");
 			expect(seen[0]?.auth).toBe("Bearer k");
 			expect(seen[0]?.body.model).toBe("typesafe/jev-1.14");
@@ -168,7 +230,7 @@ describe("jev http client", () => {
 					apiKey: "k",
 					endpoint: `http://localhost:${bad.port}/`,
 				});
-				expect(await runJevStage(root, [finding()], { client: broken })).toMatchObject({
+				expect(await stage(root, [finding()], { client: broken })).toMatchObject({
 					state: "incomplete",
 				});
 			} finally {

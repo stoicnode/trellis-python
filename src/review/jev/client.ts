@@ -54,7 +54,7 @@ function requestBody(packets: readonly JevPacket[]): unknown {
 		model: JEV_MODEL,
 		state: {
 			description: "Python design-review packets: finding summary plus source excerpts",
-			records: packets,
+			records: packets.map((packet) => packet.record),
 		},
 		questions,
 	};
@@ -72,6 +72,8 @@ export interface HttpJevOptions {
 	endpoint?: string;
 	fetch?: typeof fetch;
 	retries?: number;
+	/** Per-request limit in milliseconds (default 60,000). */
+	timeoutMs?: number;
 }
 
 export function createHttpJevClient(options: HttpJevOptions): JevClient {
@@ -87,6 +89,7 @@ export function createHttpJevClient(options: HttpJevOptions): JevClient {
 						"Content-Type": "application/json",
 					},
 					body: JSON.stringify(requestBody(packets)),
+					signal: AbortSignal.timeout(options.timeoutMs ?? 60_000),
 				});
 				if (response.ok) return parse(packets, await response.json());
 				const retryable = response.status === 429 || response.status === 529;
@@ -105,9 +108,9 @@ function parse(packets: readonly JevPacket[], json: unknown): JevBatchResult {
 	for (const packet of packets) {
 		const problem = noul.safeParse(parsed.data.answers[`${packet.id}__problem`]);
 		const evidence = noul.safeParse(parsed.data.answers[`${packet.id}__evidence`]);
-		if (!problem.success || !evidence.success)
-			throw new JevError(`Jev response is missing an answer for packet ${packet.id}`);
-		answers.set(packet.id, { problem: problem.data.noul, evidence: evidence.data.noul });
+		// A refused or missing answer leaves this packet out; the stage lists it as skipped.
+		if (problem.success && evidence.success)
+			answers.set(packet.id, { problem: problem.data.noul, evidence: evidence.data.noul });
 	}
 	const usage = parsed.data.usage;
 	return {

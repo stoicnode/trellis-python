@@ -91,6 +91,11 @@ function cloneVerdict(
 			commitsTouchingTogether: nTogether,
 			ratio,
 			files: paths,
+			members: group.members.map((member) => ({
+				path: member.path,
+				startLine: member.range.start.line,
+				endLine: member.range.end.line,
+			})),
 			granularity: "file",
 			...HISTORY_THRESHOLDS,
 		},

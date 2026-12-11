@@ -7,7 +7,7 @@
  */
 export const JEV_MODEL = "typesafe/jev-1.14";
 export const JEV_ENDPOINT = "https://openrouter.ai/api/alpha/decisions";
-export const JEV_RUBRIC_VERSION = "trellis-aposd-jev-v1";
+export const JEV_RUBRIC_VERSION = "trellis-aposd-jev-v2";
 
 export interface NoulQuestion {
 	type: "noul";
@@ -28,7 +28,7 @@ const PROBLEM: Record<string, NoulQuestion> = {
 	"aposd.pass-through-class": {
 		type: "noul",
 		instructions:
-			"This Python class mostly forwards calls to a wrapped object. Does it add no real abstraction (no policy, validation, caching, adaptation of the interface or hiding of the wrapped object), so that it is a thin pass-through whose signatures must be repeated whenever the wrapped object changes?",
+			"The excerpt is one Python class. Does it add no real abstraction (no policy, validation, caching, adaptation of the interface or hiding of the wrapped object), so that it is a thin pass-through whose signatures must be repeated whenever the wrapped object changes?",
 		criteria: {
 			true: "The class only forwards; callers gain nothing over using the wrapped object directly",
 			false: "The class hides, adapts, protects or adds behavior that justifies its existence",
@@ -37,7 +37,7 @@ const PROBLEM: Record<string, NoulQuestion> = {
 	"aposd.pass-through-variable": {
 		type: "noul",
 		instructions:
-			"A parameter is passed through several functions that never use it. Is this a pass-through variable that would be better held in a shared object or context, so that adding or changing it repeatedly touches every function in the chain?",
+			"The excerpts are consecutive functions of a call chain in one module. Is there a parameter that is only passed down through them, never used until the last? If so, is it a pass-through variable that would be better held in a shared object or context, so that adding or changing it repeatedly touches every function in the chain?",
 		criteria: {
 			true: "The parameter is only threaded along; a shared context would remove the repeated edits",
 			false: "The parameter is a natural, explicit input at each step or the chain is incidental",
@@ -46,7 +46,7 @@ const PROBLEM: Record<string, NoulQuestion> = {
 	"aposd.clone-co-change": {
 		type: "noul",
 		instructions:
-			"These files contain similar code and have often changed together. Do the copies encode the same rule, so that a change to one normally needs the same change in the other, making the duplication a maintenance risk?",
+			"These excerpts are similar code regions from different files. Do they implement the same rule, so that a change to one would normally need the same change in the others, making the duplication a maintenance risk?",
 		criteria: {
 			true: "The copies implement one rule and must be kept in sync",
 			false: "The copies are independent or merely similar by coincidence",
