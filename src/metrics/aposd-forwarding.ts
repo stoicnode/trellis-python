@@ -1,0 +1,148 @@
+/** Pass-through methods, forwarding classes and trivial accessors (APOSD "pass-through method"). */
+import type { Finding } from "../contract/index.ts";
+import type { CallableFact, ClassFact } from "../python/aposd-facts.ts";
+import {
+	APOSD_THRESHOLDS,
+	type AposdFile,
+	baseFacts,
+	ownerCounts,
+	ownerFacts,
+} from "./aposd-types.ts";
+
+function isDunder(name: string): boolean {
+	return name.startsWith("__") && name.endsWith("__");
+}
+
+function publicMethods(file: AposdFile, cls: ClassFact): CallableFact[] {
+	return file.facts.callables.filter(
+		(fn) =>
+			fn.classIndex === cls.index &&
+			fn.parentCallable === null &&
+			fn.isPublic &&
+			!isDunder(fn.name),
+	);
+}
+
+function methodFinding(
+	file: AposdFile,
+	fn: CallableFact,
+	counts: ReadonlyMap<string, number>,
+): Finding {
+	const forward = fn.forward;
+	return {
+		kind: "aposd.pass-through-method",
+		path: file.file.path,
+		range: fn.range,
+		summary: `${fn.name} only forwards its parameters to ${forward?.target ?? "another call"}; it adds no behavior of its own`,
+		facts: {
+			...baseFacts(file),
+			...ownerFacts(fn.ownerKey, counts),
+			name: fn.name,
+			target: forward?.target ?? null,
+			delegate: forward?.delegate ?? null,
+			delegateKind: forward?.delegateKind ?? null,
+			addsDefaults: forward?.addsDefaults ?? false,
+			public: fn.isPublic,
+			exemptions: "dunder methods, decorated callables and bare zero-parameter calls are skipped",
+		},
+	};
+}
+
+function classFinding(
+	file: AposdFile,
+	cls: ClassFact,
+	forwarders: readonly CallableFact[],
+	methods: number,
+	dominant: { delegate: string; count: number } | null,
+	counts: ReadonlyMap<string, number>,
+): Finding {
+	return {
+		kind: "aposd.pass-through-class",
+		path: file.file.path,
+		range: cls.range,
+		summary: `${cls.name} has ${forwarders.length} of ${methods} public methods forwarding unchanged${dominant === null ? "" : ` (${dominant.count} to ${dominant.delegate})`}`,
+		facts: {
+			...baseFacts(file),
+			...ownerFacts(cls.ownerKey, counts),
+			forwarders: forwarders.map((fn) => fn.name),
+			publicMethods: methods,
+			dominantDelegate: dominant?.delegate ?? null,
+			dominantDelegateCount: dominant?.count ?? 0,
+			minForwarders: APOSD_THRESHOLDS.classForwarders,
+			delegateShare: APOSD_THRESHOLDS.delegateShare,
+		},
+	};
+}
+
+function accessorFinding(
+	file: AposdFile,
+	cls: ClassFact,
+	pairs: readonly string[],
+	counts: ReadonlyMap<string, number>,
+): Finding {
+	return {
+		kind: "aposd.trivial-accessors",
+		path: file.file.path,
+		range: cls.range,
+		summary: `${cls.name} has ${pairs.length} property getter/setter pairs that only read and assign one attribute`,
+		facts: {
+			...baseFacts(file),
+			...ownerFacts(cls.ownerKey, counts),
+			properties: pairs,
+			minPairs: APOSD_THRESHOLDS.accessorPairs,
+		},
+	};
+}
+
+function dominantDelegate(forwarders: readonly CallableFact[]) {
+	const tally = new Map<string, number>();
+	for (const fn of forwarders)
+		if (fn.forward?.delegateKind === "self-attribute" && fn.forward.delegate !== null)
+			tally.set(fn.forward.delegate, (tally.get(fn.forward.delegate) ?? 0) + 1);
+	const [top] = [...tally.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+	return top === undefined ? null : { delegate: top[0], count: top[1] };
+}
+
+function classLevelFindings(
+	file: AposdFile,
+	cls: ClassFact,
+	counts: ReadonlyMap<string, number>,
+): Finding[] {
+	const findings: Finding[] = [];
+	const methods = publicMethods(file, cls);
+	const forwarders = methods.filter((fn) => fn.forward !== null);
+	const dominant = dominantDelegate(forwarders);
+	const sharedDelegate =
+		dominant !== null &&
+		dominant.count >= 2 &&
+		dominant.count >= methods.length * APOSD_THRESHOLDS.delegateShare;
+	if (forwarders.length >= APOSD_THRESHOLDS.classForwarders || sharedDelegate)
+		findings.push(classFinding(file, cls, forwarders, methods.length, dominant, counts));
+	const pairs = accessorPairs(file.facts.callables.filter((fn) => fn.classIndex === cls.index));
+	if (pairs.length >= APOSD_THRESHOLDS.accessorPairs)
+		findings.push(accessorFinding(file, cls, pairs, counts));
+	return findings;
+}
+
+/** Property names that have both a trivial getter and a trivial setter on one attribute. */
+function accessorPairs(members: readonly CallableFact[]): string[] {
+	const getters = new Map<string, string>();
+	for (const fn of members)
+		if (fn.accessor?.kind === "getter") getters.set(fn.accessor.property, fn.accessor.attribute);
+	const pairs = members.flatMap((fn) =>
+		fn.accessor?.kind === "setter" && getters.get(fn.accessor.property) === fn.accessor.attribute
+			? [fn.accessor.property]
+			: [],
+	);
+	return [...new Set(pairs)].sort();
+}
+
+export function forwardingFindings(file: AposdFile): Finding[] {
+	const counts = ownerCounts(file);
+	return [
+		...file.facts.callables
+			.filter((fn) => fn.forward !== null)
+			.map((fn) => methodFinding(file, fn, counts)),
+		...file.facts.classes.flatMap((cls) => classLevelFindings(file, cls, counts)),
+	];
+}

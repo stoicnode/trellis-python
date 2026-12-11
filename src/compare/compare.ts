@@ -64,10 +64,8 @@ export interface ReportComparison {
 	evidence: EvidenceComparison;
 }
 
-function documentationIdentity(report: AuditReport): string | null {
-	const analysis = carriedAnalyses(report).find(
-		(entry) => entry.provider.id === "trellis.documentation",
-	);
+function advisoryIdentity(report: AuditReport, providerId: string): string | null {
+	const analysis = carriedAnalyses(report).find((entry) => entry.provider.id === providerId);
 	return analysis === undefined
 		? null
 		: JSON.stringify([
@@ -75,6 +73,10 @@ function documentationIdentity(report: AuditReport): string | null {
 				analysis.provider.options,
 				analysis.analysis?.options,
 			]);
+}
+
+function isAposdFinding(finding: AuditReport["findings"][number]): boolean {
+	return finding.kind.startsWith("aposd.");
 }
 
 function isDocumentationFinding(finding: AuditReport["findings"][number]): boolean {
@@ -103,33 +105,48 @@ export function compareReports(
 		isSupportedSchemaVersion(baseline.schemaVersion) &&
 		isSupportedSchemaVersion(current.schemaVersion);
 	const documentationChanged =
-		readable && documentationIdentity(baseline) !== documentationIdentity(current);
-	const adjustedCompatibility = documentationChanged
-		? {
-				...compatibility,
-				caveats: [
-					...compatibility.caveats,
-					{
-						code: "advisory-measurement" as const,
-						message:
-							"documentation detector settings differ; its metric and finding deltas are omitted while the scored index remains comparable",
-					},
-				],
-			}
-		: compatibility;
+		readable &&
+		advisoryIdentity(baseline, "trellis.documentation") !==
+			advisoryIdentity(current, "trellis.documentation");
+	const aposdChanged =
+		readable &&
+		advisoryIdentity(baseline, "trellis.aposd") !== advisoryIdentity(current, "trellis.aposd");
+	const adjustedCompatibility = {
+		...compatibility,
+		caveats: [
+			...compatibility.caveats,
+			...(documentationChanged
+				? [
+						{
+							code: "advisory-measurement" as const,
+							message:
+								"documentation detector settings differ; its metric and finding deltas are omitted while the scored index remains comparable",
+						},
+					]
+				: []),
+			...(aposdChanged
+				? [
+						{
+							code: "advisory-measurement" as const,
+							message:
+								"aposd design-review settings differ; its metric and finding deltas are omitted while the scored index remains comparable",
+						},
+					]
+				: []),
+		],
+	};
 	// Evidence verdicts are only decidable over readable schema versions; an
 	// uninterpretable pair carries its hard refusal and no evidence at all.
 	const evidence = readable ? compareEvidence(baseline, current) : { providers: [] };
 	const sourceInput = readableSourceInput(baseline, current, readable);
 	if (!compatibility.comparable || baseline.score.index === null || current.score.index === null)
 		return { compatibility: adjustedCompatibility, evidence, sourceInput };
+	const comparable = (finding: AuditReport["findings"][number]): boolean =>
+		!(documentationChanged && isDocumentationFinding(finding)) &&
+		!(aposdChanged && isAposdFinding(finding));
 	const findings = compareFindings(
-		documentationChanged
-			? baseline.findings.filter((finding) => !isDocumentationFinding(finding))
-			: baseline.findings,
-		documentationChanged
-			? current.findings.filter((finding) => !isDocumentationFinding(finding))
-			: current.findings,
+		baseline.findings.filter(comparable),
+		current.findings.filter(comparable),
 	);
 	return {
 		compatibility: adjustedCompatibility,
@@ -141,7 +158,9 @@ export function compareReports(
 			delta: current.score.index - baseline.score.index,
 		},
 		metrics: compareMetrics(baseline, current).filter(
-			(metric) => !documentationChanged || !metric.id.startsWith("documentation."),
+			(metric) =>
+				!(documentationChanged && metric.id.startsWith("documentation.")) &&
+				!(aposdChanged && metric.id.startsWith("aposd.")),
 		),
 		findings,
 		explanation: explainComparison(baseline, current, findings),

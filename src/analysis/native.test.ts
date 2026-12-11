@@ -97,6 +97,7 @@ describe("native registry", () => {
 			"trellis.dependency-graph",
 		]);
 		expect(NATIVE_REGISTRY.ordered().map((analyzer) => analyzer.identity.id)).toEqual([
+			"trellis.aposd",
 			"trellis.complexity",
 			"trellis.dependency-graph",
 			"trellis.documentation",

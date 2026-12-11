@@ -1,4 +1,5 @@
 /** Declared native capabilities and metric ownership. */
+import { APOSD_METRICS } from "../metrics/aposd.ts";
 import { GRAPH_POLICY_VERSION } from "../metrics/index.ts";
 import { DUPLICATION_METRICS } from "./duplication-metrics.ts";
 import { nativeAnalyzerIdentity } from "./provenance.ts";
@@ -16,6 +17,7 @@ export const DUPLICATION_NATIVE_OPTIONS = {
 
 /** Supported native analyzer ids, sorted. */
 export const NATIVE_ANALYZER_IDS = [
+	"trellis.aposd",
 	"trellis.complexity",
 	"trellis.dependency-graph",
 	"trellis.documentation",
@@ -24,6 +26,9 @@ export const NATIVE_ANALYZER_IDS = [
 	"trellis.import-cycles",
 	"trellis.safeguards",
 ] as const;
+
+/** Measured analyzers that run only when explicitly enabled; a default audit never carries them. */
+export const OPT_IN_MEASURED_ANALYZER_IDS: readonly string[] = ["trellis.aposd"];
 
 export type NativeAnalyzerId = (typeof NATIVE_ANALYZER_IDS)[number];
 
@@ -98,6 +103,13 @@ const complexityAnalyzer: NativeAnalyzerRegistration = {
 	requires: [],
 };
 
+const aposdAnalyzer: NativeAnalyzerRegistration = {
+	identity: nativeAnalyzerIdentity("trellis.aposd", "shared-parse"),
+	capabilities: ["aposd"],
+	metrics: APOSD_METRICS,
+	requires: [],
+};
+
 const documentationAnalyzer: NativeAnalyzerRegistration = {
 	identity: nativeAnalyzerIdentity("trellis.documentation", "shared-parse"),
 	capabilities: ["documentation"],
@@ -150,6 +162,7 @@ const safeguardsAnalyzer: NativeAnalyzerRegistration = {
 
 /** The audited native registry: every supported analyzer, validated at load. */
 export const NATIVE_REGISTRY: NativeRegistry = buildNativeRegistry([
+	aposdAnalyzer,
 	complexityAnalyzer,
 	documentationAnalyzer,
 	duplicationAnalyzer,

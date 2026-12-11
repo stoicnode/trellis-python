@@ -69,6 +69,22 @@ export function effectiveDocumentationConfig(
 	};
 }
 
+/** Opt-in deterministic APOSD design review (advisory); never a scoring input. */
+export const aposdConfigSchema = z.strictObject({
+	enabled: z.boolean().optional(),
+});
+
+export type AposdConfig = z.infer<typeof aposdConfigSchema>;
+
+export interface EffectiveAposdConfig {
+	enabled: boolean;
+}
+
+/** Off by default: the design review is evidence a team asks for, never an implicit gate. */
+export function effectiveAposdConfig(config: AposdConfig | undefined): EffectiveAposdConfig {
+	return { enabled: config?.enabled ?? false };
+}
+
 /** A metric budget: the run fails when the measured value exceeds `max`. */
 export const metricBudgetSchema = z.strictObject({
 	max: finiteNumberSchema.nonnegative(),
@@ -221,6 +237,7 @@ export type PolicyConfig = z.infer<typeof policyConfigSchema>;
 export const auditConfigSchema = z.strictObject({
 	source: sourceConfigSchema.prefault({}),
 	documentation: documentationConfigSchema.optional(),
+	aposd: aposdConfigSchema.optional(),
 	providers: providerSelectionSchema.prefault({}),
 	policy: policyConfigSchema.prefault({}),
 });

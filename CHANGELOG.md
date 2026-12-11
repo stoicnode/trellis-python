@@ -11,6 +11,12 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 
 ### Added
 
+- Added the opt-in `trellis.aposd` native analysis (`aposd: {enabled: true}` in
+  `trellis.yaml`): deterministic, unscored Python findings for pass-through
+  methods and classes, trivial accessors, shallow-module candidates, exception
+  density, repeated handlers and pass-through variables. No model, no Git;
+  absent from reports unless enabled. See `docs/aposd-review.md`.
+
 - Added an isolated, read-only formula research harness for SCC cycle burden,
   complexity severity, smoother density response, independent executable
   clones and runtime/type-only edge treatment. Its pinned 16-scope artifact

@@ -40,11 +40,15 @@ export {
 } from "./architecture-policy.ts";
 export * from "./clone-evidence.ts";
 export {
+	type AposdConfig,
 	type AuditConfig,
+	aposdConfigSchema,
 	auditConfigSchema,
 	type DocumentationConfig,
 	documentationConfigSchema,
+	type EffectiveAposdConfig,
 	type EffectiveDocumentationConfig,
+	effectiveAposdConfig,
 	effectiveDocumentationConfig,
 	type MetricBudget,
 	metricBudgetSchema,

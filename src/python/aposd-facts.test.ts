@@ -1,0 +1,121 @@
+import { describe, expect, test } from "bun:test";
+import type { LineKind } from "../syntax/types.ts";
+import { pythonAposdFacts } from "./aposd-facts.ts";
+import { parsePython } from "./parser.ts";
+
+function facts(source: string) {
+	const { tree } = parsePython("m.py", source);
+	const lines: LineKind[] = source.split("\n").map(() => "code");
+	return pythonAposdFacts(tree, source, lines);
+}
+
+describe("python aposd facts", () => {
+	test("reads parameter kinds, defaults and annotations", () => {
+		const [fn] = facts(
+			"def f(a, b: int = 1, /, c: 'str' = 'x', *args, k, m: float = 2.0, **kw) -> dict[str, int]:\n    pass\n",
+		).callables;
+		expect(fn?.params.map((p) => [p.name, p.kind, p.hasDefault, p.annotation])).toEqual([
+			["a", "positional", false, null],
+			["b", "positional", true, "int"],
+			["c", "positional", true, "'str'"],
+			["args", "var-positional", false, null],
+			["k", "keyword-only", false, null],
+			["m", "keyword-only", true, "float"],
+			["kw", "var-keyword", false, null],
+		]);
+		expect(fn?.returnAnnotation).toBe("dict[str, int]");
+	});
+
+	test("treats a bare star as the start of keyword-only parameters", () => {
+		const [fn] = facts("def f(a, *, b):\n    pass\n").callables;
+		expect(fn?.params.map((p) => p.kind)).toEqual(["positional", "keyword-only"]);
+	});
+
+	test("derives public surface, nesting and class attributes", () => {
+		const result = facts(
+			[
+				"class Api:",
+				"    limit = 3",
+				"    _hidden = 1",
+				"    def __init__(self):",
+				"        self.name = 'x'",
+				"        self._cache = {}",
+				"        self.count += 1",
+				"    def run(self):",
+				"        def inner():",
+				"            raise KeyError",
+				"        raise mod.Failure('x') from None",
+				"    def _private(self):",
+				"        raise ValueError",
+				"class _Internal:",
+				"    def visible(self):",
+				"        pass",
+				"",
+			].join("\n"),
+		);
+		const byName = Object.fromEntries(result.callables.map((fn) => [fn.name, fn]));
+		expect(byName.run?.isPublic).toBe(true);
+		expect(byName.inner?.isPublic).toBe(false);
+		expect(byName._private?.isPublic).toBe(false);
+		expect(byName.visible?.isPublic).toBe(false);
+		expect(byName.run?.raised).toEqual(["mod.Failure"]);
+		expect(byName.inner?.raised).toEqual(["KeyError"]);
+		expect(byName.inner?.parentCallable).toBe(byName.run?.index ?? -1);
+		expect(result.classes[0]?.attributes).toEqual(["count", "limit", "name"]);
+		expect(result.classes.map((c) => [c.name, c.isPublic])).toEqual([
+			["Api", true],
+			["_Internal", false],
+		]);
+	});
+
+	test("maps call arguments for parameters that are only passed along", () => {
+		const [fn] = facts(
+			"def f(a, b, c, d, e):\n    g(a, b=b)\n    g(*c)\n    g(d + 1)\n    h(e)\n    return e.x\n",
+		).callables;
+		const uses = Object.fromEntries((fn?.paramUses ?? []).map((u) => [u.param, u]));
+		expect(uses.a?.passes).toEqual([
+			{ callee: { kind: "name", name: "g" }, arg: { kind: "positional", index: 0 } },
+		]);
+		expect(uses.b?.passes).toEqual([
+			{ callee: { kind: "name", name: "g" }, arg: { kind: "keyword", name: "b" } },
+		]);
+		expect(uses.c?.passes).toEqual([
+			{ callee: { kind: "name", name: "g" }, arg: { kind: "star" } },
+		]);
+		expect(uses.d?.otherUses).toBe(1);
+		expect(uses.e).toMatchObject({ otherUses: 1 });
+		expect(uses.e?.passes).toHaveLength(1);
+	});
+
+	test("counts uses inside comprehensions, lambdas and nested functions as real uses", () => {
+		const [fn] = facts(
+			"def f(a, b, c):\n    g([a for _ in range(2)])\n    k = lambda: b\n    def inner():\n        return c\n",
+		).callables;
+		expect((fn?.paramUses ?? []).map((u) => [u.param, u.otherUses > 0])).toEqual([
+			["a", true],
+			["b", true],
+			["c", true],
+		]);
+	});
+
+	test("normalizes handlers so the bound name and comments do not matter", () => {
+		const result = facts(
+			[
+				"def f():",
+				"    try:",
+				"        x()",
+				"    except (A, B) as err:",
+				"        log(err)  # note",
+				"    except Exception as other:",
+				"        log(other)",
+				"    except:",
+				"        pass",
+				"",
+			].join("\n"),
+		);
+		const [attempt] = result.tries;
+		expect(attempt?.handlers.map((h) => h.exceptionType)).toEqual(["(A, B)", "Exception", null]);
+		expect(attempt?.handlers[0]?.bodyKey).toBe(attempt?.handlers[1]?.bodyKey ?? "");
+		expect(attempt?.handlers[0]).toMatchObject({ calls: 1, statements: 1 });
+	});
+});

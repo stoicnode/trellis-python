@@ -255,15 +255,24 @@ function assessNewFindings(kind: string, comparison: ReportComparison): PolicyRe
 		status: "pass",
 		reasons: [],
 	};
-	if (
-		kind === "documentation.excessive" &&
-		comparison.compatibility.caveats.some((caveat) => caveat.code === "advisory-measurement")
-	) {
+	const advisoryDiffers = (prefix: string): boolean =>
+		comparison.compatibility.caveats.some(
+			(caveat) => caveat.code === "advisory-measurement" && caveat.message.startsWith(prefix),
+		);
+	if (kind === "documentation.excessive" && advisoryDiffers("documentation")) {
 		result.status = "fail";
 		result.reasons.push({
 			code: "baseline-incompatible",
 			message:
 				"documentation settings differ from the baseline; new documentation findings cannot be compared",
+		});
+		return result;
+	}
+	if (kind.startsWith("aposd.") && advisoryDiffers("aposd")) {
+		result.status = "fail";
+		result.reasons.push({
+			code: "baseline-incompatible",
+			message: "aposd settings differ from the baseline; new aposd findings cannot be compared",
 		});
 		return result;
 	}

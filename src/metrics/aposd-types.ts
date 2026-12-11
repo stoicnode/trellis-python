@@ -1,0 +1,54 @@
+/** Shared shapes for the deterministic APOSD design review (unscored, Python-first). */
+import type { Finding, SourceSet } from "../contract/index.ts";
+import type { PythonAposdFacts } from "../python/aposd-facts.ts";
+import type { PythonFileSyntax } from "../syntax/types.ts";
+
+/** Starting values from the book, tool defaults or judgment. None is calibrated. */
+export const APOSD_THRESHOLDS = {
+	classForwarders: 3,
+	delegateShare: 0.5,
+	accessorPairs: 3,
+	depthMinInterface: 8,
+	depthMinPopulation: 10,
+	depthDecile: 0.1,
+	tryMinCount: 3,
+	triesPer100Sloc: 4,
+	repeatedHandlerFunctions: 3,
+	passThroughIntermediates: 2,
+} as const;
+
+export interface AposdFile {
+	file: PythonFileSyntax;
+	sourceSet: SourceSet;
+	facts: PythonAposdFacts;
+}
+
+/** Owner identity: unique per file, else explicitly ambiguous (compare cannot match it). */
+export function ownerFacts(
+	ownerKey: string,
+	counts: ReadonlyMap<string, number>,
+): {
+	ownerKey: string | null;
+	identityState: "identified" | "ambiguous";
+	identityReason: string | null;
+} {
+	const duplicate = (counts.get(ownerKey) ?? 0) > 1;
+	return {
+		ownerKey: duplicate ? null : ownerKey,
+		identityState: duplicate ? "ambiguous" : "identified",
+		identityReason: duplicate ? "duplicate-owner" : null,
+	};
+}
+
+export function ownerCounts(file: AposdFile): Map<string, number> {
+	const counts = new Map<string, number>();
+	for (const item of [...file.facts.callables, ...file.facts.classes])
+		counts.set(item.ownerKey, (counts.get(item.ownerKey) ?? 0) + 1);
+	return counts;
+}
+
+export function baseFacts(file: AposdFile): { language: "python"; sourceSet: SourceSet } {
+	return { language: "python", sourceSet: file.sourceSet };
+}
+
+export type FindingList = Finding[];
