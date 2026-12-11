@@ -12,6 +12,7 @@ import type { AuditReport, Finding } from "../contract/index.ts";
 import { type ChangedFile, classifyChange, type GateResult, hasDesignNote } from "./gate.ts";
 import { readChange, readRecentCommits } from "./git-diff.ts";
 import { buildLedger, type CommitDiff, type LedgerEntry } from "./ledger.ts";
+import { type RuffEvidence, runRuff } from "./ruff.ts";
 import { type Decision, decide, type Outcome, type Rule, ruleDigest } from "./rules.ts";
 import { DEFAULT_RULES } from "./rules-default.ts";
 
@@ -45,6 +46,8 @@ export interface ReviewResult {
 	ledger: LedgerEntry[] | null;
 	changeItems: ChangeItem[];
 	findings: ReviewedFinding[];
+	/** Unscored Ruff evidence (`--ruff`); never read by the rules or the exit code. */
+	ruff: RuffEvidence | null;
 	/** `module` when every file's share came from history, else `uniform` (no history evidence). */
 	priorityBasis: "commit-share" | "uniform";
 	counts: Record<Outcome, number> & { changeBlocking: number };
@@ -55,6 +58,7 @@ export interface ReviewInputs {
 	change?: { files: readonly ChangedFile[]; text: string };
 	commits?: readonly CommitDiff[];
 	moduleLines?: ReadonlyMap<string, number>;
+	ruff?: RuffEvidence;
 }
 
 const RANK: Record<Outcome, number> = {
@@ -177,6 +181,7 @@ export function reviewReport(report: AuditReport, inputs: ReviewInputs = {}): Re
 		ledger,
 		changeItems: items,
 		findings,
+		ruff: inputs.ruff ?? null,
 		priorityBasis: basis,
 		counts: { ...counts, changeBlocking: items.length },
 	};
@@ -191,6 +196,8 @@ export interface ReviewRunOptions {
 	root?: string;
 	/** Extra text searched for a design note, e.g. the PR body. */
 	bodyPath?: string;
+	/** Also run Ruff (naming, annotations, docstrings, commented-out code) as unscored evidence. */
+	ruff?: boolean;
 }
 
 async function moduleLines(
@@ -223,14 +230,37 @@ export async function runReview(
 		options.configPath === undefined ? undefined : await loadAuditConfigFile(options.configPath);
 	const rules = config?.review?.rules;
 	const root = options.root ?? process.cwd();
-	if (options.base === undefined) return reviewReport(report, rules === undefined ? {} : { rules });
+	const base = rulesInput(rules);
+	if (options.base === undefined) {
+		const paths = report.findings.map((finding) => finding.path);
+		return reviewReport(report, { ...base, ...(await ruffInput(options, root, paths)) });
+	}
 	const change = await readChange(root, options.base);
 	const body = options.bodyPath === undefined ? "" : await readFile(options.bodyPath, "utf8");
 	const commits = await readRecentCommits(root, 200);
 	return reviewReport(report, {
-		...(rules === undefined ? {} : { rules }),
+		...base,
 		change: { files: change.files, text: `${body}\n${change.messages}` },
 		commits,
 		moduleLines: await moduleLines(root, commits),
+		...(await ruffInput(
+			options,
+			root,
+			change.files.map((file) => file.path),
+		)),
 	});
+}
+
+function rulesInput(rules: readonly Rule[] | undefined): ReviewInputs {
+	return rules === undefined ? {} : { rules };
+}
+
+async function ruffInput(
+	options: ReviewRunOptions,
+	root: string,
+	paths: readonly string[],
+): Promise<{ ruff?: RuffEvidence }> {
+	if (options.ruff !== true) return {};
+	const python = [...new Set(paths.filter((path) => path.endsWith(".py")))];
+	return { ruff: await runRuff(root, python) };
 }
