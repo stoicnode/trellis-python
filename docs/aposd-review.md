@@ -107,3 +107,12 @@ plus bounded source excerpts) to Jev 1.14 via OpenRouter and attaches advisory
 verdicts: `supports`, `contradicts` or `uncertain`. Verdicts never change an
 outcome or the exit code. Use `--jev-dry-run` to see exactly what would be sent
 and `--jev-cache <dir>` to reuse answers. This is the only network use in `trellis review`.
+
+`--haiku` (needs `ANTHROPIC_API_KEY`) sends whole modules that have findings to
+Claude Haiku 5.5 and returns advisory findings in four categories (information
+leakage, temporal decomposition, special-general mixture, design it twice). Each
+finding quotes the code it is about and the quote is checked against the source;
+unverifiable findings are dropped after one refill and counted. Modules over about
+60k input tokens are skipped, at most 5 modules per run. `--haiku-dry-run` shows what
+would be sent. Never blocks, never changes the exit code. Together with `--jev`
+this is the only network use in `trellis review`.

@@ -1,8 +1,16 @@
 /** Terminal and markdown renderings of a {@link ReviewResult}. */
 
+import type { HaikuEvidence } from "./haiku/stage.ts";
 import type { JevEvidence } from "./jev/stage.ts";
 import type { ReviewResult } from "./review.ts";
 import type { RuffEvidence } from "./ruff.ts";
+
+function haikuLine(h: HaikuEvidence): string {
+	if (h.state === "unavailable") return `haiku: unavailable (${h.reason})`;
+	if (h.state === "dry-run")
+		return `haiku dry run: ${h.packets.length} modules would be sent to ${h.model} (nothing sent)`;
+	return `haiku ${h.model} (advisory, ${h.state}): ${h.findings.length} verified findings in ${h.files} modules, ${h.unverifiedDropped} dropped for unverifiable quotes${h.reason === undefined ? "" : ` (${h.reason})`}`;
+}
 
 function jevLine(jev: JevEvidence): string {
 	if (jev.state === "unavailable") return `jev: unavailable (${jev.reason})`;
@@ -36,6 +44,10 @@ export function renderReviewTerminal(result: ReviewResult): string {
 		);
 	if (result.ruff !== null) lines.push(ruffLine(result.ruff));
 	if (result.jev !== null) lines.push(jevLine(result.jev));
+	if (result.haiku !== null) lines.push(haikuLine(result.haiku));
+	if (result.haiku?.state === "complete" || result.haiku?.state === "incomplete")
+		for (const f of result.haiku.findings)
+			lines.push(`HAIKU ${f.path}:${f.line} ${f.category}: ${f.explanation}`);
 	if (result.priorityBasis === "uniform")
 		lines.push("priority: uniform (no history evidence in the report)");
 	return `${lines.join("\n")}\n`;
@@ -64,5 +76,6 @@ export function renderReviewMarkdown(result: ReviewResult): string {
 	out.push("", `Priority basis: ${result.priorityBasis}.`);
 	if (result.ruff !== null) out.push("", `Evidence: ${ruffLine(result.ruff)}.`);
 	if (result.jev !== null) out.push("", `Evidence: ${jevLine(result.jev)}.`);
+	if (result.haiku !== null) out.push("", `Evidence: ${haikuLine(result.haiku)}.`);
 	return `${out.join("\n")}\n`;
 }

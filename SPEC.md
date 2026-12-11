@@ -1218,6 +1218,16 @@ packet hash under `--jev-cache`. Verdicts are advisory and uncalibrated: they
 never change an outcome, block or exit code. `--jev-dry-run` builds the packets
 and sends nothing. Without a key the stage is `unavailable`.
 
+`--haiku` (opt-in, §1 amendment) sends whole Python modules that have findings
+(test files excluded; at most 5 files, each under a 60,000-token input cap
+estimated at 3 characters per token, larger ones skipped and listed) to Claude
+Haiku (`claude-haiku-5-5`, Anthropic Messages API, `ANTHROPIC_API_KEY`) for four
+judgment categories: information leakage, temporal decomposition,
+special-general mixture and design-it-twice. A finding survives only if its quote
+is found in the source (whitespace-insensitive); unverified quotes get one bounded
+refill and are otherwise dropped and counted. Output is advisory and never
+changes an outcome or exit code. `--haiku-dry-run` lists what would be sent.
+
 ## 13. Tech stack & conventions
 
 Unchanged from the warren/burrow stack:

@@ -25,6 +25,8 @@ interface ReviewCliOptions {
 	jev?: boolean;
 	jevDryRun?: boolean;
 	jevCache?: string;
+	haiku?: boolean;
+	haikuDryRun?: boolean;
 }
 
 export function registerReview(program: Command): void {
@@ -46,6 +48,11 @@ export function registerReview(program: Command): void {
 		)
 		.option("--jev-dry-run", "build the Jev packets and send nothing")
 		.option("--jev-cache <dir>", "directory caching Jev answers by packet hash")
+		.option(
+			"--haiku",
+			"send modules with findings to Claude Haiku for design review; needs ANTHROPIC_API_KEY",
+		)
+		.option("--haiku-dry-run", "list the modules that would be sent and send nothing")
 		.action(function (this: Command, reportPath: string) {
 			return runReviewCommand(reportPath, this.optsWithGlobals() as ReviewCliOptions);
 		});
@@ -75,6 +82,7 @@ function requestOf(opts: ReviewCliOptions): ReviewRunOptions {
 					},
 				}
 			: {}),
+		...(opts.haiku || opts.haikuDryRun ? { haiku: opts.haikuDryRun ? { dryRun: true } : {} } : {}),
 	};
 }
 

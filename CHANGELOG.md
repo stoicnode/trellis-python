@@ -35,6 +35,10 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
   Jev (`typesafe/jev-1.14`) verdicts on `ask-jev` findings from bounded source
   excerpts, with a dead band and a packet-hash cache. Never blocks or changes an
   outcome. SPEC §1 amended for the opt-in review surface.
+- Added `trellis review --haiku` / `--haiku-dry-run`: opt-in advisory Claude Haiku
+  (`claude-haiku-5-5`) findings (information leakage, temporal decomposition,
+  special-general mixture, design it twice) with quotes verified against the
+  source, a 60k input-token cap and one bounded refill. Never blocks.
 - Changed the exemption ledger: a commit whose message has a `## Design note`
   ends the exempt run, so a module forced into review can be cleared. Reports
   without a commit identity no longer warn.
