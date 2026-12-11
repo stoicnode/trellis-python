@@ -1,5 +1,6 @@
 /** Wires the Haiku stage into a review: client from the environment, the plan from the findings. */
 import type { AuditReport } from "../../contract/index.ts";
+import { findingKey, reportFindingKey } from "../finding-key.ts";
 import type { ReviewResult } from "../review.ts";
 import { createHttpHaikuClient, type HaikuClient } from "./client.ts";
 import { type HaikuEvidence, type HaikuPair, runHaikuStage } from "./stage.ts";
@@ -18,23 +19,25 @@ export function haikuPlan(
 	report: AuditReport,
 	result: ReviewResult,
 ): { pairs: HaikuPair[]; sweep: string[] } {
-	const facts = new Map(
-		report.findings.map((f) => [`${f.kind}|${f.path}|${f.range.start.line}`, f.facts ?? {}]),
-	);
+	const facts = new Map(report.findings.map((f) => [reportFindingKey(f), f.facts ?? {}]));
 	const pairs: HaikuPair[] = [];
+	const seenPairs = new Set<string>();
 	const sweep = new Set<string>();
 	for (const finding of result.findings) {
 		if (finding.outcome === "dismiss" || isTestPath(finding.path)) continue;
-		const f = facts.get(`${finding.kind}|${finding.path}|${finding.line}`) ?? {};
+		const f = facts.get(findingKey(finding)) ?? {};
 		const other = f.other;
 		if (finding.kind === "aposd.co-change-without-import" && typeof other === "string") {
-			if (!isTestPath(other))
+			const pairKey = [finding.path, other].sort().join("\0");
+			if (!isTestPath(other) && !seenPairs.has(pairKey)) {
+				seenPairs.add(pairKey);
 				pairs.push({
 					a: finding.path,
 					b: other,
 					sharedCommits: Number(f.sharedCommits) || 0,
 					degreePercent: Math.round((Number(f.couplingDegree) || 0) * 100),
 				});
+			}
 			continue;
 		}
 		sweep.add(finding.path);

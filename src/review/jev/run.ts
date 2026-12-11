@@ -1,5 +1,6 @@
 /** Wires the Jev stage into a review: client from the environment, clone members as extra files. */
 import type { AuditReport, Finding } from "../../contract/index.ts";
+import { findingKey, reportFindingKey } from "../finding-key.ts";
 import type { ReviewResult } from "../review.ts";
 import { createHttpJevClient, type JevClient } from "./client.ts";
 import type { Span } from "./packet.ts";
@@ -10,13 +11,6 @@ export interface JevRunOptions {
 	cacheDir?: string;
 	client?: JevClient;
 }
-
-const keyOf = (f: {
-	kind: string;
-	path: string;
-	line?: number;
-	range?: Finding["range"];
-}): string => `${f.kind}|${f.path}|${f.line ?? f.range?.start.line}`;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null;
@@ -52,7 +46,9 @@ export function jevEvidence(
 	root: string,
 	options: JevRunOptions,
 ): Promise<JevEvidence> {
-	const spans = new Map(report.findings.map((finding) => [keyOf(finding), spansFrom(finding)]));
+	const spans = new Map(
+		report.findings.map((finding) => [reportFindingKey(finding), spansFrom(finding)]),
+	);
 	const apiKey = process.env.OPENROUTER_API_KEY;
 	const client =
 		options.client ??
@@ -61,6 +57,6 @@ export function jevEvidence(
 		...(client === undefined ? {} : { client }),
 		...(options.dryRun === undefined ? {} : { dryRun: options.dryRun }),
 		...(options.cacheDir === undefined ? {} : { cacheDir: options.cacheDir }),
-		spansOf: (finding) => spans.get(keyOf(finding)) ?? [],
+		spansOf: (finding) => spans.get(findingKey(finding)) ?? [],
 	});
 }

@@ -151,7 +151,14 @@ async function runTask(client: HaikuClient, task: Task): Promise<TaskResult> {
 	let instruction = task.instruction;
 	let bad: HaikuRawFinding[] = [];
 	for (let round = 0; round <= HAIKU_LIMITS.maxRefills; round += 1) {
-		const reply = await client.ask({ system: task.system, files: block, instruction });
+		let reply: Awaited<ReturnType<HaikuClient["ask"]>>;
+		try {
+			reply = await client.ask({ system: task.system, files: block, instruction });
+		} catch (error) {
+			// A failed refill keeps what the first round already verified.
+			if (round === 0) throw error;
+			return { found, dropped: bad.length, usage, skipped: "refill request failed" };
+		}
 		usage.inputTokens += reply.usage.inputTokens;
 		usage.outputTokens += reply.usage.outputTokens;
 		if (reply.skipped !== undefined)

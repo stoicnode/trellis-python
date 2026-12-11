@@ -9,6 +9,7 @@ import {
 	type HaikuRequest,
 } from "./client.ts";
 import { HAIKU_LIMITS } from "./prompt.ts";
+import { haikuPlan } from "./run.ts";
 import { estimateTokens, type HaikuPlan, runHaikuStage } from "./stage.ts";
 import { locateQuote } from "./verify.ts";
 
@@ -280,5 +281,54 @@ describe("haiku http client", () => {
 		} finally {
 			junk.stop(true);
 		}
+	});
+});
+
+describe("haiku plan", () => {
+	test("plans every distinct co-change pair even when findings share a file, once per pair", () => {
+		const finding = (path: string, other: string) => ({
+			kind: "aposd.co-change-without-import",
+			path,
+			range: { start: { line: 1, column: 1 }, end: { line: 1, column: 1 } },
+			summary: "s",
+			facts: { ownerKey: `pair:${path}|${other}`, other, sharedCommits: 6, couplingDegree: 0.5 },
+		});
+		const report = {
+			findings: [
+				finding("__init__.py", "compat.py"),
+				finding("__init__.py", "help.py"),
+				finding("help.py", "models.py"),
+				finding("compat.py", "__init__.py"),
+			],
+		};
+		const reviewed = report.findings.map((f) => ({
+			kind: f.kind,
+			path: f.path,
+			line: 1,
+			ownerKey: f.facts.ownerKey,
+			outcome: "ask-agent",
+		}));
+		const plan = haikuPlan(report as never, { findings: reviewed } as never);
+		expect(plan.pairs.map((p) => `${p.a}+${p.b}`)).toEqual([
+			"__init__.py+compat.py",
+			"__init__.py+help.py",
+			"help.py+models.py",
+		]);
+		expect(plan.pairs[0]).toMatchObject({ sharedCommits: 6, degreePercent: 50 });
+	});
+
+	test("a failed refill keeps the findings the first round verified", async () => {
+		const root = await repo();
+		let calls = 0;
+		const client: HaikuClient = {
+			async ask() {
+				calls += 1;
+				if (calls === 2) throw new Error("HTTP 500");
+				return reply([good, bad]);
+			},
+		};
+		const result = await runHaikuStage(root, sweep("m.py"), { client });
+		expect(result.state === "complete" && result.findings).toHaveLength(1);
+		expect(result.state === "complete" && result.skipped.join()).toContain("refill request failed");
 	});
 });
