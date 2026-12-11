@@ -7,6 +7,7 @@
 import type { EffectiveAposdConfig, Finding, MetricValue, SourceSet } from "../contract/index.ts";
 import { pythonAposdFacts } from "../python/aposd-facts.ts";
 import type { SyntaxInventory } from "../syntax/index.ts";
+import { ClassIndex } from "./aposd-bases.ts";
 import { depthUnits, shallowFindings } from "./aposd-depth.ts";
 import { densityFinding, exceptionCensus, repeatedHandlerFindings } from "./aposd-exceptions.ts";
 import { forwardingFindings } from "./aposd-forwarding.ts";
@@ -99,15 +100,16 @@ export function analyzeAposd(
 ): AposdAnalysis {
 	if (!config.enabled) return { metrics: [], findings: [] };
 	const all = fileFacts(inventory);
+	const index = new ClassIndex(all);
 	const findings: Finding[] = [];
 	const metrics: MetricValue[] = [];
 	for (const set of ["production", "test"] as const) {
 		const files = all.filter((entry) => entry.sourceSet === set);
-		const units = files.flatMap(depthUnits);
+		const units = files.flatMap((entry) => depthUnits(entry, index));
 		const mine: Finding[] = [...shallowFindings(units)];
 		let unconfirmed = 0;
 		for (const entry of files) {
-			mine.push(...forwardingFindings(entry), ...repeatedHandlerFindings(entry));
+			mine.push(...forwardingFindings(entry, index), ...repeatedHandlerFindings(entry));
 			const density = densityFinding(entry);
 			if (density !== null) mine.push(density);
 			const variables = passThroughVariables(entry);
