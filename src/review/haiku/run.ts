@@ -69,7 +69,10 @@ export async function haikuEvidence(
 	const unflagged = options.unflagged
 		? await unflaggedModules(
 				root,
-				new Set(result.findings.map((f) => f.path)),
+				new Set([
+					...result.findings.map((f) => f.path),
+					...plan.pairs.flatMap((pair) => [pair.a, pair.b]),
+				]),
 				HAIKU_LIMITS.maxUnflagged,
 			)
 		: [];

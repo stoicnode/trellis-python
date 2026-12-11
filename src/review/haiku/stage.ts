@@ -48,7 +48,7 @@ export type HaikuEvidence =
 			findings: HaikuFinding[];
 			unverifiedDropped: number;
 			skipped: string[];
-			usage: { inputTokens: number; outputTokens: number; cost: number };
+			usage: { inputTokens: number; outputTokens: number; cost: number; costEstimated: boolean };
 			elapsedMs: number;
 			reason?: string;
 	  }
@@ -57,7 +57,11 @@ export type HaikuEvidence =
 			state: "dry-run";
 			model: string;
 			rubric: string;
-			requests: { kind: "pair" | "sweep"; files: string[]; estimatedTokens: number }[];
+			requests: {
+				kind: "pair" | "sweep" | "unflagged";
+				files: string[];
+				estimatedTokens: number;
+			}[];
 			skipped: string[];
 	  };
 
@@ -66,11 +70,17 @@ export interface HaikuStageOptions {
 	dryRun?: boolean;
 }
 
+/** USD upper bound for a reply whose cost OpenRouter did not report, so the spend cap always counts. */
+function estimateCost(usage: { inputTokens: number; outputTokens: number }): number {
+	const price = HAIKU_LIMITS.estimatePerMillion;
+	return (usage.inputTokens * price.input + usage.outputTokens * price.output) / 1_000_000;
+}
+
 export const estimateTokens = (text: string): number =>
 	Math.ceil(text.length / HAIKU_LIMITS.charsPerToken);
 
 interface Task {
-	kind: "pair" | "sweep";
+	kind: "pair" | "sweep" | "unflagged";
 	files: { name: string; path: string; source: string }[];
 	system: string;
 	instruction: string;
@@ -133,7 +143,14 @@ async function buildTasks(root: string, plan: HaikuPlan, skipped: string[]): Pro
 		if (task !== null) tasks.push(task);
 	}
 	for (const path of (plan.unflagged ?? []).slice(0, HAIKU_LIMITS.maxUnflagged)) {
-		const task = await taskFor(root, "sweep", [path], SWEEP_SYSTEM, sweepInstruction(), skipped);
+		const task = await taskFor(
+			root,
+			"unflagged",
+			[path],
+			SWEEP_SYSTEM,
+			sweepInstruction(),
+			skipped,
+		);
 		if (task !== null) tasks.push(task);
 	}
 	for (const path of plan.sweep.slice(HAIKU_LIMITS.maxFiles))
@@ -146,12 +163,12 @@ async function buildTasks(root: string, plan: HaikuPlan, skipped: string[]): Pro
 interface TaskResult {
 	found: HaikuFinding[];
 	dropped: number;
-	usage: { inputTokens: number; outputTokens: number; cost: number };
+	usage: { inputTokens: number; outputTokens: number; cost: number; costEstimated: boolean };
 	skipped?: string;
 }
 
 async function runTask(client: HaikuClient, task: Task): Promise<TaskResult> {
-	const usage = { inputTokens: 0, outputTokens: 0, cost: 0 };
+	const usage = { inputTokens: 0, outputTokens: 0, cost: 0, costEstimated: false };
 	const files = new Map(task.files.map((f) => [f.name, { path: f.path, source: f.source }]));
 	const block = filesBlock(task.files);
 	const found: HaikuFinding[] = [];
@@ -168,7 +185,8 @@ async function runTask(client: HaikuClient, task: Task): Promise<TaskResult> {
 		}
 		usage.inputTokens += reply.usage.inputTokens;
 		usage.outputTokens += reply.usage.outputTokens;
-		usage.cost += reply.usage.cost ?? 0;
+		if (reply.usage.cost === undefined) usage.costEstimated = true;
+		usage.cost += reply.usage.cost ?? estimateCost(reply.usage);
 		if (reply.skipped !== undefined)
 			return { found, dropped: bad.length, usage, skipped: reply.skipped };
 		const checked = verify(files, reply.findings);
@@ -202,7 +220,7 @@ export async function runHaikuStage(
 	if (options.client === undefined)
 		return { state: "unavailable", reason: "OPENROUTER_API_KEY is not set" };
 	const findings: HaikuFinding[] = [];
-	const usage = { inputTokens: 0, outputTokens: 0, cost: 0 };
+	const usage = { inputTokens: 0, outputTokens: 0, cost: 0, costEstimated: false };
 	const started = performance.now();
 	let dropped = 0;
 	let failure: string | undefined;
@@ -219,6 +237,7 @@ export async function runHaikuStage(
 			usage.inputTokens += result.usage.inputTokens;
 			usage.outputTokens += result.usage.outputTokens;
 			usage.cost += result.usage.cost;
+			usage.costEstimated ||= result.usage.costEstimated;
 			if (result.skipped !== undefined) skipped.push(`${label} (${result.skipped})`);
 		} catch (error) {
 			failure ??= `${label}: ${error instanceof Error ? error.message : String(error)}`;

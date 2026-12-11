@@ -14,8 +14,9 @@ const clean = (text: string): string =>
 		.trim()
 		.slice(0, 400);
 
-function spend(usage: { cost: number }, elapsedMs: number): string {
-	const cost = usage.cost > 0 ? `$${usage.cost.toFixed(5)}, ` : "";
+function spend(usage: { cost: number; costEstimated?: boolean }, elapsedMs: number): string {
+	const cost =
+		usage.cost > 0 ? `${usage.costEstimated ? "up to " : ""}$${usage.cost.toFixed(5)}, ` : "";
 	return `${cost}${(elapsedMs / 1000).toFixed(1)}s`;
 }
 

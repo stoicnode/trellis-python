@@ -1226,7 +1226,10 @@ coupling evidence, asking whether one design decision is encoded in both (inform
 leakage). A **sweep** request (at most 5) takes a module that has other findings and asks
 four judgment categories: information leakage, temporal decomposition, special-general
 mixture, design-it-twice. With `--design-review-unflagged` up to 2 further modules with no finding
-(the largest production files, 40+ non-blank lines) are swept too; reported spend above $0.05 stops further requests.
+(the largest production files, 40+ non-blank lines) are swept too; the design review stops after the request that takes reported spend past $0.05 (an upper-bound estimate
+from token counts is used when OpenRouter reports no cost). Unflagged modules come from the audit's own
+source discovery, must be tracked by Git (when the root is a repository), and skip vendored, generated
+and generated-marker files, so one run sends at most 3 pairs, 5 flagged modules and 2 unflagged modules.
 Test files are excluded, files are named `file-1`, `file-2` and
 never by path, and a request over about 60,000 input tokens (3 characters per token) is
 skipped and listed. Requests use JSON-schema structured output, `temperature: 0`, and
