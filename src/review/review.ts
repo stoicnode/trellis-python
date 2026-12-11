@@ -19,11 +19,9 @@ import {
 	hasDesignNote,
 } from "./gate.ts";
 import { readChange, readRecentCommits } from "./git-diff.ts";
-import type { HaikuClient } from "./haiku/client.ts";
-import { haikuEvidence } from "./haiku/run.ts";
+import { type HaikuRunOptions, haikuEvidence } from "./haiku/run.ts";
 import type { HaikuEvidence } from "./haiku/stage.ts";
-import type { JevClient } from "./jev/client.ts";
-import { jevEvidence } from "./jev/run.ts";
+import { type JevRunOptions, jevEvidence } from "./jev/run.ts";
 import type { JevEvidence } from "./jev/stage.ts";
 import { buildLedger, type CommitDiff, type LedgerEntry } from "./ledger.ts";
 import { type RuffEvidence, runRuff } from "./ruff.ts";
@@ -289,9 +287,9 @@ export interface ReviewRunOptions {
 	 * Send `ask-jev` packets (source excerpts) to Jev via OpenRouter. Explicit opt-in:
 	 * the only network use in `trellis review`. `dryRun` builds the packets and sends nothing.
 	 */
-	jev?: { dryRun?: boolean; cacheDir?: string; client?: JevClient };
+	jev?: JevRunOptions;
 	/** Send whole Python modules with findings to a flash-tier model via OpenRouter (opt-in network use; OPENROUTER_API_KEY). */
-	haiku?: { dryRun?: boolean; client?: HaikuClient };
+	haiku?: HaikuRunOptions;
 }
 
 async function moduleLines(

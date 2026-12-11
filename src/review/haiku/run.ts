@@ -9,6 +9,7 @@ import { isTestPath } from "./test-path.ts";
 export interface HaikuRunOptions {
 	dryRun?: boolean;
 	client?: HaikuClient;
+	allowDataCollection?: boolean;
 }
 
 /**
@@ -54,7 +55,12 @@ export function haikuEvidence(
 	const apiKey = process.env.OPENROUTER_API_KEY;
 	const client =
 		options.client ??
-		(apiKey === undefined || apiKey === "" ? undefined : createHttpHaikuClient({ apiKey }));
+		(apiKey === undefined || apiKey === ""
+			? undefined
+			: createHttpHaikuClient({
+					apiKey,
+					allowDataCollection: options.allowDataCollection === true,
+				}));
 	return runHaikuStage(root, haikuPlan(report, result), {
 		...(client === undefined ? {} : { client }),
 		...(options.dryRun === undefined ? {} : { dryRun: options.dryRun }),

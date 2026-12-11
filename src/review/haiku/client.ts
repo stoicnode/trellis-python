@@ -67,6 +67,8 @@ export interface HttpHaikuOptions {
 	fetch?: typeof fetch;
 	retries?: number;
 	timeoutMs?: number;
+	/** Let OpenRouter use providers that retain or train on prompts (default: deny them). */
+	allowDataCollection?: boolean;
 }
 
 function parseReply(json: unknown): HaikuReply {
@@ -95,13 +97,13 @@ function parseReply(json: unknown): HaikuReply {
 	}
 }
 
-function requestBody(request: HaikuRequest): unknown {
+function requestBody(request: HaikuRequest, allowDataCollection: boolean): unknown {
 	return {
 		model: HAIKU_MODEL,
 		max_tokens: HAIKU_LIMITS.maxOutputTokens,
 		temperature: 0,
-		// Route only to providers that honor every parameter below, so structured output is never ignored.
-		provider: { require_parameters: true },
+		// Route only to providers that honor every parameter below; by default never to one that retains or trains on prompts.
+		provider: { require_parameters: true, data_collection: allowDataCollection ? "allow" : "deny" },
 		response_format: {
 			type: "json_schema",
 			json_schema: { name: "trellis_review", strict: true, schema: RESPONSE_SCHEMA },
@@ -111,6 +113,12 @@ function requestBody(request: HaikuRequest): unknown {
 			{ role: "user", content: `${request.files}\n\n${request.instruction}` },
 		],
 	};
+}
+
+async function failureMessage(response: Response): Promise<string> {
+	const body: unknown = await response.json().catch(() => undefined);
+	const message = z.object({ error: z.object({ message: z.string() }) }).safeParse(body);
+	return `OpenRouter request failed: HTTP ${response.status}${message.success ? ` (${message.data.error.message.slice(0, 200)})` : ""}`;
 }
 
 function retryDelay(response: Response, attempt: number): number {
@@ -132,14 +140,13 @@ export function createHttpHaikuClient(options: HttpHaikuOptions): HaikuClient {
 							authorization: `Bearer ${options.apiKey}`,
 							"content-type": "application/json",
 						},
-						body: JSON.stringify(requestBody(request)),
+						body: JSON.stringify(requestBody(request, options.allowDataCollection === true)),
 						signal: AbortSignal.timeout(options.timeoutMs ?? HAIKU_LIMITS.timeoutMs),
 					},
 				);
 				if (response.ok) return parseReply(await response.json());
 				const retryable = [429, 529].includes(response.status) || response.status >= 500;
-				if (!retryable || attempt >= retries)
-					throw new HaikuError(`OpenRouter request failed: HTTP ${response.status}`);
+				if (!retryable || attempt >= retries) throw new HaikuError(await failureMessage(response));
 				await Bun.sleep(retryDelay(response, attempt));
 			}
 		},

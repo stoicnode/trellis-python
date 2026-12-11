@@ -10,6 +10,7 @@ export interface JevRunOptions {
 	dryRun?: boolean;
 	cacheDir?: string;
 	client?: JevClient;
+	allowDataCollection?: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -52,7 +53,9 @@ export function jevEvidence(
 	const apiKey = process.env.OPENROUTER_API_KEY;
 	const client =
 		options.client ??
-		(apiKey === undefined || apiKey === "" ? undefined : createHttpJevClient({ apiKey }));
+		(apiKey === undefined || apiKey === ""
+			? undefined
+			: createHttpJevClient({ apiKey, allowDataCollection: options.allowDataCollection === true }));
 	return runJevStage(root, result.findings, {
 		...(client === undefined ? {} : { client }),
 		...(options.dryRun === undefined ? {} : { dryRun: options.dryRun }),

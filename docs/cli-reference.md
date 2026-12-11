@@ -20,9 +20,10 @@ trellis compare <a.json> <b.json>  # compare two saved report artifacts (no audi
 trellis review <report.json>       # apply the APOSD rule table (and change gate) to a saved report
   [--base <ref>] [--root <dir>]    #   gate the diff from <ref>; read-only git
   [--ruff]                         #   attach unscored Ruff evidence (needs ruff 0.16 or 0.17 on PATH)
-  [--jev] [--jev-dry-run]          #   advisory Jev verdicts via OpenRouter (opt-in; OPENROUTER_API_KEY)
-  [--haiku] [--haiku-dry-run]      #   advisory Haiku design findings with verified quotes (OPENROUTER_API_KEY)
-  [--jev-cache <dir>]              #   reuse Jev answers by packet hash
+  [--decisions] [--decisions-dry-run]  #   advisory Liquid decision verdicts via OpenRouter (opt-in; alias --jev)
+  [--design-review] [--design-review-dry-run]  #   advisory design findings with verified quotes (alias --haiku)
+  [--allow-provider-data-collection]  #   allow providers that retain/train on prompts (default: denied)
+  [--decisions-cache <dir>]       #   reuse answers by packet hash (alias --jev-cache)
   [--config <file>] [--body <md>]  #   review.rules (else ./trellis.yaml); PR body for design note
                                    #   exit 2 when blocking, 1 on operational error
 trellis fleet                      # audit every target in targets.yaml through the same core

@@ -41,6 +41,11 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
   decomposition, special-general mixture, design it twice). Masked file names, structured
   output, quotes verified (12+ characters, found exactly once), 60k input-token cap, one bounded
   refill. Never blocks.
+- Changed the model stages to OpenRouter: `--jev` uses `liquid/d1.3-ultra`, `--haiku` uses
+  `z-ai/glm-5.3-flash`, both with `OPENROUTER_API_KEY` and `provider.data_collection: "deny"`
+  (lifted by `--allow-provider-data-collection`). Provider-neutral flags `--decisions*` and
+  `--design-review*` are added; `--jev*` and `--haiku*` remain as aliases. Error messages from
+  OpenRouter are surfaced, and the Decisions client retries 5xx.
 - Changed the exemption ledger: a commit whose message has a `## Design note`
   ends the exempt run, so a module forced into review can be cleared. Reports
   without a commit identity no longer warn.

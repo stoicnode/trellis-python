@@ -1228,7 +1228,9 @@ four judgment categories: information leakage, temporal decomposition, special-g
 mixture, design-it-twice. Test files are excluded, files are named `file-1`, `file-2` and
 never by path, and a request over about 60,000 input tokens (3 characters per token) is
 skipped and listed. Requests use JSON-schema structured output, `temperature: 0`, and
-`provider.require_parameters` so a provider that ignores the schema is never used. Each finding must quote its file; a quote must be at least 12
+`provider.require_parameters` so a provider that ignores the schema is never used, and
+`provider.data_collection: "deny"` (also sent by `--jev`; `--allow-provider-data-collection` lifts it)
+so source is never routed to a provider that retains prompts or may train on them. Each finding must quote its file; a quote must be at least 12
 characters and found exactly once (whitespace-insensitive), unverified quotes get one bounded
 refill and are otherwise dropped and counted. A refused, cut-off or failed request skips only
 itself. Output is advisory and never changes an outcome or exit code. `--haiku-dry-run` lists

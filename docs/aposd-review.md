@@ -119,4 +119,4 @@ requests over about 60k input tokens are skipped. Every finding quotes the code,
 must be at least 12 characters and appear exactly once in its file; unverifiable findings are
 dropped after one refill and counted. A refused, cut-off or failed request skips only that
 request. `--haiku-dry-run` shows what would be sent. Never blocks, never changes the exit
-code. Together with `--jev` this is the only network use in `trellis review`; both go through OpenRouter.
+code. Together with `--jev` this is the only network use in `trellis review`; both go through OpenRouter with `data_collection: "deny"` by default, so providers that retain or train on prompts are excluded (a request fails rather than falling back to one); `--allow-provider-data-collection` lifts it. Neutral flag names `--decisions`, `--decisions-dry-run`, `--decisions-cache`, `--design-review` and `--design-review-dry-run` are the documented spellings; `--jev*` and `--haiku*` remain as aliases.
