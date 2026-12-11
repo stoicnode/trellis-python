@@ -1116,6 +1116,8 @@ trellis audit <path>           # measure + score; print report
   [--config <trellis.yaml>]
   [--history]                  # opt-in persistence (§10)
 trellis compare <a.json> <b.json>   # artifact comparison without an audit
+trellis review <report.json>   # deterministic APOSD rule table + change gate (§12.1)
+  [--base <ref>] [--root <dir>] [--config <trellis.yaml>] [--body <pr-body.md>]
 trellis fleet                  # optional multi-repo run (§11)
 trellis report                 # history views (only with --history data)
 trellis standards              # canonical drift (separate capability, §11)
@@ -1165,6 +1167,19 @@ services; deep-equal parity tests cover measurement and policy.
 `drift`/`standards` remain separate canonical-config capabilities.)*
 
 ---
+
+### 12.1 `trellis review`
+
+A separate surface, never part of `trellis audit` (§1). It reads a saved report
+that carries `aposd.*` findings and applies the declarative `review.rules`
+table from `trellis.yaml` (default table in `src/review/rules-default.ts`): the
+first matching rule decides `dismiss`, `non-blocking`, `blocking`, `ask-jev` or
+`ask-agent`, and the decision keeps its rule trail. A `blocking` rule must
+state a `cost` template; only deterministic rules may block. With `--base` it
+also classifies the change (exempt trivial edits, design-note presence) and
+builds an exemption ledger (at most 10 exempt commits or 15% of a module).
+Exit `2` when anything blocks, `1` on an operational error. Model stages are
+not implemented here yet and, when added, stay non-blocking until measured.
 
 ## 13. Tech stack & conventions
 

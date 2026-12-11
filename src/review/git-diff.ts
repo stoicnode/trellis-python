@@ -3,7 +3,16 @@ import type { ChangedFile } from "./gate.ts";
 import type { CommitDiff } from "./ledger.ts";
 
 async function git(root: string, args: string[]): Promise<string> {
-	const proc = Bun.spawn(["git", "-C", root, ...args], {
+	// Repository-configured programs (signature checks, fsmonitor, diff drivers) never run.
+	const safe = [
+		"-c",
+		"log.showSignature=false",
+		"-c",
+		"core.fsmonitor=false",
+		"-c",
+		"core.quotepath=off",
+	];
+	const proc = Bun.spawn(["git", "-C", root, ...safe, ...args], {
 		stdout: "pipe",
 		stderr: "pipe",
 		env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", LC_ALL: "C" },
@@ -55,7 +64,16 @@ export async function readChange(
 	base: string,
 ): Promise<{ files: ChangedFile[]; messages: string }> {
 	const [patch, messages] = await Promise.all([
-		git(root, ["diff", "-M", "-U0", "--no-color", "--relative", `${base}...HEAD`]),
+		git(root, [
+			"diff",
+			"-M",
+			"-U0",
+			"--no-color",
+			"--no-ext-diff",
+			"--no-textconv",
+			"--relative",
+			`${base}...HEAD`,
+		]),
 		git(root, ["log", "--format=%B", `${base}..HEAD`]),
 	]);
 	return { files: parsePatch(patch), messages };
@@ -71,6 +89,8 @@ export async function readRecentCommits(root: string, limit: number): Promise<Co
 		"-M",
 		"-U0",
 		"--no-color",
+		"--no-ext-diff",
+		"--no-textconv",
 		"--relative",
 		"--format=%x01%H",
 	]);

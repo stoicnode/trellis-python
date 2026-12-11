@@ -76,3 +76,14 @@ and the window is not wall-clock based, so a repeated audit of one commit is
 byte-stable.
 
 - Git history signals beyond these (line-range co-change, ledger) are a later step.
+
+## `trellis review`
+
+`trellis review <report.json> [--base <ref>] [--config trellis.yaml]` applies the
+`review.rules` table to the report's `aposd.*` findings. The first matching rule
+wins and its trail is printed. Outcomes: `dismiss`, `non-blocking`, `blocking`
+(requires a `cost`), `ask-jev`, `ask-agent`. Defaults block only deterministic
+cases (shared-rule clones, pass-through classes with 3+ forwarders,
+pass-through variables with 2+ intermediates). With `--base` the diff is
+classified (edits up to 5 lines are exempt) and an exemption ledger caps
+exemptions at 10 commits or 15% of a module. Exit `2` means something blocks.
