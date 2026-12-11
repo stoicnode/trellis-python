@@ -4,8 +4,9 @@
  * edge. Pure over a history snapshot read earlier; "no co-change" is never
  * read as independence, only as undetermined.
  */
-import type { AposdHistory } from "../audit/aposd-git.ts";
+
 import type { EffectiveAposdConfig, Finding, MetricValue } from "../contract/index.ts";
+import type { AposdHistory } from "./aposd-history-types.ts";
 import type { CloneGroup } from "./duplication.ts";
 import type { GraphEdge } from "./graph-types.ts";
 import { metric } from "./metric-value.ts";
@@ -78,11 +79,11 @@ function cloneVerdict(
 		path: paths[0] ?? "",
 		range: first?.range ?? at(),
 		summary: shared
-			? `clone group ${group.id} changed together in ${nTogether} of ${nAny} commits: one shared rule, a candidate to extract`
-			: `clone group ${group.id} has too little co-change evidence (${nTogether} of ${nAny} commits); not read as independent`,
+			? `files of clone group ${group.id} changed in the same commits (${nTogether} of ${nAny}); the copies appear to share one rule`
+			: `files of clone group ${group.id} have too little co-change evidence (${nTogether} of ${nAny} commits); not read as independent`,
 		facts: {
 			language: "any",
-			ownerKey: `clone:${paths.join("|")}`,
+			ownerKey: `clone:${group.members.map((m) => `${m.path}:${m.range.start.line}`).join("|")}`,
 			identityState: "identified",
 			identityReason: null,
 			verdict: shared ? "shared-rule" : "undetermined",
@@ -187,23 +188,28 @@ function fileTouches(
 	history: AposdHistory,
 	files: ReadonlySet<string>,
 	maxFiles: number,
-): { touches: Map<string, Set<string>>; sizes: number[] } {
+): { touches: Map<string, Set<string>>; evidence: Map<string, Set<string>>; sizes: number[] } {
 	const touches = new Map<string, Set<string>>();
+	const evidence = new Map<string, Set<string>>();
 	const sizes: number[] = [];
 	for (const commit of history.commits) {
 		const mine = commit.files.filter((file) => files.has(file));
 		for (const file of mine) touches.set(file, (touches.get(file) ?? new Set()).add(commit.sha));
-		if (mine.length > 0 && commit.files.length <= maxFiles) sizes.push(mine.length);
+		if (commit.files.length > maxFiles) continue;
+		if (mine.length > 0) sizes.push(mine.length);
+		// Co-change evidence: bulk commits and the commit that created a file are not independent edits.
+		for (const file of mine.filter((f) => !commit.added.includes(f)))
+			evidence.set(file, (evidence.get(file) ?? new Set()).add(commit.sha));
 	}
-	return { touches, sizes };
+	return { touches, evidence, sizes };
 }
 
 export function analyzeHistory(input: HistoryInputs): HistoryAnalysis {
 	const { history } = input;
 	if (history === undefined || history.state === "unavailable") return unusable(history, undefined);
 	const files = new Set(input.files);
-	const { touches, sizes } = fileTouches(history, files, input.config.maxFilesPerCommit);
-	const clones = cloneFindings(input.groups, touches);
+	const { touches, evidence, sizes } = fileTouches(history, files, input.config.maxFilesPerCommit);
+	const clones = cloneFindings(input.groups, evidence);
 	const pairs = coChangeFindings(
 		history.commits,
 		files,

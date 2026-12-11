@@ -79,6 +79,7 @@ import {
 	effectiveDocumentationConfig,
 } from "../contract/index.ts";
 import { discoverSourceInventory, type SourceInventory } from "../discovery/index.ts";
+import type { AposdHistory } from "../metrics/aposd-history-types.ts";
 import type {
 	DependencyGraphAnalysis,
 	DuplicationAnalysis,
@@ -86,7 +87,7 @@ import type {
 } from "../metrics/index.ts";
 import { scoreSloppiness } from "../scoring/index.ts";
 import { buildSyntaxInventory, type SyntaxInventory } from "../syntax/index.ts";
-import { type AposdHistory, readAposdHistory } from "./aposd-git.ts";
+import { readAposdHistory } from "./aposd-git.ts";
 import {
 	type AuditMeasurements,
 	assembleReport,

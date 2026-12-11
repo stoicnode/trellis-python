@@ -48,7 +48,9 @@ describe("aposd git history", () => {
 	test("reads a name-status log, dropping bots and keeping the new path of a rename", () => {
 		const log =
 			"\u0001aaa\u0000dev\n\nM\tx.py\nR100\told.py\tnew.py\n\u0001bbb\u0000bot\n\nA\ty.py\n";
-		expect(parseLog(log, new Set(["bot"]))).toEqual([{ sha: "aaa", files: ["new.py", "x.py"] }]);
+		expect(parseLog(log, new Set(["bot"]))).toEqual([
+			{ sha: "aaa", files: ["new.py", "x.py"], added: [] },
+		]);
 	});
 
 	test("marks clone groups that always changed together as one shared rule", async () => {
@@ -63,12 +65,13 @@ describe("aposd git history", () => {
 		expect(found).toHaveLength(1);
 		expect(found[0]?.facts).toMatchObject({
 			verdict: "shared-rule",
-			commitsTouchingAny: 4,
-			commitsTouchingTogether: 4,
+			commitsTouchingAny: 3,
+			commitsTouchingTogether: 3,
 			granularity: "file",
 		});
 		expect(report.metrics["aposd.history.clone-groups-shared"]?.value).toBe(1);
 		expect(report.metrics["aposd.history.commits"]?.value).toBe(4);
+		expect(found[0]?.facts?.ownerKey).toContain("a.py:1|b.py:1");
 	});
 
 	test("never reads absence of co-change as independence", async () => {
@@ -76,7 +79,11 @@ describe("aposd git history", () => {
 		for (let i = 0; i < 3; i += 1) commits.push({ "a.py": clone("a", `    note_${i} = 1\n`) });
 		const report = await auditWorkspace(await repo(commits));
 		const found = report.findings.find((f) => f.kind === "aposd.clone-co-change");
-		expect(found?.facts).toMatchObject({ verdict: "undetermined", commitsTouchingTogether: 1 });
+		expect(found?.facts).toMatchObject({
+			verdict: "undetermined",
+			commitsTouchingAny: 3,
+			commitsTouchingTogether: 0,
+		});
 	});
 
 	test("flags files that co-change without an import and exempts imported pairs", async () => {
@@ -113,5 +120,57 @@ describe("aposd git history", () => {
 		const report = await auditWorkspace(root);
 		expect(report.metrics["aposd.history.commits"]).toMatchObject({ state: "incomplete" });
 		expect(report.metrics["aposd.history.commits"]?.reason).toContain("Git");
+	});
+
+	test("does not count bulk commits or the commit that created the copies as co-change", async () => {
+		const commits: Record<string, string>[] = [{ "a.py": clone("a"), "b.py": clone("b") }];
+		for (let i = 0; i < 2; i += 1) {
+			const bulk: Record<string, string> = {
+				"a.py": clone("a", `    r${i} = 1\n`),
+				"b.py": clone("b", `    r${i} = 1\n`),
+			};
+			for (let n = 0; n < 40; n += 1) bulk[`pad${n}.py`] = `X = ${i}\n`;
+			commits.push(bulk);
+		}
+		commits.push({ "a.py": clone("a", "    solo = 1\n") });
+		const report = await auditWorkspace(await repo(commits));
+		const found = report.findings.find((f) => f.kind === "aposd.clone-co-change");
+		expect(found?.facts).toMatchObject({
+			verdict: "undetermined",
+			commitsTouchingAny: 1,
+			commitsTouchingTogether: 0,
+		});
+	});
+
+	test("keeps non-ASCII file names", async () => {
+		const commits: Record<string, string>[] = [];
+		for (let i = 0; i < 6; i += 1)
+			commits.push({ "naïve.py": `A = ${i}\n`, "reader.py": `B = ${i}\n` });
+		const report = await auditWorkspace(await repo(commits));
+		const named = report.findings
+			.filter((f) => f.kind === "aposd.co-change-without-import")
+			.map((f) => `${f.path}|${f.facts?.other}`);
+		expect(named).toContain("naïve.py|reader.py");
+	});
+
+	test("reports a missing git executable as unavailable history, not an audit failure", async () => {
+		const root = await repo([{ "a.py": clone("a") }]);
+		const path = process.env.PATH;
+		process.env.PATH = "/nonexistent";
+		try {
+			const report = await auditWorkspace(root);
+			expect(report.metrics["aposd.history.commits"]?.state).toBe("incomplete");
+			expect(report.metrics["aposd.history.commits"]?.reason).toContain("Git");
+		} finally {
+			process.env.PATH = path;
+		}
+	});
+
+	test("ignores signature verification programs named in repository config", async () => {
+		const root = await repo([{ "a.py": clone("a") }]);
+		git(root, "config", "log.showSignature", "true");
+		git(root, "config", "gpg.program", "/nonexistent/program");
+		const report = await auditWorkspace(root);
+		expect(report.metrics["aposd.history.commits"]?.value).toBe(1);
 	});
 });

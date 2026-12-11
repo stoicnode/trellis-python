@@ -71,7 +71,7 @@ HEAD commit; `maxFilesPerCommit`, default 30; `botAuthors`) lets the audit read
 
 Without Git, on a shallow clone or when disabled, the metrics say so
 (`not-applicable`, or `incomplete` with a reason) and the audit still succeeds.
-Renames are followed within a commit only, merges and bot authors are ignored,
+Commits over `maxFiles` and the commit that created a file are not co-change evidence. Git is called with repository-configured programs disabled (`log.showSignature`, `core.fsmonitor`, external diff and textconv). A missing `git` is `unavailable`, not an error. History state is part of the analysis identity, so reports read from a shallow clone and from a full one are not compared. Renames are followed within a commit only, merges and bot authors are ignored,
 and the window is not wall-clock based, so a repeated audit of one commit is
 byte-stable.
 
