@@ -80,10 +80,13 @@ byte-stable.
 ## `trellis review`
 
 `trellis review <report.json> [--base <ref>] [--config trellis.yaml]` applies the
-`review.rules` table to the report's `aposd.*` findings. The first matching rule
-wins and its trail is printed. Outcomes: `dismiss`, `non-blocking`, `blocking`
-(requires a `cost`), `ask-jev`, `ask-agent`. Defaults block only deterministic
-cases (shared-rule clones, pass-through classes with 3+ forwarders,
-pass-through variables with 2+ intermediates). With `--base` the diff is
-classified (edits up to 5 lines are exempt) and an exemption ledger caps
-exemptions at 10 commits or 15% of a module. Exit `2` means something blocks.
+`review.rules` table (found in `trellis.yaml` at `--root`, or `--config`) to the
+report's `aposd.*` findings; the report must carry the aposd analysis. First
+matching rule wins and its trail is printed. Outcomes: `dismiss`, `non-blocking`,
+`blocking` (requires a `cost`), `ask-jev`, `ask-agent`. The bundled table blocks
+nothing: until the thresholds are calibrated, the only default blocker is a
+gated change without a `## Design note`. With `--base`, edits up to 5 executable
+lines with no public-surface delta are exempt; the exemption ledger gates a
+change touching a module that had 10 consecutive exempt commits (or 15% of it
+after 3+ commits in a module of 50+ lines). Configured blocking rules apply only
+to findings in files a gated diff touches. Exit `2` means something blocks.

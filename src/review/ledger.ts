@@ -2,7 +2,9 @@
  * Exemption ledger: exempt commits can hide a module's rot one small fix at a
  * time. Per module, count the run of consecutive exempt commits since the last
  * gated one; review is forced at 10 commits or when their lines reach 15% of
- * the module. Needs Git history; without it the gate is per-diff only.
+ * the module (share rule: at least 3 commits in a module of 50+ lines). A forced
+ * module loses its exemption: a change that touches it is gated. Needs Git
+ * history; without it the gate is per-diff only.
  */
 import { type ChangedFile, changedLinesOf, classifyChange } from "./gate.ts";
 
@@ -20,7 +22,13 @@ export interface LedgerEntry {
 	forced: boolean;
 }
 
-export const LEDGER_THRESHOLDS = { maxExemptCommits: 10, maxExemptShare: 0.15 } as const;
+/** The share rule needs a run of at least `minShareCommits` in a module of at least `minModuleLines`. */
+export const LEDGER_THRESHOLDS = {
+	maxExemptCommits: 10,
+	maxExemptShare: 0.15,
+	minShareCommits: 3,
+	minModuleLines: 50,
+} as const;
 
 interface Run {
 	commits: number;
@@ -60,7 +68,9 @@ export function buildLedger(
 				share,
 				forced:
 					run.commits >= LEDGER_THRESHOLDS.maxExemptCommits ||
-					share >= LEDGER_THRESHOLDS.maxExemptShare,
+					(run.commits >= LEDGER_THRESHOLDS.minShareCommits &&
+						size >= LEDGER_THRESHOLDS.minModuleLines &&
+						share >= LEDGER_THRESHOLDS.maxExemptShare),
 			};
 		})
 		.sort((a, b) => (a.path < b.path ? -1 : 1));

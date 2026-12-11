@@ -149,12 +149,16 @@ describe("review ledger", () => {
 		expect(entry).toMatchObject({ path: "m.py", exemptCommits: 10, forced: true });
 	});
 
-	test("forces review when exempt lines reach 15% of the module", () => {
-		const commits: CommitDiff[] = [
-			{ sha: "a", files: [file("m.py", ["a = 1", "b = 2", "c = 3"])] },
-		];
-		expect(buildLedger(commits, new Map([["m.py", 20]]))[0]?.forced).toBe(true);
-		expect(buildLedger(commits, new Map([["m.py", 200]]))[0]?.forced).toBe(false);
+	test("forces review on the share rule only for a run of 3+ commits in a module of 50+ lines", () => {
+		const one = (sha: string): CommitDiff => ({
+			sha,
+			files: [file("m.py", ["a = 1", "b = 2", "c = 3"])],
+		});
+		const three = [one("a"), one("b"), one("c")];
+		expect(buildLedger(three, new Map([["m.py", 60]]))[0]?.forced).toBe(true);
+		expect(buildLedger(three, new Map([["m.py", 600]]))[0]?.forced).toBe(false);
+		expect(buildLedger(three, new Map([["m.py", 30]]))[0]?.forced).toBe(false);
+		expect(buildLedger([one("a")], new Map([["m.py", 60]]))[0]?.forced).toBe(false);
 	});
 });
 
@@ -191,18 +195,122 @@ async function auditedRepo(): Promise<string> {
 	return root;
 }
 
+const BLOCK_CLASS = {
+	id: "block-class",
+	kind: "aposd.pass-through-class",
+	when: [{ fact: "forwarders.length", op: "gte", value: 3 }],
+	unless: [],
+	outcome: "blocking",
+	cost: "{forwarders.length} of {publicMethods} public methods only forward",
+};
+const BLOCK_YAML = `aposd:
+  enabled: true
+review:
+  rules:
+    - id: block-class
+      kind: aposd.pass-through-class
+      when:
+        - { fact: forwarders.length, op: gte, value: 3 }
+      outcome: blocking
+      cost: "{forwarders.length} of {publicMethods} public methods only forward"
+`;
+
 describe("review of a saved report", () => {
-	test("decides findings by rule, blocks a forwarding class with its cost and ranks by priority", async () => {
+	test("the default table blocks nothing and routes a forwarding class to ask-jev", async () => {
 		const root = await auditedRepo();
-		const report = await auditWorkspace(root);
-		const result = reviewReport(report);
+		const result = reviewReport(await auditWorkspace(root));
 		const klass = result.findings.find((f) => f.kind === "aposd.pass-through-class");
-		expect(klass).toMatchObject({ outcome: "blocking", rule: "pass-through-class" });
-		expect(klass?.cost).toContain("4 of 4 public methods only forward");
-		expect(result.findings[0]?.outcome).toBe("blocking");
-		expect(result.counts.blocking).toBe(1);
+		expect(klass).toMatchObject({ outcome: "ask-jev", rule: "pass-through-class" });
+		expect(result.counts.blocking).toBe(0);
 		expect(result.priorityBasis).toBe("uniform");
 		expect(result.gate).toBeNull();
+	});
+
+	test("a configured blocking rule blocks with its filled cost when there is no change to scope to", async () => {
+		const root = await auditedRepo();
+		const rules = [ruleSchema.parse(BLOCK_CLASS)];
+		const result = reviewReport(await auditWorkspace(root), { rules });
+		const klass = result.findings.find((f) => f.kind === "aposd.pass-through-class");
+		expect(klass).toMatchObject({ outcome: "blocking", demoted: null });
+		expect(klass?.cost).toContain("4 of 4 public methods only forward");
+	});
+
+	test("scopes blocking to files the gated change touches and to nothing when the change is exempt", async () => {
+		const root = await auditedRepo();
+		const rules = [ruleSchema.parse(BLOCK_CLASS)];
+		const report = await auditWorkspace(root);
+		const gatedTouching = {
+			files: [
+				file(
+					"w.py",
+					Array.from({ length: 9 }, (_, i) => `v${i} = 1`),
+				),
+			],
+			text: "",
+		};
+		const touched = reviewReport(report, { rules, change: gatedTouching });
+		expect(touched.findings.find((f) => f.kind === "aposd.pass-through-class")?.outcome).toBe(
+			"blocking",
+		);
+		const elsewhere = reviewReport(report, {
+			rules,
+			change: {
+				files: [
+					file(
+						"other.py",
+						Array.from({ length: 9 }, (_, i) => `v${i} = 1`),
+					),
+				],
+				text: "",
+			},
+		});
+		expect(elsewhere.findings.find((f) => f.kind === "aposd.pass-through-class")).toMatchObject({
+			outcome: "non-blocking",
+			demoted: "outside-change",
+		});
+		const exempt = reviewReport(report, {
+			rules,
+			change: { files: [file("README.md", ["x"])], text: "" },
+		});
+		expect(exempt.counts.blocking).toBe(0);
+		expect(exempt.findings.find((f) => f.kind === "aposd.pass-through-class")?.demoted).toBe(
+			"exempt-change",
+		);
+	});
+
+	test("a forced ledger entry for a touched module gates an otherwise exempt change", async () => {
+		const root = await auditedRepo();
+		const report = await auditWorkspace(root);
+		const tiny = (sha: string): CommitDiff => ({
+			sha,
+			files: [file("w.py", ["a = 1", "b = 2", "c = 3"])],
+		});
+		const result = reviewReport(report, {
+			change: { files: [file("w.py", ["a = 1"])], text: "" },
+			commits: [tiny("a"), tiny("b"), tiny("c")],
+			moduleLines: new Map([["w.py", 60]]),
+		});
+		expect(result.gate?.status).toBe("gated");
+		expect(result.changeItems.map((i) => i.kind)).toEqual(["missing-design-note"]);
+		const untouched = reviewReport(report, {
+			change: { files: [file("x.py", ["a = 1"])], text: "" },
+			commits: [tiny("a"), tiny("b"), tiny("c")],
+			moduleLines: new Map([["w.py", 60]]),
+		});
+		expect(untouched.gate?.status).toBe("exempt");
+		expect(untouched.ledger).toEqual([]);
+	});
+
+	test("refuses a report without the aposd analysis and warns when HEAD differs from the audit", async () => {
+		const root = await auditedRepo();
+		const report = await auditWorkspace(root);
+		const bare = { ...report, evidence: { completeness: "complete", analyses: [] } };
+		expect(() => reviewReport(bare as never)).toThrow("no trellis.aposd analysis");
+		const warned = reviewReport(
+			{ ...report, repo: { ...report.repo, identity: "aaaaaaaaaaaa" } },
+			{ head: "bbbbbbbbbbbb" },
+		);
+		expect(warned.warnings[0]).toContain("audited at aaaaaaaaaaaa but HEAD is bbbbbbbbbbbb");
 	});
 
 	test("gates the change against a base, demands a design note and honours a body file", async () => {
@@ -210,6 +318,7 @@ describe("review of a saved report", () => {
 		await writeFile(join(root, "report.json"), JSON.stringify(await auditWorkspace(root)));
 		const bare = await runReview(join(root, "report.json"), { root, base: "HEAD~1" });
 		expect(bare.gate?.status).toBe("gated");
+		expect(bare.inputs.head).toHaveLength(40);
 		expect(bare.changeItems.map((i) => i.kind)).toEqual(["missing-design-note"]);
 		await writeFile(join(root, "body.md"), "## Design note\nforwarding on purpose\n");
 		const noted = await runReview(join(root, "report.json"), {
@@ -220,11 +329,28 @@ describe("review of a saved report", () => {
 		expect(noted.designNote).toBe(true);
 		expect(noted.changeItems).toEqual([]);
 	});
+
+	test("reads the change correctly when the repository sets diff.noprefix", async () => {
+		const root = await auditedRepo();
+		Bun.spawnSync(["git", "-C", root, "config", "diff.noprefix", "true"]);
+		await writeFile(join(root, "report.json"), JSON.stringify(await auditWorkspace(root)));
+		const result = await runReview(join(root, "report.json"), { root, base: "HEAD~1" });
+		expect(result.gate).toMatchObject({ status: "gated", pythonFiles: 1 });
+	});
+
+	test("discovers review.rules from trellis.yaml at the root", async () => {
+		const root = await auditedRepo();
+		await writeFile(join(root, "trellis.yaml"), BLOCK_YAML);
+		await writeFile(join(root, "report.json"), JSON.stringify(await auditWorkspace(root)));
+		const result = await runReview(join(root, "report.json"), { root });
+		expect(result.counts.blocking).toBe(1);
+	});
 });
 
 describe("trellis review CLI", () => {
-	test("emits the review and exits 2 when something is blocking", async () => {
+	test("emits the review and exits 2 when a configured rule blocks", async () => {
 		const root = await auditedRepo();
+		await writeFile(join(root, "trellis.yaml"), BLOCK_YAML);
 		await writeFile(join(root, "report.json"), JSON.stringify(await auditWorkspace(root)));
 		const run = async (...args: string[]) => {
 			const proc = Bun.spawn(["bun", "run", join(import.meta.dir, "../cli/main.ts"), ...args], {
@@ -238,7 +364,7 @@ describe("trellis review CLI", () => {
 			]);
 			return { code: await proc.exited, stdout, stderr };
 		};
-		const json = await run("review", join(root, "report.json"), "--json");
+		const json = await run("review", join(root, "report.json"), "--root", root, "--json");
 		expect(json.code).toBe(2);
 		expect(JSON.parse(json.stdout).counts.blocking).toBe(1);
 		expect(json.stderr).toContain("blocking aposd.pass-through-class");

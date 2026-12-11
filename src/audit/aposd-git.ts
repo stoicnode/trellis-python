@@ -4,39 +4,16 @@
  * installed `git` read-only (`git log`, `git rev-parse`), never runs target
  * code, and reports an explicit state instead of failing the audit.
  */
+
 import type { EffectiveAposdConfig } from "../contract/index.ts";
 import type { AposdHistory, HistoryCommit } from "../metrics/aposd-history-types.ts";
+import { runGit } from "./safe-git.ts";
 
 export type { AposdHistory, HistoryCommit } from "../metrics/aposd-history-types.ts";
 
-/**
- * Repository configuration can name programs (signature verification, fsmonitor,
- * external diff and textconv drivers); trellis never runs target configuration, so
- * every call switches those off and keeps non-ASCII paths unquoted.
- */
-const SAFE = [
-	"-c",
-	"log.showSignature=false",
-	"-c",
-	"core.fsmonitor=false",
-	"-c",
-	"core.quotepath=off",
-	"-c",
-	"diff.external=",
-] as const;
-
 async function git(root: string, args: string[]): Promise<{ ok: boolean; out: string }> {
-	try {
-		const proc = Bun.spawn(["git", "-C", root, ...SAFE, ...args], {
-			stdout: "pipe",
-			stderr: "ignore",
-			env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", LC_ALL: "C" },
-		});
-		const out = await new Response(proc.stdout).text();
-		return { ok: (await proc.exited) === 0, out };
-	} catch {
-		return { ok: false, out: "" };
-	}
+	const { ok, out } = await runGit(root, args);
+	return { ok, out };
 }
 
 /** `git log --name-status` records separated by NUL-framed headers; the new path wins on renames. */

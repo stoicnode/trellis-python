@@ -23,7 +23,9 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 - Added `trellis review <report.json> [--base <ref>]` (and SDK `review()`): a
   declarative `review.rules` table (dismiss, non-blocking, blocking, ask-jev,
   ask-agent; blocking rules require a cost), a change gate and an exemption
-  ledger. Exit 2 when blocking. Separate from `trellis audit`.
+  ledger. The bundled table blocks nothing; the missing design note on a gated
+  change is the only default blocker, and configured blocking rules apply only
+  to files the change touches. Exit 2 when blocking. Separate from `trellis audit`.
 - Changed `aposd.clone-co-change` owner keys to `clone:<paths>:<tokens>#N`, which
   survive line shifts.
 
