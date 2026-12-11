@@ -80,13 +80,18 @@ export async function readRecentCommits(root: string, limit: number): Promise<Co
 		"--src-prefix=a/",
 		"--dst-prefix=b/",
 		"--relative",
-		"--format=%x01%H",
+		"--format=%x01%H%x02%B%x03",
 	]);
 	return out
 		.split("\u0001")
 		.slice(1)
 		.map((block) => {
-			const [sha = "", ...rest] = block.split("\n");
-			return { sha: sha.trim(), files: parsePatch(rest.join("\n")) };
+			const [sha = "", afterSha = ""] = block.split("\u0002", 2);
+			const end = afterSha.indexOf("\u0003");
+			return {
+				sha: sha.trim(),
+				message: afterSha.slice(0, end === -1 ? 0 : end),
+				files: parsePatch(afterSha.slice(end + 1)),
+			};
 		});
 }

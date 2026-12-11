@@ -1,5 +1,12 @@
 /** Terminal and markdown renderings of a {@link ReviewResult}. */
 import type { ReviewResult } from "./review.ts";
+import type { RuffEvidence } from "./ruff.ts";
+
+function ruffLine(ruff: RuffEvidence): string {
+	if (ruff.state !== "complete") return `ruff: ${ruff.state} (${ruff.reason})`;
+	const c = ruff.counts;
+	return `ruff ${ruff.version} (unscored, ${ruff.files} files): ${c.naming} naming, ${c.annotations} annotations, ${c.docstrings} docstrings, ${c["commented-out-code"]} commented-out code`;
+}
 
 function summary(result: ReviewResult): string {
 	const c = result.counts;
@@ -16,6 +23,7 @@ export function renderReviewTerminal(result: ReviewResult): string {
 		lines.push(
 			`${f.outcome.toUpperCase()} ${f.path}:${f.line} ${f.kind} [${f.rule ?? "no rule"}] ${f.cost ?? f.summary}`,
 		);
+	if (result.ruff !== null) lines.push(ruffLine(result.ruff));
 	if (result.priorityBasis === "uniform")
 		lines.push("priority: uniform (no history evidence in the report)");
 	return `${lines.join("\n")}\n`;
@@ -42,5 +50,6 @@ export function renderReviewMarkdown(result: ReviewResult): string {
 			`| ${f.outcome} | \`${f.path}:${f.line}\` | ${f.kind} | ${f.rule ?? "none"} | ${(f.cost ?? f.summary).replaceAll("|", "\\|")} |`,
 		);
 	out.push("", `Priority basis: ${result.priorityBasis}.`);
+	if (result.ruff !== null) out.push("", `Evidence: ${ruffLine(result.ruff)}.`);
 	return `${out.join("\n")}\n`;
 }

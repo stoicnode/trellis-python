@@ -1197,7 +1197,14 @@ lines) only matters for modules the change touches: a forced module loses its
 exemption and the change is gated. The result records the report identity, HEAD
 and base commits, and warns when the report was audited at another commit.
 Exit `2` when anything blocks, `1` on an operational error. `--ruff` attaches
-unscored Ruff evidence (naming, annotations, docstrings, commented-out code).
+unscored Ruff evidence (naming, return annotations, missing docstrings,
+commented-out code; test files skipped). **Recorded exception to §16.4:** Ruff
+is a standalone binary with no npm launcher, so it is not in the pin manifest.
+trellis finds it on `PATH` (never from the target or a flag), requires a
+supported release series (0.16, 0.17), and runs it through the controlled
+process runner (fixed argv, empty environment, `--isolated`, bounded). An
+absent or unsupported Ruff is `unavailable` evidence. A design note in the PR
+body also ends the exempt streak of the commits under review.
 
 ## 13. Tech stack & conventions
 

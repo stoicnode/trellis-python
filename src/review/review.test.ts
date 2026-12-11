@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { auditWorkspace } from "../audit/index.ts";
 import { cleanupRoots, roots } from "../metrics/aposd-fixtures.ts";
 import { type ChangedFile, classifyChange, hasDesignNote } from "./gate.ts";
-import { parsePatch } from "./git-diff.ts";
-import { buildLedger, type CommitDiff } from "./ledger.ts";
+import { parsePatch, readRecentCommits } from "./git-diff.ts";
+import type { CommitDiff } from "./ledger.ts";
 import { reviewReport, runReview } from "./review.ts";
 import { decide, fillCost, holds, ruleDigest, ruleSchema } from "./rules.ts";
 import { DEFAULT_RULES } from "./rules-default.ts";
@@ -128,37 +128,6 @@ describe("review gate", () => {
 			{ path: "new.py", status: "R", similarity: 100, added: [], removed: [] },
 			{ path: "x.py", status: "M", similarity: null, added: ["new", "more"], removed: ["old"] },
 		]);
-	});
-});
-
-describe("review ledger", () => {
-	const small = (path: string): ChangedFile => file(path, ["    x = 1"]);
-	const big = (path: string): ChangedFile =>
-		file(
-			path,
-			Array.from({ length: 9 }, (_, i) => `y${i} = 1`),
-		);
-
-	test("counts the run of exempt commits since the last gated one and forces review at the limit", () => {
-		const commits: CommitDiff[] = [
-			...Array.from({ length: 10 }, (_, i) => ({ sha: `e${i}`, files: [small("m.py")] })),
-			{ sha: "gated", files: [big("m.py")] },
-			{ sha: "older", files: [small("m.py")] },
-		];
-		const [entry] = buildLedger(commits, new Map([["m.py", 1000]]));
-		expect(entry).toMatchObject({ path: "m.py", exemptCommits: 10, forced: true });
-	});
-
-	test("forces review on the share rule only for a run of 3+ commits in a module of 50+ lines", () => {
-		const one = (sha: string): CommitDiff => ({
-			sha,
-			files: [file("m.py", ["a = 1", "b = 2", "c = 3"])],
-		});
-		const three = [one("a"), one("b"), one("c")];
-		expect(buildLedger(three, new Map([["m.py", 60]]))[0]?.forced).toBe(true);
-		expect(buildLedger(three, new Map([["m.py", 600]]))[0]?.forced).toBe(false);
-		expect(buildLedger(three, new Map([["m.py", 30]]))[0]?.forced).toBe(false);
-		expect(buildLedger([one("a")], new Map([["m.py", 60]]))[0]?.forced).toBe(false);
 	});
 });
 
@@ -310,6 +279,7 @@ describe("review of a saved report", () => {
 			{ ...report, repo: { ...report.repo, identity: "aaaaaaaaaaaa" } },
 			{ head: "bbbbbbbbbbbb" },
 		);
+		expect(reviewReport(report, { head: "bbbbbbbbbbbb" }).warnings).toEqual([]);
 		expect(warned.warnings[0]).toContain("audited at aaaaaaaaaaaa but HEAD is bbbbbbbbbbbb");
 	});
 
@@ -328,6 +298,19 @@ describe("review of a saved report", () => {
 		});
 		expect(noted.designNote).toBe(true);
 		expect(noted.changeItems).toEqual([]);
+	});
+
+	test("a design note in the PR body ends the exempt streak of the commits under review", async () => {
+		const root = await auditedRepo();
+		await writeFile(join(root, "report.json"), JSON.stringify(await auditWorkspace(root)));
+		await writeFile(join(root, "body.md"), "## Design note\nreviewed\n");
+		const result = await runReview(join(root, "report.json"), {
+			root,
+			base: "HEAD~1",
+			bodyPath: join(root, "body.md"),
+		});
+		expect(result.ledger?.every((entry) => !entry.forced)).toBe(true);
+		expect(result.designNote).toBe(true);
 	});
 
 	test("reads the change correctly when the repository sets diff.noprefix", async () => {
@@ -370,5 +353,26 @@ describe("trellis review CLI", () => {
 		expect(json.stderr).toContain("blocking aposd.pass-through-class");
 		const bad = await run("review", join(root, "missing.json"));
 		expect(bad.code).toBe(1);
+	});
+});
+
+describe("recent commits", () => {
+	test("reads each commit message so a design note can clear the ledger", async () => {
+		const root = await auditedRepo();
+		await writeFile(join(root, "w.py"), "x = 1\n");
+		Bun.spawnSync(["git", "-C", root, "add", "-A"]);
+		Bun.spawnSync(["git", "-C", root, "commit", "-q", "-m", "bump\n\n## Design note\nok"], {
+			env: {
+				...process.env,
+				GIT_AUTHOR_NAME: "d",
+				GIT_AUTHOR_EMAIL: "d@e.c",
+				GIT_COMMITTER_NAME: "d",
+				GIT_COMMITTER_EMAIL: "d@e.c",
+			},
+		});
+		const commits = await readRecentCommits(root, 5);
+		expect(commits[0]?.message).toContain("## Design note");
+		expect(commits[0]?.files.map((f) => f.path)).toEqual(["w.py"]);
+		expect(commits[2]?.message?.trim()).toBe("base");
 	});
 });

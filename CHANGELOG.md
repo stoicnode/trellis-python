@@ -26,6 +26,14 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
   ledger. The bundled table blocks nothing; the missing design note on a gated
   change is the only default blocker, and configured blocking rules apply only
   to files the change touches. Exit 2 when blocking. Separate from `trellis audit`.
+- Added `trellis review --ruff`: unscored Ruff evidence (naming, annotations,
+  missing docstrings, return annotations, commented-out code; test files skipped) for the changed or reported Python files. The
+  binary is found on PATH, its version must be a supported series (0.16 or 0.17), and it
+  runs isolated (`--isolated`, empty environment). Missing or mismatched Ruff is
+  `unavailable`, never an error and never an exit-code input.
+- Changed the exemption ledger: a commit whose message has a `## Design note`
+  ends the exempt run, so a module forced into review can be cleared. Reports
+  without a commit identity no longer warn.
 - Changed `aposd.clone-co-change` owner keys to `clone:<paths>:<tokens>#N`, which
   survive line shifts.
 

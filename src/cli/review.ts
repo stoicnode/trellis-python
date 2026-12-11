@@ -20,6 +20,7 @@ interface ReviewCliOptions {
 	base?: string;
 	root?: string;
 	body?: string;
+	ruff?: boolean;
 }
 
 export function registerReview(program: Command): void {
@@ -31,6 +32,10 @@ export function registerReview(program: Command): void {
 		.option("--base <ref>", "Git ref to diff HEAD against; enables the gate and exemption ledger")
 		.option("--root <dir>", "audited root for Git and module sizes (default: cwd)")
 		.option("--body <file>", "PR body text searched for a '## Design note' heading")
+		.option(
+			"--ruff",
+			"also run Ruff (naming, annotations, docstrings, commented-out code) as unscored evidence",
+		)
 		.action(function (this: Command, reportPath: string) {
 			return runReviewCommand(reportPath, this.optsWithGlobals() as ReviewCliOptions);
 		});
@@ -54,6 +59,7 @@ async function runReviewCommand(reportPath: string, opts: ReviewCliOptions): Pro
 			...(opts.base ? { base: opts.base } : {}),
 			...(opts.root ? { root: opts.root } : {}),
 			...(opts.body ? { bodyPath: opts.body } : {}),
+			...(opts.ruff ? { ruff: true } : {}),
 		});
 	} catch (error) {
 		if (error instanceof CliError) throw error;

@@ -10,5 +10,6 @@ export {
 	reviewReport,
 	runReview,
 } from "./review.ts";
+export { RUFF_SUPPORTED_SERIES, type RuffEvidence, type RuffItem, runRuff } from "./ruff.ts";
 export { type Decision, decide, type Outcome, type Rule, ruleDigest } from "./rules.ts";
 export { DEFAULT_RULES } from "./rules-default.ts";

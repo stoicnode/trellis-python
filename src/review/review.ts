@@ -4,6 +4,7 @@
  * exemption ledger and a priority ranking. No model and no audit runs here; the
  * result is a separate artifact that never touches the sloppiness index.
  */
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runGit } from "../audit/safe-git.ts";
@@ -19,6 +20,7 @@ import {
 } from "./gate.ts";
 import { readChange, readRecentCommits } from "./git-diff.ts";
 import { buildLedger, type CommitDiff, type LedgerEntry } from "./ledger.ts";
+import { type RuffEvidence, runRuff } from "./ruff.ts";
 import { type Decision, decide, type Outcome, type Rule, ruleDigest } from "./rules.ts";
 import { DEFAULT_RULES } from "./rules-default.ts";
 
@@ -57,6 +59,8 @@ export interface ReviewResult {
 	ledger: LedgerEntry[] | null;
 	changeItems: ChangeItem[];
 	findings: ReviewedFinding[];
+	/** Unscored Ruff evidence (`--ruff`); never read by the rules or the exit code. */
+	ruff: RuffEvidence | null;
 	/** `module` when every file's share came from history, else `uniform` (no history evidence). */
 	priorityBasis: "commit-share" | "uniform";
 	counts: Record<Outcome, number> & { changeBlocking: number };
@@ -69,6 +73,7 @@ export interface ReviewInputs {
 	moduleLines?: ReadonlyMap<string, number>;
 	head?: string;
 	baseSha?: string;
+	ruff?: RuffEvidence;
 }
 
 const RANK: Record<Outcome, number> = {
@@ -186,8 +191,6 @@ function warningsOf(report: AuditReport, inputs: ReviewInputs): string[] {
 		warnings.push(
 			`the report was audited at ${identity.slice(0, 12)} but HEAD is ${inputs.head.slice(0, 12)}`,
 		);
-	if (inputs.head !== undefined && identity === undefined)
-		warnings.push("the report carries no commit identity, so it cannot be tied to HEAD");
 	return warnings;
 }
 
@@ -253,6 +256,7 @@ export function reviewReport(report: AuditReport, inputs: ReviewInputs = {}): Re
 		ledger: applied.ledger,
 		changeItems: items,
 		findings,
+		ruff: inputs.ruff ?? null,
 		priorityBasis: basis,
 		counts: { ...counts, changeBlocking: items.length },
 	};
@@ -267,6 +271,8 @@ export interface ReviewRunOptions {
 	root?: string;
 	/** Extra text searched for a design note, e.g. the PR body. */
 	bodyPath?: string;
+	/** Also run Ruff (naming, annotations, docstrings, commented-out code) as unscored evidence. */
+	ruff?: boolean;
 }
 
 async function moduleLines(
@@ -286,6 +292,21 @@ async function moduleLines(
 	return sizes;
 }
 
+/** A design note in the PR body reviews the commits under review, so it ends their exempt streak too. */
+async function withBodyNote(
+	root: string,
+	base: string,
+	body: string,
+	commits: CommitDiff[],
+): Promise<CommitDiff[]> {
+	if (!hasDesignNote(body)) return commits;
+	const range = await runGit(root, ["rev-list", `${base}..HEAD`]);
+	const inRange = new Set(range.ok ? range.out.split("\n").filter((sha) => sha !== "") : []);
+	return commits.map((commit) =>
+		inRange.has(commit.sha) ? { ...commit, message: `${commit.message ?? ""}\n${body}` } : commit,
+	);
+}
+
 async function shaOf(root: string, ref: string): Promise<string | null> {
 	const result = await runGit(root, ["rev-parse", "--verify", `${ref}^{commit}`]);
 	return result.ok ? result.out.trim() : null;
@@ -303,10 +324,18 @@ export async function runReview(
 			? await loadAuditConfig(root)
 			: await loadAuditConfigFile(options.configPath);
 	const base = config.review?.rules === undefined ? {} : { rules: config.review.rules };
-	if (options.base === undefined) return reviewReport(report, base);
+	if (options.base === undefined)
+		return reviewReport(report, {
+			...base,
+			...(await ruffInput(
+				options,
+				root,
+				report.findings.map((finding) => finding.path),
+			)),
+		});
 	const change = await readChange(root, options.base);
 	const body = options.bodyPath === undefined ? "" : await readFile(options.bodyPath, "utf8");
-	const commits = await readRecentCommits(root, 200);
+	const commits = await withBodyNote(root, options.base, body, await readRecentCommits(root, 200));
 	const [head, baseSha] = await Promise.all([shaOf(root, "HEAD"), shaOf(root, options.base)]);
 	return reviewReport(report, {
 		...base,
@@ -315,5 +344,22 @@ export async function runReview(
 		change: { files: change.files, text: `${body}\n${change.messages}` },
 		commits,
 		moduleLines: await moduleLines(root, commits),
+		...(await ruffInput(
+			options,
+			root,
+			change.files.map((file) => file.path),
+		)),
 	});
+}
+
+async function ruffInput(
+	options: ReviewRunOptions,
+	root: string,
+	paths: readonly string[],
+): Promise<{ ruff?: RuffEvidence }> {
+	if (options.ruff !== true) return {};
+	const python = [
+		...new Set(paths.filter((path) => path.endsWith(".py") && existsSync(join(root, path)))),
+	];
+	return { ruff: await runRuff(root, python) };
 }

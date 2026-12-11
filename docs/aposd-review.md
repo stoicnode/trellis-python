@@ -90,3 +90,10 @@ lines with no public-surface delta are exempt; the exemption ledger gates a
 change touching a module that had 10 consecutive exempt commits (or 15% of it
 after 3+ commits in a module of 50+ lines). Configured blocking rules apply only
 to findings in files a gated diff touches. Exit `2` means something blocks.
+
+`--ruff` adds unscored evidence from Ruff (`N`, `ANN`, `D`, `ERA` rules; target
+Ruff configuration is ignored). It never changes an outcome or the exit code.
+A commit whose message has a `## Design note` counts as reviewed and resets the
+module's exempt streak.
+
+Without `--base`, `--ruff` checks only the Python files that have an `aposd.*` finding in the report; deleted files are skipped.
