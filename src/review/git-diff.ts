@@ -1,29 +1,12 @@
 /** Read-only `git diff` / `git log` readers for the review surface. */
+import { runGit } from "../audit/safe-git.ts";
 import type { ChangedFile } from "./gate.ts";
 import type { CommitDiff } from "./ledger.ts";
 
 async function git(root: string, args: string[]): Promise<string> {
-	// Repository-configured programs (signature checks, fsmonitor, diff drivers) never run.
-	const safe = [
-		"-c",
-		"log.showSignature=false",
-		"-c",
-		"core.fsmonitor=false",
-		"-c",
-		"core.quotepath=off",
-	];
-	const proc = Bun.spawn(["git", "-C", root, ...safe, ...args], {
-		stdout: "pipe",
-		stderr: "pipe",
-		env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", LC_ALL: "C" },
-	});
-	const [out, err] = await Promise.all([
-		new Response(proc.stdout).text(),
-		new Response(proc.stderr).text(),
-	]);
-	if ((await proc.exited) !== 0)
-		throw new Error(`git ${args[0]} failed: ${err.trim() || "no output"}`);
-	return out;
+	const result = await runGit(root, args);
+	if (!result.ok) throw new Error(`git ${args[0]} failed: ${result.err.trim() || "no output"}`);
+	return result.out;
 }
 
 function applyHeader(file: ChangedFile, line: string): void {
@@ -52,10 +35,11 @@ function parseBlock(block: string): ChangedFile | null {
 
 /** Parse a `git diff -M -U0` patch into per-file status and changed lines. */
 export function parsePatch(patch: string): ChangedFile[] {
-	return patch
-		.split(/^diff --git /m)
-		.slice(1)
-		.flatMap((block) => parseBlock(block) ?? []);
+	const blocks = patch.split(/^diff --git /m).slice(1);
+	const files = blocks.flatMap((block) => parseBlock(block) ?? []);
+	if (files.length !== blocks.length)
+		throw new Error("git diff output could not be parsed; refusing to treat the change as empty");
+	return files;
 }
 
 /** Files changed between `base` and HEAD (merge-base diff) and every commit message in the range. */
@@ -71,6 +55,8 @@ export async function readChange(
 			"--no-color",
 			"--no-ext-diff",
 			"--no-textconv",
+			"--src-prefix=a/",
+			"--dst-prefix=b/",
 			"--relative",
 			`${base}...HEAD`,
 		]),
@@ -91,14 +77,21 @@ export async function readRecentCommits(root: string, limit: number): Promise<Co
 		"--no-color",
 		"--no-ext-diff",
 		"--no-textconv",
+		"--src-prefix=a/",
+		"--dst-prefix=b/",
 		"--relative",
-		"--format=%x01%H",
+		"--format=%x01%H%x02%B%x03",
 	]);
 	return out
 		.split("\u0001")
 		.slice(1)
 		.map((block) => {
-			const [sha = "", ...rest] = block.split("\n");
-			return { sha: sha.trim(), files: parsePatch(rest.join("\n")) };
+			const [sha = "", afterSha = ""] = block.split("\u0002", 2);
+			const end = afterSha.indexOf("\u0003");
+			return {
+				sha: sha.trim(),
+				message: afterSha.slice(0, end === -1 ? 0 : end),
+				files: parsePatch(afterSha.slice(end + 1)),
+			};
 		});
 }

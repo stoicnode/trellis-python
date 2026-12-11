@@ -6,10 +6,17 @@
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { runGit } from "../audit/safe-git.ts";
 import { loadReportArtifact } from "../compare/load.ts";
-import { loadAuditConfigFile } from "../config/index.ts";
+import { loadAuditConfig, loadAuditConfigFile } from "../config/index.ts";
 import type { AuditReport, Finding } from "../contract/index.ts";
-import { type ChangedFile, classifyChange, type GateResult, hasDesignNote } from "./gate.ts";
+import {
+	type ChangedFile,
+	classifyChange,
+	executableLines,
+	type GateResult,
+	hasDesignNote,
+} from "./gate.ts";
 import { readChange, readRecentCommits } from "./git-diff.ts";
 import { buildLedger, type CommitDiff, type LedgerEntry } from "./ledger.ts";
 import { type RuffEvidence, runRuff } from "./ruff.ts";
@@ -27,12 +34,14 @@ export interface ReviewedFinding {
 	outcome: Outcome;
 	rule: string | null;
 	cost: string | null;
+	/** Set when a blocking decision was lowered because the finding is not part of the change. */
+	demoted: "exempt-change" | "outside-change" | null;
 	trail: Decision["trail"];
 	priority: number;
 }
 
 export interface ChangeItem {
-	kind: "missing-design-note" | "review-forced";
+	kind: "missing-design-note";
 	outcome: "blocking";
 	path: string | null;
 	cost: string;
@@ -40,6 +49,9 @@ export interface ChangeItem {
 
 export interface ReviewResult {
 	version: string;
+	/** What was reviewed: the report's repo identity and the Git commits the change was read from. */
+	inputs: { reportIdentity: string | null; head: string | null; base: string | null };
+	warnings: string[];
 	ruleDigest: string;
 	gate: GateResult | null;
 	designNote: boolean | null;
@@ -58,6 +70,8 @@ export interface ReviewInputs {
 	change?: { files: readonly ChangedFile[]; text: string };
 	commits?: readonly CommitDiff[];
 	moduleLines?: ReadonlyMap<string, number>;
+	head?: string;
+	baseSha?: string;
 	ruff?: RuffEvidence;
 }
 
@@ -114,11 +128,7 @@ function prioritise(
 	};
 }
 
-function changeItems(
-	gate: GateResult | null,
-	designNote: boolean | null,
-	ledger: readonly LedgerEntry[] | null,
-): ChangeItem[] {
+function changeItems(gate: GateResult | null, designNote: boolean | null): ChangeItem[] {
 	const items: ChangeItem[] = [];
 	if (gate?.status === "gated" && designNote === false)
 		items.push({
@@ -127,23 +137,85 @@ function changeItems(
 			path: null,
 			cost: `a gated change (${gate.reasons.join("; ")}) has no "## Design note" in its PR body or commit messages`,
 		});
-	for (const entry of ledger ?? [])
-		if (entry.forced)
-			items.push({
-				kind: "review-forced",
-				outcome: "blocking",
-				path: entry.path,
-				cost: `${entry.exemptCommits} consecutive exempt commits (${entry.exemptLines} lines, ${Math.round(entry.share * 100)}% of the module) changed ${entry.path} without a full review`,
-			});
 	return items;
+}
+
+export class NoAposdAnalysisError extends Error {
+	constructor() {
+		super(
+			"the report has no trellis.aposd analysis; audit with `aposd: {enabled: true}` before reviewing",
+		);
+		this.name = "NoAposdAnalysisError";
+	}
+}
+
+/** A forced ledger entry for a touched module removes the exemption: the change is gated. */
+function applyLedger(
+	gate: GateResult,
+	ledger: readonly LedgerEntry[],
+): { gate: GateResult; ledger: LedgerEntry[] } {
+	const forced = ledger.filter((entry) => entry.forced);
+	if (gate.status === "gated" || forced.length === 0) return { gate, ledger: [...ledger] };
+	const reasons = forced.map(
+		(entry) =>
+			`${entry.path} had ${entry.exemptCommits} consecutive exempt commits (${entry.exemptLines} lines, ${Math.round(entry.share * 100)}% of the module), so it needs a full review`,
+	);
+	return { gate: { ...gate, status: "gated", reasons }, ledger: [...ledger] };
+}
+
+/** With a change, blocking applies only to findings in files the gated diff touches. */
+function scopeDecision(
+	decision: Decision,
+	path: string,
+	gate: GateResult | null,
+	touched: ReadonlySet<string>,
+): { decision: Decision; demoted: ReviewedFinding["demoted"] } {
+	if (gate === null || decision.outcome !== "blocking") return { decision, demoted: null };
+	const demoted =
+		gate.status === "exempt" ? "exempt-change" : touched.has(path) ? null : "outside-change";
+	return demoted === null
+		? { decision, demoted }
+		: { decision: { ...decision, outcome: "non-blocking" }, demoted };
+}
+
+function warningsOf(report: AuditReport, inputs: ReviewInputs): string[] {
+	const warnings: string[] = [];
+	const identity = report.repo.identity;
+	if (
+		inputs.head !== undefined &&
+		identity !== undefined &&
+		!inputs.head.startsWith(identity) &&
+		!identity.startsWith(inputs.head)
+	)
+		warnings.push(
+			`the report was audited at ${identity.slice(0, 12)} but HEAD is ${inputs.head.slice(0, 12)}`,
+		);
+	return warnings;
 }
 
 /** Pure review of one report (see the module docblock). */
 export function reviewReport(report: AuditReport, inputs: ReviewInputs = {}): ReviewResult {
+	const analyses = "evidence" in report ? report.evidence.analyses : [];
+	if (!analyses.some((analysis) => analysis.provider.id === "trellis.aposd"))
+		throw new NoAposdAnalysisError();
 	const rules = inputs.rules ?? DEFAULT_RULES;
 	const aposd = report.findings.filter((finding) => finding.kind.startsWith("aposd."));
+	const gate0 = inputs.change === undefined ? null : classifyChange(inputs.change.files);
+	const touched = new Set(inputs.change?.files.map((file) => file.path) ?? []);
+	const ledger0 =
+		inputs.commits === undefined
+			? null
+			: buildLedger(inputs.commits, inputs.moduleLines ?? new Map()).filter((entry) =>
+					touched.has(entry.path),
+				);
+	const applied =
+		gate0 !== null && ledger0 !== null
+			? applyLedger(gate0, ledger0)
+			: { gate: gate0, ledger: ledger0 };
+	const gate = applied.gate;
 	const decided = aposd.map((finding) => {
-		const decision = decide(finding.kind, finding.facts ?? {}, rules);
+		const raw = decide(finding.kind, finding.facts ?? {}, rules);
+		const { decision, demoted } = scopeDecision(raw, finding.path, gate, touched);
 		return {
 			kind: finding.kind,
 			path: finding.path,
@@ -153,6 +225,7 @@ export function reviewReport(report: AuditReport, inputs: ReviewInputs = {}): Re
 			outcome: decision.outcome,
 			rule: decision.rule,
 			cost: decision.cost,
+			demoted,
 			trail: decision.trail,
 		};
 	});
@@ -164,21 +237,22 @@ export function reviewReport(report: AuditReport, inputs: ReviewInputs = {}): Re
 			(a.path < b.path ? -1 : a.path > b.path ? 1 : 0) ||
 			a.line - b.line,
 	);
-	const gate = inputs.change === undefined ? null : classifyChange(inputs.change.files);
 	const designNote = inputs.change === undefined ? null : hasDesignNote(inputs.change.text);
-	const ledger =
-		inputs.commits === undefined
-			? null
-			: buildLedger(inputs.commits, inputs.moduleLines ?? new Map());
-	const items = changeItems(gate, designNote, ledger);
+	const items = changeItems(gate, designNote);
 	const counts = { blocking: 0, "ask-agent": 0, "ask-jev": 0, "non-blocking": 0, dismiss: 0 };
 	for (const item of findings) counts[item.outcome] += 1;
 	return {
 		version: REVIEW_VERSION,
+		inputs: {
+			reportIdentity: report.repo.identity ?? null,
+			head: inputs.head ?? null,
+			base: inputs.baseSha ?? null,
+		},
+		warnings: warningsOf(report, inputs),
 		ruleDigest: ruleDigest(rules),
 		gate,
 		designNote,
-		ledger,
+		ledger: applied.ledger,
 		changeItems: items,
 		findings,
 		ruff: inputs.ruff ?? null,
@@ -209,15 +283,17 @@ async function moduleLines(
 		if (!path.endsWith(".py")) continue;
 		try {
 			const text = await readFile(join(root, path), "utf8");
-			sizes.set(
-				path,
-				text.split("\n").filter((l) => l.trim() !== "" && !l.trim().startsWith("#")).length,
-			);
+			sizes.set(path, executableLines(text.split("\n")));
 		} catch {
 			// deleted or renamed away: no current size, never forced on share
 		}
 	}
 	return sizes;
+}
+
+async function shaOf(root: string, ref: string): Promise<string | null> {
+	const result = await runGit(root, ["rev-parse", "--verify", `${ref}^{commit}`]);
+	return result.ok ? result.out.trim() : null;
 }
 
 /** Load a saved report, then review it (I/O only for the artifact, config, Git and file sizes). */
@@ -226,20 +302,29 @@ export async function runReview(
 	options: ReviewRunOptions = {},
 ): Promise<ReviewResult> {
 	const report = await loadReportArtifact(reportPath);
-	const config =
-		options.configPath === undefined ? undefined : await loadAuditConfigFile(options.configPath);
-	const rules = config?.review?.rules;
 	const root = options.root ?? process.cwd();
-	const base = rulesInput(rules);
-	if (options.base === undefined) {
-		const paths = report.findings.map((finding) => finding.path);
-		return reviewReport(report, { ...base, ...(await ruffInput(options, root, paths)) });
-	}
+	const config =
+		options.configPath === undefined
+			? await loadAuditConfig(root)
+			: await loadAuditConfigFile(options.configPath);
+	const base = config.review?.rules === undefined ? {} : { rules: config.review.rules };
+	if (options.base === undefined)
+		return reviewReport(report, {
+			...base,
+			...(await ruffInput(
+				options,
+				root,
+				report.findings.map((finding) => finding.path),
+			)),
+		});
 	const change = await readChange(root, options.base);
 	const body = options.bodyPath === undefined ? "" : await readFile(options.bodyPath, "utf8");
 	const commits = await readRecentCommits(root, 200);
+	const [head, baseSha] = await Promise.all([shaOf(root, "HEAD"), shaOf(root, options.base)]);
 	return reviewReport(report, {
 		...base,
+		...(head === null ? {} : { head }),
+		...(baseSha === null ? {} : { baseSha }),
 		change: { files: change.files, text: `${body}\n${change.messages}` },
 		commits,
 		moduleLines: await moduleLines(root, commits),
@@ -249,10 +334,6 @@ export async function runReview(
 			change.files.map((file) => file.path),
 		)),
 	});
-}
-
-function rulesInput(rules: readonly Rule[] | undefined): ReviewInputs {
-	return rules === undefined ? {} : { rules };
 }
 
 async function ruffInput(

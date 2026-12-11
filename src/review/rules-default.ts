@@ -1,4 +1,10 @@
-/** The bundled rule table. Starting judgment, uncalibrated: only deterministic evidence may block. */
+/**
+ * The bundled rule table. Every threshold is uncalibrated and the evidence for
+ * these findings (file-level co-change, textual forwarding) cannot prove a
+ * blocking cost sentence, so nothing here blocks: the design-note gate is the
+ * only default blocker. A repository opts into stricter rules with
+ * `review.rules` (which replaces this table).
+ */
 import { type Rule, ruleSchema } from "./rules.ts";
 
 const rules: Rule[] = [
@@ -7,8 +13,7 @@ const rules: Rule[] = [
 		kind: "aposd.clone-co-change",
 		when: [{ fact: "verdict", op: "eq", value: "shared-rule" }],
 		unless: [],
-		outcome: "blocking",
-		cost: "{commitsTouchingTogether} of {commitsTouchingAny} commits changed every copy together; each change is made again in {files.length} files ({files})",
+		outcome: "non-blocking",
 	},
 	{
 		id: "clone-undetermined",
@@ -46,16 +51,14 @@ const rules: Rule[] = [
 		kind: "aposd.pass-through-class",
 		when: [{ fact: "forwarders.length", op: "gte", value: 3 }],
 		unless: [],
-		outcome: "blocking",
-		cost: "{forwarders.length} of {publicMethods} public methods only forward ({forwarders}), so each signature change is repeated in the wrapper",
+		outcome: "ask-jev",
 	},
 	{
 		id: "pass-through-variable",
 		kind: "aposd.pass-through-variable",
 		when: [{ fact: "intermediates", op: "gte", value: 2 }],
 		unless: [],
-		outcome: "blocking",
-		cost: "parameter {parameter} is threaded through {intermediates} functions that never read it, so adding or changing it touches every one",
+		outcome: "ask-jev",
 	},
 	{
 		id: "co-change-without-import",
