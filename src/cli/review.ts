@@ -4,7 +4,7 @@
  * {@link runReview} service, shape output. Exit `2` when anything is blocking
  * (the report is still emitted), `1` on an operational error.
  */
-import type { Command } from "commander";
+import { type Command, Option } from "commander";
 import {
 	type ReviewResult,
 	type ReviewRunOptions,
@@ -27,6 +27,12 @@ interface ReviewCliOptions {
 	jevCache?: string;
 	haiku?: boolean;
 	haikuDryRun?: boolean;
+	decisions?: boolean;
+	decisionsDryRun?: boolean;
+	decisionsCache?: string;
+	designReview?: boolean;
+	designReviewDryRun?: boolean;
+	allowProviderDataCollection?: boolean;
 }
 
 export function registerReview(program: Command): void {
@@ -34,7 +40,7 @@ export function registerReview(program: Command): void {
 		.command("review")
 		.argument("<report.json>", "saved audit report with aposd findings")
 		.description(
-			"APOSD review of a saved report: rule decisions, gate and ledger (deterministic); optional --ruff, --jev, --haiku evidence",
+			"APOSD review of a saved report: rule decisions, gate and ledger (deterministic); optional --ruff, --decisions, --design-review evidence",
 		)
 		.option("--config <file>", "trellis.yaml whose review.rules replace the bundled rule table")
 		.option("--base <ref>", "Git ref to diff HEAD against; enables the gate and exemption ledger")
@@ -45,16 +51,34 @@ export function registerReview(program: Command): void {
 			"also run Ruff (naming, annotations, docstrings, commented-out code) as unscored evidence",
 		)
 		.option(
-			"--jev",
-			"send ask-jev packets (source excerpts) to Jev via OpenRouter; needs OPENROUTER_API_KEY",
+			"--decisions",
+			"send ask-jev packets (source excerpts) to a Liquid AI decision model via OpenRouter; needs OPENROUTER_API_KEY (alias: --jev)",
 		)
-		.option("--jev-dry-run", "build the Jev packets and send nothing")
-		.option("--jev-cache <dir>", "directory caching Jev answers by packet hash")
 		.option(
-			"--haiku",
-			"send modules with findings to Claude Haiku for design review; needs ANTHROPIC_API_KEY",
+			"--decisions-dry-run",
+			"build the decision packets and send nothing (alias: --jev-dry-run)",
 		)
-		.option("--haiku-dry-run", "list the modules that would be sent and send nothing")
+		.option(
+			"--decisions-cache <dir>",
+			"directory caching answers by packet hash (alias: --jev-cache)",
+		)
+		.option(
+			"--design-review",
+			"send modules with findings to a flash-tier model (GLM) via OpenRouter; needs OPENROUTER_API_KEY (alias: --haiku)",
+		)
+		.option(
+			"--design-review-dry-run",
+			"list the modules that would be sent and send nothing (alias: --haiku-dry-run)",
+		)
+		.option(
+			"--allow-provider-data-collection",
+			"let OpenRouter route to providers that may retain or train on prompts (default: denied)",
+		)
+		.addOption(new Option("--jev").hideHelp())
+		.addOption(new Option("--jev-dry-run").hideHelp())
+		.addOption(new Option("--jev-cache <dir>").hideHelp())
+		.addOption(new Option("--haiku").hideHelp())
+		.addOption(new Option("--haiku-dry-run").hideHelp())
 		.action(function (this: Command, reportPath: string) {
 			return runReviewCommand(reportPath, this.optsWithGlobals() as ReviewCliOptions);
 		});
@@ -69,6 +93,23 @@ function blockingLines(result: ReviewResult): string[] {
 	];
 }
 
+export function stageOptions(opts: ReviewCliOptions): Pick<ReviewRunOptions, "jev" | "haiku"> {
+	const allow = opts.allowProviderDataCollection ? { allowDataCollection: true } : {};
+	const cacheDir = opts.decisionsCache ?? opts.jevCache;
+	const jevDry = opts.decisionsDryRun || opts.jevDryRun;
+	const haikuDry = opts.designReviewDryRun || opts.haikuDryRun;
+	return {
+		...(opts.decisions || opts.jev || jevDry
+			? {
+					jev: { ...allow, ...(jevDry ? { dryRun: true } : {}), ...(cacheDir ? { cacheDir } : {}) },
+				}
+			: {}),
+		...(opts.designReview || opts.haiku || haikuDry
+			? { haiku: { ...allow, ...(haikuDry ? { dryRun: true } : {}) } }
+			: {}),
+	};
+}
+
 function requestOf(opts: ReviewCliOptions): ReviewRunOptions {
 	return {
 		...(opts.config ? { configPath: opts.config } : {}),
@@ -76,15 +117,7 @@ function requestOf(opts: ReviewCliOptions): ReviewRunOptions {
 		...(opts.root ? { root: opts.root } : {}),
 		...(opts.body ? { bodyPath: opts.body } : {}),
 		...(opts.ruff ? { ruff: true } : {}),
-		...(opts.jev || opts.jevDryRun
-			? {
-					jev: {
-						...(opts.jevDryRun ? { dryRun: true } : {}),
-						...(opts.jevCache ? { cacheDir: opts.jevCache } : {}),
-					},
-				}
-			: {}),
-		...(opts.haiku || opts.haikuDryRun ? { haiku: opts.haikuDryRun ? { dryRun: true } : {} } : {}),
+		...stageOptions(opts),
 	};
 }
 

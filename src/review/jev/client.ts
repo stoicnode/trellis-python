@@ -35,7 +35,7 @@ const responseSchema = z.object({
 	}),
 });
 
-function requestBody(packets: readonly JevPacket[]): unknown {
+function requestBody(packets: readonly JevPacket[], allowDataCollection: boolean): unknown {
 	const questions: Record<string, unknown> = {};
 	for (const packet of packets) {
 		const set = jevQuestionsFor(packet.kind);
@@ -57,6 +57,8 @@ function requestBody(packets: readonly JevPacket[]): unknown {
 			records: packets.map((packet) => packet.record),
 		},
 		questions,
+		// Default: never route target source to a provider that stores or trains on it.
+		provider: { data_collection: allowDataCollection ? "allow" : "deny" },
 	};
 }
 
@@ -72,6 +74,8 @@ export interface HttpJevOptions {
 	endpoint?: string;
 	fetch?: typeof fetch;
 	retries?: number;
+	/** Let OpenRouter use providers that retain or train on prompts (default: deny them). */
+	allowDataCollection?: boolean;
 	/** Per-request limit in milliseconds (default 60,000). */
 	timeoutMs?: number;
 }
@@ -88,17 +92,22 @@ export function createHttpJevClient(options: HttpJevOptions): JevClient {
 						Authorization: `Bearer ${options.apiKey}`,
 						"Content-Type": "application/json",
 					},
-					body: JSON.stringify(requestBody(packets)),
+					body: JSON.stringify(requestBody(packets, options.allowDataCollection === true)),
 					signal: AbortSignal.timeout(options.timeoutMs ?? 60_000),
 				});
 				if (response.ok) return parse(packets, await response.json());
-				const retryable = response.status === 429 || response.status === 529;
-				if (!retryable || attempt >= retries)
-					throw new JevError(`Jev request failed: HTTP ${response.status}`);
+				const retryable = [429, 529].includes(response.status) || response.status >= 500;
+				if (!retryable || attempt >= retries) throw new JevError(await failureMessage(response));
 				await Bun.sleep(250 * 2 ** attempt);
 			}
 		},
 	};
+}
+
+async function failureMessage(response: Response): Promise<string> {
+	const body: unknown = await response.json().catch(() => undefined);
+	const message = z.object({ error: z.object({ message: z.string() }) }).safeParse(body);
+	return `Decisions request failed: HTTP ${response.status}${message.success ? ` (${message.data.error.message.slice(0, 200)})` : ""}`;
 }
 
 function parse(packets: readonly JevPacket[], json: unknown): JevBatchResult {

@@ -192,7 +192,7 @@ export async function runHaikuStage(
 			skipped,
 		};
 	if (options.client === undefined)
-		return { state: "unavailable", reason: "ANTHROPIC_API_KEY is not set" };
+		return { state: "unavailable", reason: "OPENROUTER_API_KEY is not set" };
 	const findings: HaikuFinding[] = [];
 	const usage = { inputTokens: 0, outputTokens: 0 };
 	let dropped = 0;

@@ -1,4 +1,4 @@
-/** Anthropic Messages API client for the Haiku stage. `fetch` is injectable for tests. */
+/** OpenRouter chat-completions client for the flash-tier review stage. `fetch` is injectable for tests. */
 import { z } from "zod";
 import { HAIKU_CATEGORIES } from "./categories.ts";
 import { HAIKU_LIMITS, HAIKU_MODEL, RESPONSE_SCHEMA } from "./prompt.ts";
@@ -46,10 +46,19 @@ const answerSchema = z.object({
 	),
 });
 
-const messageSchema = z.object({
-	stop_reason: z.string().nullable().optional(),
-	content: z.array(z.object({ type: z.string(), text: z.string().optional() })),
-	usage: z.object({ input_tokens: z.number(), output_tokens: z.number() }),
+const completionSchema = z.object({
+	choices: z
+		.array(
+			z.object({
+				finish_reason: z.string().nullable().optional(),
+				message: z.object({
+					content: z.string().nullable().optional(),
+					refusal: z.string().nullable().optional(),
+				}),
+			}),
+		)
+		.min(1),
+	usage: z.object({ prompt_tokens: z.number(), completion_tokens: z.number() }),
 });
 
 export interface HttpHaikuOptions {
@@ -58,46 +67,60 @@ export interface HttpHaikuOptions {
 	fetch?: typeof fetch;
 	retries?: number;
 	timeoutMs?: number;
+	/** Let OpenRouter use providers that retain or train on prompts (default: deny them). */
+	allowDataCollection?: boolean;
 }
 
 function parseReply(json: unknown): HaikuReply {
-	const message = messageSchema.safeParse(json);
-	if (!message.success) throw new HaikuError("Anthropic response was not the expected shape");
+	const completion = completionSchema.safeParse(json);
+	if (!completion.success) throw new HaikuError("OpenRouter response was not the expected shape");
 	const usage = {
-		inputTokens: message.data.usage.input_tokens,
-		outputTokens: message.data.usage.output_tokens,
+		inputTokens: completion.data.usage.prompt_tokens,
+		outputTokens: completion.data.usage.completion_tokens,
 	};
-	const stop = message.data.stop_reason;
-	if (stop === "refusal") return { findings: [], usage, skipped: "the model declined (refusal)" };
-	if (stop === "max_tokens")
+	const choice = completion.data.choices[0];
+	if (choice === undefined) throw new HaikuError("OpenRouter response had no choice");
+	const stop = choice.finish_reason;
+	if (choice.message.refusal)
+		return { findings: [], usage, skipped: "the model declined (refusal)" };
+	if (stop === "content_filter")
+		return { findings: [], usage, skipped: "the answer was filtered (content_filter)" };
+	if (stop === "length")
 		return { findings: [], usage, skipped: "the answer was cut off (max_tokens)" };
-	const text = message.data.content.find((part) => part.type === "text")?.text ?? "";
 	try {
-		return { findings: answerSchema.parse(JSON.parse(text)).findings, usage };
+		return {
+			findings: answerSchema.parse(JSON.parse(choice.message.content ?? "")).findings,
+			usage,
+		};
 	} catch {
-		throw new HaikuError("Haiku did not return the requested JSON");
+		throw new HaikuError("The model did not return the requested JSON");
 	}
 }
 
-function requestBody(request: HaikuRequest): unknown {
+function requestBody(request: HaikuRequest, allowDataCollection: boolean): unknown {
 	return {
 		model: HAIKU_MODEL,
 		max_tokens: HAIKU_LIMITS.maxOutputTokens,
-		system: request.system,
-		output_config: {
-			effort: "low",
-			format: { type: "json_schema", schema: RESPONSE_SCHEMA },
+		temperature: 0,
+		// Live check: without this GLM 5.3 Flash spent 7,452 of 8,000 tokens reasoning and was cut off.
+		reasoning: { effort: "low" },
+		// Route only to providers that honor every parameter below; by default never to one that retains or trains on prompts.
+		provider: { require_parameters: true, data_collection: allowDataCollection ? "allow" : "deny" },
+		response_format: {
+			type: "json_schema",
+			json_schema: { name: "trellis_review", strict: true, schema: RESPONSE_SCHEMA },
 		},
 		messages: [
-			{
-				role: "user",
-				content: [
-					{ type: "text", text: request.files, cache_control: { type: "ephemeral" } },
-					{ type: "text", text: request.instruction },
-				],
-			},
+			{ role: "system", content: request.system },
+			{ role: "user", content: `${request.files}\n\n${request.instruction}` },
 		],
 	};
+}
+
+async function failureMessage(response: Response): Promise<string> {
+	const body: unknown = await response.json().catch(() => undefined);
+	const message = z.object({ error: z.object({ message: z.string() }) }).safeParse(body);
+	return `OpenRouter request failed: HTTP ${response.status}${message.success ? ` (${message.data.error.message.slice(0, 200)})` : ""}`;
 }
 
 function retryDelay(response: Response, attempt: number): number {
@@ -112,22 +135,20 @@ export function createHttpHaikuClient(options: HttpHaikuOptions): HaikuClient {
 		async ask(request) {
 			for (let attempt = 0; ; attempt += 1) {
 				const response = await doFetch(
-					options.endpoint ?? "https://api.anthropic.com/v1/messages",
+					options.endpoint ?? "https://openrouter.ai/api/v1/chat/completions",
 					{
 						method: "POST",
 						headers: {
-							"x-api-key": options.apiKey,
-							"anthropic-version": "2023-06-01",
+							authorization: `Bearer ${options.apiKey}`,
 							"content-type": "application/json",
 						},
-						body: JSON.stringify(requestBody(request)),
+						body: JSON.stringify(requestBody(request, options.allowDataCollection === true)),
 						signal: AbortSignal.timeout(options.timeoutMs ?? HAIKU_LIMITS.timeoutMs),
 					},
 				);
 				if (response.ok) return parseReply(await response.json());
 				const retryable = [429, 529].includes(response.status) || response.status >= 500;
-				if (!retryable || attempt >= retries)
-					throw new HaikuError(`Anthropic request failed: HTTP ${response.status}`);
+				if (!retryable || attempt >= retries) throw new HaikuError(await failureMessage(response));
 				await Bun.sleep(retryDelay(response, attempt));
 			}
 		},

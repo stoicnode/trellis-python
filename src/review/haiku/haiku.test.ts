@@ -204,20 +204,19 @@ describe("haiku pair request", () => {
 
 describe("haiku http client", () => {
 	test("posts structured output without sampling parameters and reads the JSON answer", async () => {
-		const seen: { key: string | null; version: string | null; body: Record<string, unknown> }[] =
-			[];
+		const seen: { auth: string | null; body: Record<string, unknown> }[] = [];
 		const server = Bun.serve({
 			port: 0,
 			async fetch(request) {
 				seen.push({
-					key: request.headers.get("x-api-key"),
-					version: request.headers.get("anthropic-version"),
+					auth: request.headers.get("authorization"),
 					body: (await request.json()) as Record<string, unknown>,
 				});
 				return Response.json({
-					stop_reason: "end_turn",
-					content: [{ type: "text", text: JSON.stringify({ findings: [good] }) }],
-					usage: { input_tokens: 12, output_tokens: 3 },
+					choices: [
+						{ finish_reason: "stop", message: { content: JSON.stringify({ findings: [good] }) } },
+					],
+					usage: { prompt_tokens: 12, completion_tokens: 3 },
 				});
 			},
 		});
@@ -230,34 +229,36 @@ describe("haiku http client", () => {
 			const result = await runHaikuStage(root, sweep("m.py"), { client });
 			expect(result.state === "complete" && result.findings).toHaveLength(1);
 			const body = seen[0]?.body as Record<string, unknown>;
-			expect(seen[0]).toMatchObject({ key: "k", version: "2023-06-01" });
-			expect(body).toMatchObject({ model: "claude-haiku-5-5", max_tokens: 8000 });
-			expect(body).not.toHaveProperty("temperature");
-			expect(body.output_config).toMatchObject({ effort: "low", format: { type: "json_schema" } });
-			const content = (body.messages as { content: { cache_control?: unknown }[] }[])[0]?.content;
-			expect(content?.[0]?.cache_control).toEqual({ type: "ephemeral" });
+			expect(seen[0]).toMatchObject({ auth: "Bearer k" });
+			expect(body).toMatchObject({ model: "z-ai/glm-5.3-flash", max_tokens: 8000, temperature: 0 });
+			expect(body.reasoning).toEqual({ effort: "low" });
+			expect(body.provider).toEqual({ require_parameters: true, data_collection: "deny" });
+			expect(body.response_format).toMatchObject({
+				type: "json_schema",
+				json_schema: { strict: true },
+			});
+			expect((body.messages as { role: string }[]).map((m) => m.role)).toEqual(["system", "user"]);
 		} finally {
 			server.stop(true);
 		}
 	});
 
 	test("turns max_tokens and refusal into skipped modules and malformed JSON into a failure", async () => {
-		const answer = (stop: string, text: string) =>
+		const answer = (stop: string, text: string, refusal?: string) =>
 			Bun.serve({
 				port: 0,
 				fetch: () =>
 					Response.json({
-						stop_reason: stop,
-						content: [{ type: "text", text }],
-						usage: { input_tokens: 1, output_tokens: 1 },
+						choices: [{ finish_reason: stop, message: { content: text, refusal } }],
+						usage: { prompt_tokens: 1, completion_tokens: 1 },
 					}),
 			});
 		const root = await repo();
-		for (const [stop, text, expected] of [
-			["max_tokens", '{"findings":[', "cut off"],
-			["refusal", "", "declined"],
+		for (const [stop, text, expected, refusal] of [
+			["length", '{"findings":[', "cut off", undefined],
+			["stop", "", "declined", "I can't help with that"],
 		] as const) {
-			const server = answer(stop, text);
+			const server = answer(stop, text, refusal);
 			try {
 				const client = createHttpHaikuClient({
 					apiKey: "k",
@@ -269,7 +270,7 @@ describe("haiku http client", () => {
 				server.stop(true);
 			}
 		}
-		const junk = answer("end_turn", "no json");
+		const junk = answer("stop", "no json");
 		try {
 			const client = createHttpHaikuClient({
 				apiKey: "k",

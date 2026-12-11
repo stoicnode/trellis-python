@@ -222,8 +222,16 @@ describe("jev http client", () => {
 			const result = await stage(root, [finding()], { client });
 			expect(result.state === "complete" && result.verdicts[0]?.verdict).toBe("supports");
 			expect(seen[0]?.auth).toBe("Bearer k");
-			expect(seen[0]?.body.model).toBe("typesafe/jev-1.14");
+			expect(seen[0]?.body.model).toBe("liquid/d1.3-ultra");
+			expect(seen[0]?.body).toMatchObject({ provider: { data_collection: "deny" } });
 			expect(Object.keys(seen[0]?.body.questions ?? {})).toHaveLength(2);
+			const allowing = createHttpJevClient({
+				apiKey: "k",
+				endpoint: `http://localhost:${server.port}/`,
+				allowDataCollection: true,
+			});
+			await stage(root, [finding()], { client: allowing });
+			expect(seen[1]?.body).toMatchObject({ provider: { data_collection: "allow" } });
 			const bad = Bun.serve({ port: 0, fetch: () => Response.json({ nope: true }) });
 			try {
 				const broken = createHttpJevClient({

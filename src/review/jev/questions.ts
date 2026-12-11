@@ -5,9 +5,9 @@
  * is part of the rubric: changing it changes {@link JEV_RUBRIC_VERSION} and so
  * every cache key.
  */
-export const JEV_MODEL = "typesafe/jev-1.14";
+export const JEV_MODEL = "liquid/d1.3-ultra";
 export const JEV_ENDPOINT = "https://openrouter.ai/api/alpha/decisions";
-export const JEV_RUBRIC_VERSION = "trellis-aposd-jev-v2";
+export const JEV_RUBRIC_VERSION = "trellis-aposd-jev-v3";
 
 export interface NoulQuestion {
 	type: "noul";

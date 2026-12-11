@@ -103,14 +103,14 @@ after merging, only a commit message carrying the note clears it, so keep the PR
 body in squash-merge messages.
 
 `--jev` (needs `OPENROUTER_API_KEY`) sends packets for `ask-jev` findings (the flagged
-code itself, with paths masked as `file-1…` and without the detector's summary) to Jev 1.14 via OpenRouter and attaches advisory
+code itself, with paths masked as `file-1…` and without the detector's summary) to Liquid AI's `liquid/d1.3-ultra` decision model via OpenRouter and attaches advisory
 verdicts: `supports`, `contradicts` or `uncertain`. Verdicts never change an
 outcome or the exit code. A packet whose code does not fit (6,000 characters per excerpt, 4 excerpts) is not sent and
 reads `uncertain`. One request per packet; failures skip that packet only. Excerpts are read from
 the working tree at `--root`, so review the commit the report was audited at. Use `--jev-dry-run` to see exactly what would be sent
-and `--jev-cache <dir>` to reuse answers. This is the only network use in `trellis review`.
+and `--jev-cache <dir>` to reuse answers. Source goes to OpenRouter and Liquid AI. This is one of two network uses in `trellis review`.
 
-`--haiku` (needs `ANTHROPIC_API_KEY`) asks Claude Haiku 5.5 for advisory design findings.
+`--haiku` (needs `OPENROUTER_API_KEY`, the same key as `--jev`) asks `z-ai/glm-5.3-flash` via OpenRouter for advisory design findings.
 Each `ask-agent` co-change pair (at most 3) goes in one request with its coupling evidence and
 asks whether one decision is encoded in both files; modules with other findings (at most 5) get
 a sweep over four categories (information leakage, temporal decomposition, special-general
@@ -119,4 +119,4 @@ requests over about 60k input tokens are skipped. Every finding quotes the code,
 must be at least 12 characters and appear exactly once in its file; unverifiable findings are
 dropped after one refill and counted. A refused, cut-off or failed request skips only that
 request. `--haiku-dry-run` shows what would be sent. Never blocks, never changes the exit
-code. Together with `--jev` this is the only network use in `trellis review`.
+code. Together with `--jev` this is the only network use in `trellis review`; both go through OpenRouter with `data_collection: "deny"` by default, so providers that retain or train on prompts are excluded (a request fails rather than falling back to one); `--allow-provider-data-collection` lifts it. Neutral flag names `--decisions`, `--decisions-dry-run`, `--decisions-cache`, `--design-review` and `--design-review-dry-run` are the documented spellings; `--jev*` and `--haiku*` remain as aliases.
