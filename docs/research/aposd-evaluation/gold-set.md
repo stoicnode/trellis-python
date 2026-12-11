@@ -19,3 +19,13 @@ bun scripts/aposd-gold-sample.ts --prepared-root <dir with the 12 pinned checkou
 Each item has `blindId`, `kind`, `question`, `repository`, `path`, `startLine`, `endLine`, `excerpt`, `label` and `note`.
 Set `label` to `"yes"`, `"no"` or `"unsure"`; "yes" always means the finding would be correct. The file does not say
 whether Trellis flagged the item. `key.json` holds that, and which items are held out. Do not open it while labelling.
+
+## Unit shapes and known limits
+
+- Unflagged items come from each detector's own near-miss population: methods or functions of at most 4 lines, parameters only passed on, classes with at least 3 public methods (accessor pairs for trivial-accessors), and handler groups spanning 2 functions (the flag needs 3).
+- Pass-through-variable items name the parameter in `focus`. Class kinds show a skeleton (class line plus each method head); repeated-handler shows every member handler; exception-density shows every try block. Decorators are included.
+- Shallow-module covers classes only; flagged module-level units are left out.
+- Excerpt length still correlates a little with flagged status for class, handler and density items, because flagged units have more members. Treat it as a small residual tell.
+- A kind with no flagged items (trivial-accessors in this corpus) is skipped entirely.
+- `scope.source` classification from the manifest is not applied.
+- The held-out slice quota is proportional to repository share; a slice that cannot fill it is backfilled from the other, and `key.json` records shortfalls.

@@ -10,6 +10,7 @@ import {
 } from "./gold-sampling.ts";
 
 const repos = ["a", "b", "c", "d", "e", "f"];
+const base = { repositories: repos };
 
 function pool(perStratum: number): GoldCandidate[] {
 	return GOLD_KINDS.flatMap((kind) =>
@@ -22,6 +23,7 @@ function pool(perStratum: number): GoldCandidate[] {
 				startLine: i + 1,
 				endLine: i + 5,
 				flagged,
+				focus: "",
 				excerpt: "x = 1",
 			})),
 		),
@@ -39,7 +41,13 @@ describe("pickHoldout", () => {
 });
 
 describe("sampleGoldSet", () => {
-	const options = { seed: "seed", flaggedPerKind: 6, unflaggedPerKind: 6, holdoutCount: 2 };
+	const options = {
+		...base,
+		seed: "seed",
+		flaggedPerKind: 6,
+		unflaggedPerKind: 6,
+		holdoutCount: 2,
+	};
 
 	test("draws the requested counts with schema-valid outputs", () => {
 		const { labels, key } = sampleGoldSet(pool(30), options);
@@ -57,24 +65,32 @@ describe("sampleGoldSet", () => {
 		).not.toBe(a.labels.items[0]?.blindId);
 	});
 
-	test("hides the flagged status from the label file", () => {
+	test("hides flagged status, holdout and the seed from the label file", () => {
 		const text = JSON.stringify(sampleGoldSet(pool(30), options).labels);
 		expect(text).not.toContain("flagged");
 		expect(text).not.toContain("holdout");
+		expect(text).not.toContain('"seed"');
 	});
 
-	test("puts a held-out slice in every kind and stratum", () => {
-		const { key } = sampleGoldSet(pool(30), options);
-		for (const kind of GOLD_KINDS)
-			for (const flagged of [true, false])
-				expect(
-					key.items.filter((i) => i.kind === kind && i.flagged === flagged && i.holdout).length,
-				).toBe(2);
+	test("rejects duplicate candidate ids", () => {
+		const one = pool(3);
+		expect(() => sampleGoldSet([...one, ...one], options)).toThrow("duplicate");
 	});
 
-	test("reports shortfalls instead of throwing", () => {
-		const { key } = sampleGoldSet(pool(3), options);
-		expect(key.shortfalls.length).toBeGreaterThan(0);
+	test("backfills a slice that cannot fill its quota", () => {
+		const onlyTune = pool(30).filter((c) => !["a", "b"].includes(c.repository));
+		const { labels, key } = sampleGoldSet(onlyTune, options);
+		expect(labels.items.length).toBe(GOLD_KINDS.length * 12);
+		expect(key.items.every((i) => !i.holdout || key.holdoutRepositories.length === 2)).toBe(true);
+	});
+
+	test("skips the unflagged draw for a kind with no flagged items", () => {
+		const noAccessors = pool(30).filter(
+			(c) => !(c.kind === "aposd.trivial-accessors" && c.flagged),
+		);
+		const { key } = sampleGoldSet(noAccessors, options);
+		expect(key.items.some((i) => i.kind === "aposd.trivial-accessors")).toBe(false);
+		expect(key.shortfalls.some((s) => s.note.startsWith("skipped"))).toBe(true);
 	});
 });
 
@@ -88,5 +104,5 @@ describe("labelProgress", () => {
 });
 
 function options() {
-	return { seed: "seed", flaggedPerKind: 2, unflaggedPerKind: 2, holdoutCount: 2 };
+	return { ...base, seed: "seed", flaggedPerKind: 2, unflaggedPerKind: 2, holdoutCount: 2 };
 }

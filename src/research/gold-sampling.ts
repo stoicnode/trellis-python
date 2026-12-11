@@ -34,7 +34,7 @@ export const GOLD_QUESTIONS: Record<GoldKind, string> = {
 	"aposd.repeated-handler":
 		"Are the repeated exception handlers here the same logic that should be defined once?",
 	"aposd.pass-through-variable":
-		"Is a value threaded through this function only to hand it to another call, unused here?",
+		"Is the parameter named in `focus` threaded through this function only to hand it to another call, never used here?",
 };
 
 export interface GoldCandidate {
@@ -46,6 +46,8 @@ export interface GoldCandidate {
 	startLine: number;
 	endLine: number;
 	flagged: boolean;
+	/** What inside the unit the question is about (e.g. a parameter name); "" when the unit itself. */
+	focus: string;
 	excerpt: string;
 }
 
@@ -55,6 +57,7 @@ export const labelItemSchema = z.strictObject({
 	blindId: z.string().regex(/^[0-9a-f]{16}$/),
 	kind: z.enum(GOLD_KINDS),
 	question: z.string().min(1),
+	focus: z.string(),
 	repository: z.string().min(1),
 	path: z.string().min(1),
 	startLine: z.number().int().positive(),
@@ -68,7 +71,6 @@ export type LabelItem = z.infer<typeof labelItemSchema>;
 
 export const labelFileSchema = z.strictObject({
 	version: z.literal(1),
-	seed: z.string().min(1),
 	instructions: z.string().min(1),
 	items: z.array(labelItemSchema),
 });
@@ -91,6 +93,7 @@ export const keyFileSchema = z.strictObject({
 		z.strictObject({
 			kind: z.enum(GOLD_KINDS),
 			stratum: z.enum(["flagged", "unflagged"]),
+			note: z.string(),
 			wanted: z.number().int(),
 			got: z.number().int(),
 		}),
@@ -100,6 +103,8 @@ export type KeyFile = z.infer<typeof keyFileSchema>;
 
 export interface SamplingOptions {
 	seed: string;
+	/** Every repository in the manifest, so the holdout never depends on which ones had candidates. */
+	repositories: readonly string[];
 	flaggedPerKind?: number;
 	unflaggedPerKind?: number;
 	holdoutCount?: number;
@@ -130,40 +135,115 @@ export function pickHoldout(repositories: readonly string[], seed: string, count
 		.sort();
 }
 
+/** Shuffle each repository's items, then interleave so no repository dominates a slice. */
+function balanced(items: readonly GoldCandidate[], seed: string, domain: string): GoldCandidate[] {
+	const byRepo = new Map<string, GoldCandidate[]>();
+	for (const item of items)
+		byRepo.set(item.repository, [...(byRepo.get(item.repository) ?? []), item]);
+	const queues = shuffled([...byRepo.keys()], seed, `${domain}-repos`, (r) => r).map((repo) =>
+		shuffled(byRepo.get(repo) ?? [], seed, `${domain}-${repo}`, (c) => c.id),
+	);
+	const out: GoldCandidate[] = [];
+	for (let round = 0; out.length < items.length; round++)
+		for (const queue of queues) {
+			const item = queue[round];
+			if (item !== undefined) out.push(item);
+		}
+	return out;
+}
+
+function assertUnique(candidates: readonly GoldCandidate[]): void {
+	const seen = new Set<string>();
+	for (const c of candidates) {
+		if (seen.has(c.id)) throw new Error(`duplicate candidate id: ${c.id}`);
+		seen.add(c.id);
+	}
+}
+
+function drawStratum(
+	pool: readonly GoldCandidate[],
+	holdout: ReadonlySet<string>,
+	share: number,
+	wanted: number,
+	seed: string,
+	domain: string,
+): { picked: Array<{ c: GoldCandidate; held: boolean }>; note: string } {
+	const slice = (held: boolean) =>
+		balanced(
+			pool.filter((c) => holdout.has(c.repository) === held),
+			seed,
+			`${domain}-${held ? "held" : "tune"}`,
+		);
+	const heldPool = slice(true);
+	const tunePool = slice(false);
+	const heldTake = Math.min(heldPool.length, Math.round(wanted * share));
+	const tuneTake = Math.min(tunePool.length, wanted - heldTake);
+	const extraHeld = Math.min(heldPool.length - heldTake, wanted - heldTake - tuneTake);
+	return {
+		picked: [
+			...heldPool.slice(0, heldTake + extraHeld).map((c) => ({ c, held: true })),
+			...tunePool.slice(0, tuneTake).map((c) => ({ c, held: false })),
+		],
+		note: `pool has ${heldPool.length} held-out and ${tunePool.length} other`,
+	};
+}
+
+interface DrawContext {
+	holdout: ReadonlySet<string>;
+	share: number;
+	seed: string;
+	flaggedPerKind: number;
+	unflaggedPerKind: number;
+}
+
+function drawKind(kindPool: readonly GoldCandidate[], flagged: boolean, ctx: DrawContext) {
+	const wanted = flagged ? ctx.flaggedPerKind : ctx.unflaggedPerKind;
+	const stratum = flagged ? ("flagged" as const) : ("unflagged" as const);
+	const kind = kindPool[0]?.kind ?? "none";
+	if (!flagged && !kindPool.some((c) => c.flagged))
+		return {
+			picked: [],
+			shortfall: { stratum, note: "skipped: kind has no flagged items", wanted, got: 0 },
+		};
+	const pool = kindPool.filter((c) => c.flagged === flagged);
+	const drawn = drawStratum(pool, ctx.holdout, ctx.share, wanted, ctx.seed, `${kind}-${stratum}`);
+	return {
+		picked: drawn.picked,
+		shortfall:
+			drawn.picked.length < wanted
+				? { stratum, note: drawn.note, wanted, got: drawn.picked.length }
+				: null,
+	};
+}
+
 /**
  * Per kind, draw `flaggedPerKind` flagged and `unflaggedPerKind` unflagged candidates.
- * Held-out repositories get a quota proportional to their share of repositories, so the
- * held-out slice exists for every kind. Pools smaller than a quota are reported, not an error.
+ * Held-out repositories get a proportional quota; whatever one slice cannot fill is
+ * backfilled from the other. A kind with no flagged candidates is skipped entirely, since
+ * its unflagged items could not support a precision estimate.
  */
 export function sampleGoldSet(
 	candidates: readonly GoldCandidate[],
 	options: SamplingOptions,
 ): { labels: LabelFile; key: KeyFile } {
 	const { seed, flaggedPerKind = 30, unflaggedPerKind = 20, holdoutCount = 4 } = options;
-	const repositories = [...new Set(candidates.map((c) => c.repository))].sort();
-	const holdout = new Set(pickHoldout(repositories, seed, holdoutCount));
-	const share = holdout.size / repositories.length;
+	assertUnique(candidates);
+	const holdout = new Set(pickHoldout(options.repositories, seed, holdoutCount));
+	const share = holdout.size / new Set(options.repositories).size;
 	const chosen: Array<{ c: GoldCandidate; held: boolean }> = [];
 	const shortfalls: KeyFile["shortfalls"] = [];
 	for (const kind of GOLD_KINDS) {
+		const kindPool = candidates.filter((c) => c.kind === kind);
 		for (const flagged of [true, false]) {
-			const wanted = flagged ? flaggedPerKind : unflaggedPerKind;
-			const stratum = flagged ? "flagged" : "unflagged";
-			const pool = candidates.filter((c) => c.kind === kind && c.flagged === flagged);
-			const heldQuota = Math.round(wanted * share);
-			const take = (held: boolean, quota: number) =>
-				shuffled(
-					pool.filter((c) => holdout.has(c.repository) === held),
-					seed,
-					`${kind}-${stratum}-${held ? "held" : "tune"}`,
-					(c) => c.id,
-				).slice(0, quota);
-			const picked = [
-				...take(true, heldQuota).map((c) => ({ c, held: true })),
-				...take(false, wanted - heldQuota).map((c) => ({ c, held: false })),
-			];
-			chosen.push(...picked);
-			if (picked.length < wanted) shortfalls.push({ kind, stratum, wanted, got: picked.length });
+			const drawn = drawKind(kindPool, flagged, {
+				holdout,
+				share,
+				seed,
+				flaggedPerKind,
+				unflaggedPerKind,
+			});
+			chosen.push(...drawn.picked);
+			if (drawn.shortfall) shortfalls.push({ kind, ...drawn.shortfall });
 		}
 	}
 	const blinded = shuffled(
@@ -175,12 +255,12 @@ export function sampleGoldSet(
 	return {
 		labels: {
 			version: 1,
-			seed,
 			instructions: INSTRUCTIONS,
 			items: blinded.map(({ c, blindId }) => ({
 				blindId,
 				kind: c.kind,
 				question: GOLD_QUESTIONS[c.kind],
+				focus: c.focus,
 				repository: c.repository,
 				path: c.path,
 				startLine: c.startLine,
