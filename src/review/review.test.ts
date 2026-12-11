@@ -376,3 +376,17 @@ describe("recent commits", () => {
 		expect(commits[2]?.message?.trim()).toBe("base");
 	});
 });
+
+describe("review with the jev stage", () => {
+	test("a dry run attaches the packets that would be sent and sends nothing", async () => {
+		const root = await auditedRepo();
+		await writeFile(join(root, "report.json"), JSON.stringify(await auditWorkspace(root)));
+		const result = await runReview(join(root, "report.json"), { root, jev: { dryRun: true } });
+		expect(result.jev).toMatchObject({ state: "dry-run" });
+		expect(result.jev?.state === "dry-run" && result.jev.packets.map((p) => p.kind)).toContain(
+			"aposd.pass-through-class",
+		);
+		expect(result.counts.blocking).toBe(0);
+		expect((await runReview(join(root, "report.json"), { root })).jev).toBeNull();
+	});
+});

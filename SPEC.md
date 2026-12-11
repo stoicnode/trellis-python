@@ -1204,7 +1204,19 @@ trellis finds it on `PATH` (never from the target or a flag), requires a
 supported release series (0.16, 0.17), and runs it through the controlled
 process runner (fixed argv, empty environment, `--isolated`, bounded). An
 absent or unsupported Ruff is `unavailable` evidence. A design note in the PR
-body also ends the exempt streak of the commits under review.
+body ends the exempt streak only for that review run; once merged, the streak
+clears only if the merged commit message carries the note (squash merges that keep
+the PR body do).
+
+`--jev` (opt-in, §1 amendment) sends one packet per `ask-jev` finding (finding
+summary plus a bounded source excerpt, at most 3 files and 6,000 characters
+each) to Jev (`typesafe/jev-1.14`, OpenRouter Decisions API; needs
+`OPENROUTER_API_KEY`) with fixed-label questions: is the problem real, and is the
+excerpt enough to judge. Answers become `supports` / `contradicts` / `uncertain`
+verdicts with a dead band (0.7 / 0.3; thin evidence is uncertain), cached by
+packet hash under `--jev-cache`. Verdicts are advisory and uncalibrated: they
+never change an outcome, block or exit code. `--jev-dry-run` builds the packets
+and sends nothing. Without a key the stage is `unavailable`.
 
 ## 13. Tech stack & conventions
 

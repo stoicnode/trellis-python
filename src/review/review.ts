@@ -19,6 +19,9 @@ import {
 	hasDesignNote,
 } from "./gate.ts";
 import { readChange, readRecentCommits } from "./git-diff.ts";
+import type { JevClient } from "./jev/client.ts";
+import { jevEvidence } from "./jev/run.ts";
+import type { JevEvidence } from "./jev/stage.ts";
 import { buildLedger, type CommitDiff, type LedgerEntry } from "./ledger.ts";
 import { type RuffEvidence, runRuff } from "./ruff.ts";
 import { type Decision, decide, type Outcome, type Rule, ruleDigest } from "./rules.ts";
@@ -61,6 +64,8 @@ export interface ReviewResult {
 	findings: ReviewedFinding[];
 	/** Unscored Ruff evidence (`--ruff`); never read by the rules or the exit code. */
 	ruff: RuffEvidence | null;
+	/** Advisory Jev verdicts for `ask-jev` findings (`--jev`); never changes an outcome. */
+	jev: JevEvidence | null;
 	/** `module` when every file's share came from history, else `uniform` (no history evidence). */
 	priorityBasis: "commit-share" | "uniform";
 	counts: Record<Outcome, number> & { changeBlocking: number };
@@ -257,6 +262,7 @@ export function reviewReport(report: AuditReport, inputs: ReviewInputs = {}): Re
 		changeItems: items,
 		findings,
 		ruff: inputs.ruff ?? null,
+		jev: null,
 		priorityBasis: basis,
 		counts: { ...counts, changeBlocking: items.length },
 	};
@@ -273,6 +279,11 @@ export interface ReviewRunOptions {
 	bodyPath?: string;
 	/** Also run Ruff (naming, annotations, docstrings, commented-out code) as unscored evidence. */
 	ruff?: boolean;
+	/**
+	 * Send `ask-jev` packets (source excerpts) to Jev via OpenRouter. Explicit opt-in:
+	 * the only network use in `trellis review`. `dryRun` builds the packets and sends nothing.
+	 */
+	jev?: { dryRun?: boolean; cacheDir?: string; client?: JevClient };
 }
 
 async function moduleLines(
@@ -316,6 +327,17 @@ async function shaOf(root: string, ref: string): Promise<string | null> {
 export async function runReview(
 	reportPath: string,
 	options: ReviewRunOptions = {},
+): Promise<ReviewResult> {
+	const result = await reviewWithoutJev(reportPath, options);
+	if (options.jev === undefined) return result;
+	const report = await loadReportArtifact(reportPath);
+	const jev = await jevEvidence(report, result, options.root ?? process.cwd(), options.jev);
+	return { ...result, jev };
+}
+
+async function reviewWithoutJev(
+	reportPath: string,
+	options: ReviewRunOptions,
 ): Promise<ReviewResult> {
 	const report = await loadReportArtifact(reportPath);
 	const root = options.root ?? process.cwd();

@@ -7,6 +7,7 @@
 import type { Command } from "commander";
 import {
 	type ReviewResult,
+	type ReviewRunOptions,
 	renderReviewMarkdown,
 	renderReviewTerminal,
 	runReview,
@@ -21,6 +22,9 @@ interface ReviewCliOptions {
 	root?: string;
 	body?: string;
 	ruff?: boolean;
+	jev?: boolean;
+	jevDryRun?: boolean;
+	jevCache?: string;
 }
 
 export function registerReview(program: Command): void {
@@ -36,6 +40,12 @@ export function registerReview(program: Command): void {
 			"--ruff",
 			"also run Ruff (naming, annotations, docstrings, commented-out code) as unscored evidence",
 		)
+		.option(
+			"--jev",
+			"send ask-jev packets (source excerpts) to Jev via OpenRouter; needs OPENROUTER_API_KEY",
+		)
+		.option("--jev-dry-run", "build the Jev packets and send nothing")
+		.option("--jev-cache <dir>", "directory caching Jev answers by packet hash")
 		.action(function (this: Command, reportPath: string) {
 			return runReviewCommand(reportPath, this.optsWithGlobals() as ReviewCliOptions);
 		});
@@ -50,17 +60,29 @@ function blockingLines(result: ReviewResult): string[] {
 	];
 }
 
+function requestOf(opts: ReviewCliOptions): ReviewRunOptions {
+	return {
+		...(opts.config ? { configPath: opts.config } : {}),
+		...(opts.base ? { base: opts.base } : {}),
+		...(opts.root ? { root: opts.root } : {}),
+		...(opts.body ? { bodyPath: opts.body } : {}),
+		...(opts.ruff ? { ruff: true } : {}),
+		...(opts.jev || opts.jevDryRun
+			? {
+					jev: {
+						...(opts.jevDryRun ? { dryRun: true } : {}),
+						...(opts.jevCache ? { cacheDir: opts.jevCache } : {}),
+					},
+				}
+			: {}),
+	};
+}
+
 async function runReviewCommand(reportPath: string, opts: ReviewCliOptions): Promise<void> {
 	const format = resolveFormat(opts);
 	let result: ReviewResult;
 	try {
-		result = await runReview(reportPath, {
-			...(opts.config ? { configPath: opts.config } : {}),
-			...(opts.base ? { base: opts.base } : {}),
-			...(opts.root ? { root: opts.root } : {}),
-			...(opts.body ? { bodyPath: opts.body } : {}),
-			...(opts.ruff ? { ruff: true } : {}),
-		});
+		result = await runReview(reportPath, requestOf(opts));
 	} catch (error) {
 		if (error instanceof CliError) throw error;
 		throw new CliError(error instanceof Error ? error.message : String(error), EXIT.ERROR);
