@@ -17,6 +17,10 @@ trellis audit <path>               # measure + score one workspace; print the sl
   [--quiet|--verbose]
 trellis compare <a.json> <b.json>  # compare two saved report artifacts (no audit)
   [--config <file>]                #   trellis.yaml whose policy block gates the comparison
+trellis review <report.json>       # apply the APOSD rule table (and change gate) to a saved report
+  [--base <ref>] [--root <dir>]    #   gate the diff from <ref>; read-only git
+  [--config <file>] [--body <md>]  #   review.rules (else ./trellis.yaml); PR body for design note
+                                   #   exit 2 when blocking, 1 on operational error
 trellis fleet                      # audit every target in targets.yaml through the same core
   [--targets targets.yaml] [--history]
 trellis report                     # sloppiness history/dashboard from SQLite

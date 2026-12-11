@@ -41,6 +41,7 @@ import {
 } from "../fleet/index.ts"; // Mirrors src/fleet
 import { type Guide, getGuide } from "../guides/index.ts"; // Mirrors src/guides
 import { buildReport, type HistoryReport, type ReportRunOptions } from "../history/index.ts"; // Mirrors src/history
+import { type ReviewResult, type ReviewRunOptions, runReview } from "../review/index.ts"; // Mirrors src/review
 import { type DriftOptions, type DriftReport, driftRepo } from "../standards/index.ts"; // Mirrors src/standards
 
 // Mirrors src/guides: response shape and discoverable names/errors are core-owned.
@@ -120,6 +121,18 @@ export function compare(
 	opts: CompareRequest = {},
 ): Promise<CompareRunResult> {
 	return runComparison(baselinePath, currentPath, opts);
+}
+
+/** Request for {@link review}. Mirrors src/review {@link ReviewRunOptions}. */
+export type ReviewRequest = ReviewRunOptions;
+
+/**
+ * Deterministic APOSD review of a saved audit report (rule decisions, gate and
+ * exemption ledger), identical to `trellis review`. Uses no model; its result
+ * is a separate artifact that never enters the sloppiness index.
+ */
+export function review(reportPath: string, opts: ReviewRequest = {}): Promise<ReviewResult> {
+	return runReview(reportPath, opts);
 }
 
 /** Request for {@link drift}. Mirrors src/standards {@link DriftOptions}. */

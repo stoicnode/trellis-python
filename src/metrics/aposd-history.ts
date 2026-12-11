@@ -83,7 +83,7 @@ function cloneVerdict(
 			: `files of clone group ${group.id} have too little co-change evidence (${nTogether} of ${nAny} commits); not read as independent`,
 		facts: {
 			language: "any",
-			ownerKey: `clone:${group.members.map((m) => `${m.path}:${m.range.start.line}`).join("|")}`,
+			ownerKey: `clone:${paths.join("|")}:${group.tokenCount}`,
 			identityState: "identified",
 			identityReason: null,
 			verdict: shared ? "shared-rule" : "undetermined",
@@ -100,6 +100,15 @@ function cloneVerdict(
 
 function cloneFindings(groups: readonly CloneGroup[], touches: ReadonlyMap<string, Set<string>>) {
 	const verdicts = groups.flatMap((group) => cloneVerdict(group, touches) ?? []);
+	// Same files and size can hold several groups: number them in source order, never by line number,
+	// so an unrelated edit that shifts lines keeps each group's identity.
+	const seen = new Map<string, number>();
+	for (const verdict of verdicts) {
+		const base = String(verdict.finding.facts?.ownerKey);
+		const ordinal = seen.get(base) ?? 0;
+		seen.set(base, ordinal + 1);
+		if (verdict.finding.facts !== undefined) verdict.finding.facts.ownerKey = `${base}#${ordinal}`;
+	}
 	return {
 		findings: verdicts.map((v) => v.finding),
 		shared: verdicts.filter((v) => v.shared).length,

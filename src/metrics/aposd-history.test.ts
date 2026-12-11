@@ -71,7 +71,7 @@ describe("aposd git history", () => {
 		});
 		expect(report.metrics["aposd.history.clone-groups-shared"]?.value).toBe(1);
 		expect(report.metrics["aposd.history.commits"]?.value).toBe(4);
-		expect(found[0]?.facts?.ownerKey).toContain("a.py:1|b.py:1");
+		expect(found[0]?.facts?.ownerKey).toMatch(/^clone:a\.py\|b\.py:\d+#0$/);
 	});
 
 	test("never reads absence of co-change as independence", async () => {

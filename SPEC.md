@@ -17,8 +17,13 @@ Three invariants define the product:
 
 1. **No-model execution.** No audit path — CLI, SDK, fleet, or CI — spawns an
    agent, calls a model, or consumes model-derived grading. There is no
-   provider, prompt, or model configuration anywhere in the shipped surface.
-   This is an invariant, not a default: a change that introduces one is a
+   provider, prompt, or model configuration in any audit path (`audit`,
+   `compare`, `fleet`, `report`, `drift`, SDK audit calls, CI). **Amendment
+   (ben, 2026-12-11):** a separate `trellis review` surface (§12.1) may, in
+   later steps, send review packets to a model (Jev via OpenRouter, Claude
+   Haiku) only on explicit opt-in. Model output there is advisory, never
+   blocks, never enters the sloppiness index and never flows back into an
+   audit path; the audit and its report stay model-free. This is an invariant, not a default: a change that introduces one is a
    product bug. Optional analysis providers (§16, contracted) are
    deterministic local tools — never models or agents — and this invariant
    covers them without exception.
@@ -82,7 +87,8 @@ checks.
   linters, or hooks. trellis inspects their *configuration*; it never
   executes them and never claims they pass.
 - **AI features** of any kind — no model calls, agent passes, embeddings, or
-  LLM-assisted grading, per the §1 invariant.
+  LLM-assisted grading in any audit path, per the §1 invariant (the opt-in
+  `trellis review` model stages are the §1 amendment, §12.1).
 - **Additional language adapters** beyond TypeScript/TSX and Python. Other
   languages are reported as unsupported coverage (§3.3), never analyzed.
 - Also deferred: a web UI, automatic remediation / fix fan-out, hosted or
@@ -1116,6 +1122,8 @@ trellis audit <path>           # measure + score; print report
   [--config <trellis.yaml>]
   [--history]                  # opt-in persistence (§10)
 trellis compare <a.json> <b.json>   # artifact comparison without an audit
+trellis review <report.json>   # deterministic APOSD rule table + change gate (§12.1)
+  [--base <ref>] [--root <dir>] [--config <trellis.yaml>] [--body <pr-body.md>]
 trellis fleet                  # optional multi-repo run (§11)
 trellis report                 # history views (only with --history data)
 trellis standards              # canonical drift (separate capability, §11)
@@ -1165,6 +1173,31 @@ services; deep-equal parity tests cover measurement and policy.
 `drift`/`standards` remain separate canonical-config capabilities.)*
 
 ---
+
+### 12.1 `trellis review`
+
+A separate surface, never part of `trellis audit` (§1). It reads a saved report
+and refuses one without the `trellis.aposd` analysis. The declarative
+`review.rules` table (`trellis.yaml` at the root, or `--config`; it replaces the
+bundled table) decides per finding: `dismiss`, `non-blocking`, `blocking`,
+`ask-jev` or `ask-agent`, first match wins, with a rule trail. A `blocking`
+rule must state a `cost` template, and a placeholder the facts cannot fill
+downgrades it. The **bundled table blocks nothing** (its thresholds are
+uncalibrated and the evidence cannot prove a cost sentence); a repository opts
+into stricter rules.
+
+With `--base <ref>` the change is read from Git (config pinned: no external
+diff, fixed prefixes) and classified: exempt (no Python, rename only, or at most
+5 executable lines with no public-surface delta) or gated. A gated change needs
+a `## Design note` heading (PR body via `--body`, or a commit message); that is
+the only default blocker. Blocking finding rules apply only to findings in files
+the gated diff touches, and never to an exempt change. The exemption ledger
+(10 exempt commits, or 15% of a module after 3+ commits in a module of 50+
+lines) only matters for modules the change touches: a forced module loses its
+exemption and the change is gated. The result records the report identity, HEAD
+and base commits, and warns when the report was audited at another commit.
+Exit `2` when anything blocks, `1` on an operational error. `--ruff` attaches
+unscored Ruff evidence (naming, annotations, docstrings, commented-out code).
 
 ## 13. Tech stack & conventions
 

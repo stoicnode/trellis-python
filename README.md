@@ -219,7 +219,9 @@ Opt-in `aposd.enabled: true` adds a deterministic, unscored Python design
 review (pass-through methods, shallow-module candidates, exception density,
 pass-through variables and more) from *A Philosophy of Software Design*. It
 uses no model or Git and leaves default reports unchanged. See the
-[APOSD review guide](docs/aposd-review.md).
+[APOSD review guide](docs/aposd-review.md). `trellis review <report.json>`
+turns those findings into a deterministic blocking / non-blocking list with
+a rule trail and an exemption ledger; it is separate from `trellis audit`.
 
 Advisory executable-scope evidence locates module and class initialization
 decisions and nesting at depth 3 in any unit, including functions below the

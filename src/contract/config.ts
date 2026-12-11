@@ -24,6 +24,7 @@
  * Loading/discovery of the config file itself lives in `src/config/load.ts`
  * (trellis-6003); this module defines only the contract.
  */
+
 import { z } from "zod";
 import { dependencyCruiserProviderRequestSchema } from "./architecture-policy.ts";
 import { CLONE_MATCH_MODES } from "./clone-evidence.ts";
@@ -31,6 +32,7 @@ import { SOURCE_SETS } from "./coverage.ts";
 import { dottedIdSchema, finiteNumberSchema } from "./primitives.ts";
 import { EVIDENCE_NAMESPACE, NATIVE_NAMESPACE } from "./provider.ts";
 import { knipProviderRequestSchema } from "./reachability-policy.ts";
+import { reviewConfigSchema } from "./review-config.ts";
 
 /**
  * Source handling: `exclude` adds glob exclusions to the documented defaults;
@@ -267,6 +269,7 @@ export const policyConfigSchema = z.strictObject({
 export type PolicyConfig = z.infer<typeof policyConfigSchema>;
 
 export const auditConfigSchema = z.strictObject({
+	review: reviewConfigSchema.optional(),
 	source: sourceConfigSchema.prefault({}),
 	documentation: documentationConfigSchema.optional(),
 	aposd: aposdConfigSchema.optional(),

@@ -157,6 +157,12 @@ export {
 	scoreSchema,
 } from "./report.ts";
 export {
+	type ReviewConfig,
+	type ReviewRule,
+	reviewConfigSchema,
+	ruleSchema,
+} from "./review-config.ts";
+export {
 	EVIDENCE_LEVELS,
 	type EvidenceLevel,
 	type SafeguardLocation,
