@@ -43,6 +43,7 @@ export type JevEvidence =
 			verdicts: JevVerdict[];
 			skipped: string[];
 			usage: { inputTokens: number; outputTokens: number; cost: number };
+			elapsedMs: number;
 			reason?: string;
 	  }
 	| { state: "unavailable"; reason: string }
@@ -164,6 +165,7 @@ export async function runJevStage(
 		if (hit === null) pending.push(packet);
 		else answers.set(packet.id, { answer: hit, cached: true });
 	}
+	const started = performance.now();
 	const { model, usage, failure } = await askEach(pending, options, answers, skipped);
 	return {
 		state: failure === undefined ? "complete" : "incomplete",
@@ -173,6 +175,7 @@ export async function runJevStage(
 		verdicts: packets.flatMap((packet) => verdictFor(packet, answers)),
 		skipped,
 		usage,
+		elapsedMs: Math.round(performance.now() - started),
 		...(failure === undefined ? {} : { reason: failure }),
 	};
 }

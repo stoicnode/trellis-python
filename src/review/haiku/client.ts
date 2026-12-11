@@ -19,7 +19,7 @@ export interface HaikuRequest {
 
 export interface HaikuReply {
 	findings: HaikuRawFinding[];
-	usage: { inputTokens: number; outputTokens: number };
+	usage: { inputTokens: number; outputTokens: number; cost?: number };
 	/** Set when the model gave no usable answer (refusal, cut off): the module is skipped, not failed. */
 	skipped?: string;
 }
@@ -58,7 +58,11 @@ const completionSchema = z.object({
 			}),
 		)
 		.min(1),
-	usage: z.object({ prompt_tokens: z.number(), completion_tokens: z.number() }),
+	usage: z.object({
+		prompt_tokens: z.number(),
+		completion_tokens: z.number(),
+		cost: z.number().optional(),
+	}),
 });
 
 export interface HttpHaikuOptions {
@@ -77,6 +81,7 @@ function parseReply(json: unknown): HaikuReply {
 	const usage = {
 		inputTokens: completion.data.usage.prompt_tokens,
 		outputTokens: completion.data.usage.completion_tokens,
+		...(completion.data.usage.cost === undefined ? {} : { cost: completion.data.usage.cost }),
 	};
 	const choice = completion.data.choices[0];
 	if (choice === undefined) throw new HaikuError("OpenRouter response had no choice");

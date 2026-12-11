@@ -22,6 +22,7 @@ trellis review <report.json>       # apply the APOSD rule table (and change gate
   [--ruff]                         #   attach unscored Ruff evidence (needs ruff 0.16 or 0.17 on PATH)
   [--decisions] [--decisions-dry-run]  #   advisory Liquid decision verdicts via OpenRouter (opt-in; alias --jev)
   [--design-review] [--design-review-dry-run]  #   advisory design findings with verified quotes (alias --haiku)
+  [--design-review-unflagged]      #   also sweep the 2 largest modules with no finding (opt-in)
   [--allow-provider-data-collection]  #   allow providers that retain/train on prompts (default: denied)
   [--decisions-cache <dir>]       #   reuse answers by packet hash (alias --jev-cache)
   [--config <file>] [--body <md>]  #   review.rules (else ./trellis.yaml); PR body for design note

@@ -1225,7 +1225,9 @@ OpenRouter chat completions, `OPENROUTER_API_KEY`, the same key as `--jev`) in t
 coupling evidence, asking whether one design decision is encoded in both (information
 leakage). A **sweep** request (at most 5) takes a module that has other findings and asks
 four judgment categories: information leakage, temporal decomposition, special-general
-mixture, design-it-twice. Test files are excluded, files are named `file-1`, `file-2` and
+mixture, design-it-twice. With `--design-review-unflagged` up to 2 further modules with no finding
+(the largest production files, 40+ non-blank lines) are swept too; reported spend above $0.05 stops further requests.
+Test files are excluded, files are named `file-1`, `file-2` and
 never by path, and a request over about 60,000 input tokens (3 characters per token) is
 skipped and listed. Requests use JSON-schema structured output, `temperature: 0`, and
 `provider.require_parameters` so a provider that ignores the schema is never used, and

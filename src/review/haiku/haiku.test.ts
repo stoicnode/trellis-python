@@ -96,6 +96,7 @@ describe("haiku sweep", () => {
 		expect(result.state === "complete" && result.usage).toEqual({
 			inputTokens: 200,
 			outputTokens: 20,
+			cost: 0,
 		});
 	});
 

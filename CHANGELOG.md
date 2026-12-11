@@ -46,6 +46,10 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
   (lifted by `--allow-provider-data-collection`). Provider-neutral flags `--decisions*` and
   `--design-review*` are added; `--jev*` and `--haiku*` remain as aliases. Error messages from
   OpenRouter are surfaced, and the Decisions client retries 5xx.
+- Added `trellis review --design-review-unflagged`: the design review also sweeps up to 2 of the
+  largest production Python modules that have no finding. Review output now shows each model
+  stage's reported cost and elapsed time, and the design review stops sending past a $0.05
+  reported-spend cap. `GLM` requests set `reasoning.effort: low`.
 - Changed the exemption ledger: a commit whose message has a `## Design note`
   ends the exempt run, so a module forced into review can be cleared. Reports
   without a commit identity no longer warn.
