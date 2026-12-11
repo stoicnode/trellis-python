@@ -24,6 +24,7 @@ import {
 	resolveFormat,
 } from "./output.ts";
 import { registerReport } from "./report.ts";
+import { registerReview } from "./review.ts";
 import { registerStandards } from "./standards.ts";
 
 export function buildProgram(): Command {
@@ -44,6 +45,7 @@ export function buildProgram(): Command {
 	registerFleet(program);
 	registerGuide(program);
 	registerReport(program);
+	registerReview(program);
 	registerStandards(program);
 
 	return program;
