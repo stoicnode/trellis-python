@@ -110,11 +110,13 @@ reads `uncertain`. One request per packet; failures skip that packet only. Excer
 the working tree at `--root`, so review the commit the report was audited at. Use `--jev-dry-run` to see exactly what would be sent
 and `--jev-cache <dir>` to reuse answers. This is the only network use in `trellis review`.
 
-`--haiku` (needs `ANTHROPIC_API_KEY`) sends whole modules that have findings to
-Claude Haiku 5.5 and returns advisory findings in four categories (information
-leakage, temporal decomposition, special-general mixture, design it twice). Each
-finding quotes the code it is about and the quote is checked against the source;
-unverifiable findings are dropped after one refill and counted. Modules over about
-60k input tokens are skipped, at most 5 modules per run. `--haiku-dry-run` shows what
-would be sent. Never blocks, never changes the exit code. Together with `--jev`
-this is the only network use in `trellis review`.
+`--haiku` (needs `ANTHROPIC_API_KEY`) asks Claude Haiku 5.5 for advisory design findings.
+Each `ask-agent` co-change pair (at most 3) goes in one request with its coupling evidence and
+asks whether one decision is encoded in both files; modules with other findings (at most 5) get
+a sweep over four categories (information leakage, temporal decomposition, special-general
+mixture, design it twice). Files are masked as `file-1`, `file-2`, tests are excluded, and
+requests over about 60k input tokens are skipped. Every finding quotes the code, and the quote
+must be at least 12 characters and appear exactly once in its file; unverifiable findings are
+dropped after one refill and counted. A refused, cut-off or failed request skips only that
+request. `--haiku-dry-run` shows what would be sent. Never blocks, never changes the exit
+code. Together with `--jev` this is the only network use in `trellis review`.

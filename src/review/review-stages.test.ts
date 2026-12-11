@@ -38,8 +38,8 @@ describe("review with model stages", () => {
 		const { root, report } = await reportFor();
 		const result = await runReview(report, { root, haiku: { dryRun: true } });
 		expect(result.haiku).toMatchObject({ state: "dry-run" });
-		expect(result.haiku?.state === "dry-run" && result.haiku.packets.map((p) => p.path)).toEqual([
-			"w.py",
+		expect(result.haiku?.state === "dry-run" && result.haiku.requests.map((r) => r.files)).toEqual([
+			["w.py"],
 		]);
 	});
 });

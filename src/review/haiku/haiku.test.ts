@@ -1,10 +1,15 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createHttpHaikuClient, type HaikuClient, type HaikuReply } from "./client.ts";
-import { HAIKU_LIMITS, HAIKU_MODEL } from "./prompt.ts";
-import { estimateTokens, runHaikuStage } from "./stage.ts";
+import {
+	createHttpHaikuClient,
+	type HaikuClient,
+	type HaikuReply,
+	type HaikuRequest,
+} from "./client.ts";
+import { HAIKU_LIMITS } from "./prompt.ts";
+import { estimateTokens, type HaikuPlan, runHaikuStage } from "./stage.ts";
 import { locateQuote } from "./verify.ts";
 
 const dirs: string[] = [];
@@ -14,6 +19,7 @@ afterAll(async () => {
 
 const SOURCE =
 	"def load(path):\n    raw = open(path).read()\n    return parse(raw)\n\n\ndef parse(raw):\n    return raw.split(',')\n";
+const OTHER = "def save(path, rows):\n    open(path, 'w').write(','.join(rows))\n";
 
 async function repo(files: Record<string, string> = { "m.py": SOURCE }): Promise<string> {
 	const root = await mkdtemp(join(tmpdir(), "trellis-haiku-"));
@@ -22,26 +28,30 @@ async function repo(files: Record<string, string> = { "m.py": SOURCE }): Promise
 	return root;
 }
 
-const reply = (findings: HaikuReply["findings"]): HaikuReply => ({
+const sweep = (...paths: string[]): HaikuPlan => ({ pairs: [], sweep: paths });
+const reply = (findings: HaikuReply["findings"], extra: Partial<HaikuReply> = {}): HaikuReply => ({
 	findings,
 	usage: { inputTokens: 100, outputTokens: 10 },
+	...extra,
 });
 const good = {
 	category: "temporal-decomposition",
+	file: "file-1",
 	quote: "raw = open(path).read()\nreturn parse(raw)",
 	explanation: "read then parse",
 } as const;
 const bad = {
 	category: "information-leakage",
+	file: "file-1",
 	quote: "this is not in the source",
 	explanation: "invented",
 } as const;
 
-function scripted(replies: HaikuReply[], prompts: string[] = []): HaikuClient {
+function scripted(replies: HaikuReply[], seen: HaikuRequest[] = []): HaikuClient {
 	let index = 0;
 	return {
-		async ask(prompt) {
-			prompts.push(prompt);
+		async ask(request) {
+			seen.push(request);
 			const next = replies[Math.min(index, replies.length - 1)];
 			index += 1;
 			if (next === undefined) throw new Error("no reply");
@@ -51,21 +61,23 @@ function scripted(replies: HaikuReply[], prompts: string[] = []): HaikuClient {
 }
 
 describe("quote verification", () => {
-	test("finds a quote ignoring whitespace and returns its first line", () => {
+	test("finds a unique quote ignoring whitespace and rejects short, absent and repeated quotes", () => {
 		expect(locateQuote(SOURCE, "raw = open(path).read()\n    return parse(raw)")).toBe(2);
 		expect(locateQuote(SOURCE, "return   raw.split(',')")).toBe(7);
-		expect(locateQuote(SOURCE, "nothing like this")).toBeNull();
-		expect(locateQuote(SOURCE, "   ")).toBeNull();
+		expect(locateQuote(SOURCE, "nothing like this at all")).toBeNull();
+		expect(locateQuote(SOURCE, "return")).toBeNull();
+		expect(locateQuote(SOURCE, ")")).toBeNull();
+		expect(locateQuote("x = compute(1)\ny = 2\nx = compute(1)\n", "x = compute(1)")).toBeNull();
 	});
 });
 
-describe("haiku stage", () => {
-	test("keeps verified findings and drops invented quotes after one refill", async () => {
+describe("haiku sweep", () => {
+	test("keeps verified findings, masks the path, and drops invented quotes after one refill", async () => {
 		const root = await repo();
-		const prompts: string[] = [];
-		const client = scripted([reply([good, bad]), reply([bad])], prompts);
-		const result = await runHaikuStage(root, ["m.py"], { client });
-		expect(result).toMatchObject({ state: "complete", files: 1, unverifiedDropped: 1 });
+		const seen: HaikuRequest[] = [];
+		const client = scripted([reply([good, bad]), reply([bad])], seen);
+		const result = await runHaikuStage(root, sweep("m.py"), { client });
+		expect(result).toMatchObject({ state: "complete", requests: 1, unverifiedDropped: 1 });
 		expect(result.state === "complete" && result.findings).toEqual([
 			{
 				category: "temporal-decomposition",
@@ -75,8 +87,11 @@ describe("haiku stage", () => {
 				explanation: "read then parse",
 			},
 		]);
-		expect(prompts).toHaveLength(2);
-		expect(prompts[1]).toContain("not in the source");
+		expect(seen).toHaveLength(2);
+		expect(seen[1]?.instruction).toContain("not found exactly once");
+		expect(seen[0]?.files).toBe(seen[1]?.files);
+		expect(JSON.stringify(seen)).not.toContain("m.py");
+		expect(seen[0]?.files).toContain('<file name="file-1">');
 		expect(result.state === "complete" && result.usage).toEqual({
 			inputTokens: 200,
 			outputTokens: 20,
@@ -86,58 +101,108 @@ describe("haiku stage", () => {
 	test("a refill that repairs the quote is kept and nothing is dropped", async () => {
 		const root = await repo();
 		const fixed = { ...bad, quote: "return raw.split(',')" };
-		const result = await runHaikuStage(root, ["m.py"], {
+		const result = await runHaikuStage(root, sweep("m.py"), {
 			client: scripted([reply([bad]), reply([fixed])]),
 		});
 		expect(result).toMatchObject({ state: "complete", unverifiedDropped: 0 });
 		expect(result.state === "complete" && result.findings.map((f) => f.line)).toEqual([7]);
 	});
 
-	test("skips modules over the token cap, tests, outside paths and the file limit", async () => {
+	test("skips modules over the token cap, tests, outside paths and symlinks out of the root", async () => {
 		const big = "x = 1\n".repeat(
 			Math.ceil((HAIKU_LIMITS.maxInputTokens * HAIKU_LIMITS.charsPerToken) / 6) + 10,
 		);
 		const root = await repo({ "big.py": big, "m.py": SOURCE });
+		const outside = await repo({ "secret.py": SOURCE });
+		await mkdir(join(root, "pkg"));
+		await symlink(join(outside, "secret.py"), join(root, "pkg", "link.py"));
 		expect(estimateTokens(big)).toBeGreaterThan(HAIKU_LIMITS.maxInputTokens);
-		const prompts: string[] = [];
-		const result = await runHaikuStage(root, ["big.py", "m.py", "../x.py", "gone.py"], {
-			client: scripted([reply([])], prompts),
+		const seen: HaikuRequest[] = [];
+		const result = await runHaikuStage(root, sweep("big.py", "m.py", "../x.py", "pkg/link.py"), {
+			client: scripted([reply([])], seen),
 		});
-		expect(prompts).toHaveLength(1);
+		expect(seen).toHaveLength(1);
 		expect(result.state === "complete" && result.skipped.join("|")).toMatch(
-			/big\.py.*cap.*x\.py.*gone\.py/,
+			/big\.py.*cap.*x\.py.*link\.py/,
+		);
+	});
+
+	test("a refusal or cut-off skips the module, and a failing module does not end the run", async () => {
+		const root = await repo({ "a.py": SOURCE, "b.py": SOURCE, "c.py": SOURCE });
+		let calls = 0;
+		const client: HaikuClient = {
+			async ask() {
+				calls += 1;
+				if (calls === 1) return reply([], { skipped: "the answer was cut off (max_tokens)" });
+				if (calls === 2) throw new Error("HTTP 500");
+				return reply([good]);
+			},
+		};
+		const result = await runHaikuStage(root, sweep("a.py", "b.py", "c.py"), { client });
+		expect(result).toMatchObject({ state: "incomplete", requests: 3, reason: "b.py: HTTP 500" });
+		expect(result.state === "incomplete" && result.findings.map((f) => f.path)).toEqual(["c.py"]);
+		expect(result.state === "incomplete" && result.skipped.join("|")).toContain(
+			"a.py (the answer was cut off",
 		);
 	});
 
 	test("dry run sends nothing and no client is unavailable", async () => {
 		const root = await repo();
-		const prompts: string[] = [];
-		const dry = await runHaikuStage(root, ["m.py"], {
-			client: scripted([reply([])], prompts),
+		const seen: HaikuRequest[] = [];
+		const dry = await runHaikuStage(root, sweep("m.py"), {
+			client: scripted([reply([])], seen),
 			dryRun: true,
 		});
-		expect(dry).toMatchObject({ state: "dry-run", model: HAIKU_MODEL });
-		expect(prompts).toHaveLength(0);
-		expect(await runHaikuStage(root, ["m.py"], {})).toMatchObject({ state: "unavailable" });
+		expect(dry).toMatchObject({ state: "dry-run", requests: [{ kind: "sweep", files: ["m.py"] }] });
+		expect(seen).toHaveLength(0);
+		expect(await runHaikuStage(root, sweep("m.py"), {})).toMatchObject({ state: "unavailable" });
 	});
+});
 
-	test("a failing client leaves earlier results and an incomplete state", async () => {
-		const root = await repo({ "a.py": SOURCE, "b.py": SOURCE });
-		let calls = 0;
-		const client: HaikuClient = {
-			async ask() {
-				calls += 1;
-				if (calls === 2) throw new Error("HTTP 500");
-				return reply([good]);
+describe("haiku pair request", () => {
+	test("sends both files of an ask-agent pair in one request and verifies each quote in its own file", async () => {
+		const root = await repo({ "reader.py": SOURCE, "writer.py": OTHER });
+		const seen: HaikuRequest[] = [];
+		const leak = [
+			{
+				category: "information-leakage",
+				file: "file-1",
+				quote: "return raw.split(',')",
+				explanation: "comma format",
 			},
+			{
+				category: "information-leakage",
+				file: "file-2",
+				quote: "','.join(rows)",
+				explanation: "comma format",
+			},
+			{
+				category: "information-leakage",
+				file: "file-2",
+				quote: "return raw.split(',')",
+				explanation: "wrong file",
+			},
+		] as const;
+		const plan: HaikuPlan = {
+			pairs: [{ a: "reader.py", b: "writer.py", sharedCommits: 7, degreePercent: 80 }],
+			sweep: [],
 		};
-		const result = await runHaikuStage(root, ["a.py", "b.py"], { client });
-		expect(result).toMatchObject({ state: "incomplete", files: 1, reason: "b.py: HTTP 500" });
+		const result = await runHaikuStage(root, plan, {
+			client: scripted([reply([...leak]), reply([])], seen),
+		});
+		expect(seen[0]?.files).toContain('<file name="file-1">');
+		expect(seen[0]?.files).toContain('<file name="file-2">');
+		expect(seen[0]?.instruction).toContain("7 commits (80% coupling)");
+		expect(seen[0]?.system).toContain("encoded in both");
+		expect(
+			result.state === "complete" && result.findings.map((f) => `${f.path}:${f.line}`),
+		).toEqual(["reader.py:7", "writer.py:2"]);
+		expect(result).toMatchObject({ unverifiedDropped: 0 });
 	});
 });
 
 describe("haiku http client", () => {
-	test("posts a Messages API request and parses the JSON reply", async () => {
+	test("posts structured output without sampling parameters and reads the JSON answer", async () => {
 		const seen: { key: string | null; version: string | null; body: Record<string, unknown> }[] =
 			[];
 		const server = Bun.serve({
@@ -149,7 +214,8 @@ describe("haiku http client", () => {
 					body: (await request.json()) as Record<string, unknown>,
 				});
 				return Response.json({
-					content: [{ type: "text", text: `Here: ${JSON.stringify({ findings: [good] })}` }],
+					stop_reason: "end_turn",
+					content: [{ type: "text", text: JSON.stringify({ findings: [good] }) }],
 					usage: { input_tokens: 12, output_tokens: 3 },
 				});
 			},
@@ -160,34 +226,59 @@ describe("haiku http client", () => {
 				endpoint: `http://localhost:${server.port}/`,
 			});
 			const root = await repo();
-			const result = await runHaikuStage(root, ["m.py"], { client });
+			const result = await runHaikuStage(root, sweep("m.py"), { client });
 			expect(result.state === "complete" && result.findings).toHaveLength(1);
-			expect(seen[0]).toMatchObject({
-				key: "k",
-				version: "2023-06-01",
-				body: { model: "claude-haiku-5-5", temperature: 0 },
-			});
-			const junk = Bun.serve({
+			const body = seen[0]?.body as Record<string, unknown>;
+			expect(seen[0]).toMatchObject({ key: "k", version: "2023-06-01" });
+			expect(body).toMatchObject({ model: "claude-haiku-5-5", max_tokens: 8000 });
+			expect(body).not.toHaveProperty("temperature");
+			expect(body.output_config).toMatchObject({ effort: "low", format: { type: "json_schema" } });
+			const content = (body.messages as { content: { cache_control?: unknown }[] }[])[0]?.content;
+			expect(content?.[0]?.cache_control).toEqual({ type: "ephemeral" });
+		} finally {
+			server.stop(true);
+		}
+	});
+
+	test("turns max_tokens and refusal into skipped modules and malformed JSON into a failure", async () => {
+		const answer = (stop: string, text: string) =>
+			Bun.serve({
 				port: 0,
 				fetch: () =>
 					Response.json({
-						content: [{ type: "text", text: "no json" }],
+						stop_reason: stop,
+						content: [{ type: "text", text }],
 						usage: { input_tokens: 1, output_tokens: 1 },
 					}),
 			});
+		const root = await repo();
+		for (const [stop, text, expected] of [
+			["max_tokens", '{"findings":[', "cut off"],
+			["refusal", "", "declined"],
+		] as const) {
+			const server = answer(stop, text);
 			try {
-				const broken = createHttpHaikuClient({
+				const client = createHttpHaikuClient({
 					apiKey: "k",
-					endpoint: `http://localhost:${junk.port}/`,
+					endpoint: `http://localhost:${server.port}/`,
 				});
-				expect(await runHaikuStage(root, ["m.py"], { client: broken })).toMatchObject({
-					state: "incomplete",
-				});
+				const result = await runHaikuStage(root, sweep("m.py"), { client });
+				expect(result.state === "complete" && result.skipped.join()).toContain(expected);
 			} finally {
-				junk.stop(true);
+				server.stop(true);
 			}
+		}
+		const junk = answer("end_turn", "no json");
+		try {
+			const client = createHttpHaikuClient({
+				apiKey: "k",
+				endpoint: `http://localhost:${junk.port}/`,
+			});
+			expect(await runHaikuStage(root, sweep("m.py"), { client })).toMatchObject({
+				state: "incomplete",
+			});
 		} finally {
-			server.stop(true);
+			junk.stop(true);
 		}
 	});
 });

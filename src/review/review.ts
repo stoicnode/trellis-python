@@ -338,12 +338,12 @@ export async function runReview(
 ): Promise<ReviewResult> {
 	let result = await reviewWithoutJev(reportPath, options);
 	const root = options.root ?? process.cwd();
-	if (options.jev !== undefined) {
-		const report = await loadReportArtifact(reportPath);
+	if (options.jev === undefined && options.haiku === undefined) return result;
+	const report = await loadReportArtifact(reportPath);
+	if (options.jev !== undefined)
 		result = { ...result, jev: await jevEvidence(report, result, root, options.jev) };
-	}
 	if (options.haiku !== undefined)
-		result = { ...result, haiku: await haikuEvidence(result, root, options.haiku) };
+		result = { ...result, haiku: await haikuEvidence(report, result, root, options.haiku) };
 	return result;
 }
 

@@ -1,28 +1,48 @@
 /**
- * The Haiku stage of `trellis review`: one packet per Python file (never above the
- * input-token cap), four judgment categories, every finding carrying a quote that
- * must be found verbatim in the source. Quotes that are not found trigger a bounded
- * refill; whatever stays unverified is dropped and counted. Advisory evidence only:
- * it never changes an outcome, blocks, or touches the sloppiness index.
+ * The Haiku stage of `trellis review`. Two kinds of request, both advisory:
+ * - a **pair** request for each `ask-agent` co-change finding: the two files go in one
+ *   request with the coupling evidence, and the question is whether one design decision
+ *   is encoded in both (information leakage cannot be found from one file);
+ * - a **sweep** request per module that has findings: four judgment categories.
+ * Files are masked (`file-1`, `file-2`), every finding must quote its file and the quote
+ * must verify (long enough, found exactly once), unverified quotes get one bounded refill
+ * and are otherwise dropped and counted. A request that fails or is refused skips only
+ * itself. Never changes an outcome, blocks, or touches the sloppiness index.
  */
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
-import type { HaikuClient } from "./client.ts";
+import type { HaikuClient, HaikuRawFinding } from "./client.ts";
 import {
+	filesBlock,
 	HAIKU_LIMITS,
 	HAIKU_MODEL,
 	HAIKU_RUBRIC_VERSION,
-	refillPrompt,
-	userPrompt,
+	PAIR_SYSTEM,
+	pairInstruction,
+	refillInstruction,
+	SWEEP_SYSTEM,
+	sweepInstruction,
 } from "./prompt.ts";
 import { type HaikuFinding, verify } from "./verify.ts";
+
+export interface HaikuPair {
+	a: string;
+	b: string;
+	sharedCommits: number;
+	degreePercent: number;
+}
+
+export interface HaikuPlan {
+	pairs: readonly HaikuPair[];
+	sweep: readonly string[];
+}
 
 export type HaikuEvidence =
 	| {
 			state: "complete" | "incomplete";
 			model: string;
 			rubric: string;
-			files: number;
+			requests: number;
 			findings: HaikuFinding[];
 			unverifiedDropped: number;
 			skipped: string[];
@@ -34,7 +54,7 @@ export type HaikuEvidence =
 			state: "dry-run";
 			model: string;
 			rubric: string;
-			packets: { path: string; estimatedTokens: number }[];
+			requests: { kind: "pair" | "sweep"; files: string[]; estimatedTokens: number }[];
 			skipped: string[];
 	  };
 
@@ -46,69 +66,122 @@ export interface HaikuStageOptions {
 export const estimateTokens = (text: string): number =>
 	Math.ceil(text.length / HAIKU_LIMITS.charsPerToken);
 
-interface Packet {
-	path: string;
-	source: string;
+interface Task {
+	kind: "pair" | "sweep";
+	files: { name: string; path: string; source: string }[];
+	system: string;
+	instruction: string;
 }
 
-async function load(root: string, paths: readonly string[]) {
-	const packets: Packet[] = [];
-	const skipped: string[] = [];
-	for (const path of [...new Set(paths)]) {
-		const full = resolve(root, path);
-		const rel = relative(root, full);
-		if (!path.endsWith(".py") || isAbsolute(path) || rel.startsWith("..") || rel === "") {
-			skipped.push(`${path} (not a root-relative .py file)`);
-			continue;
-		}
-		if (packets.length >= HAIKU_LIMITS.maxFiles) {
-			skipped.push(`${path} (over the ${HAIKU_LIMITS.maxFiles}-file limit)`);
-			continue;
-		}
-		let source: string;
-		try {
-			source = await readFile(full, "utf8");
-		} catch {
-			skipped.push(`${path} (unreadable)`);
-			continue;
-		}
-		const tokens = estimateTokens(source);
-		if (tokens > HAIKU_LIMITS.maxInputTokens)
-			skipped.push(`${path} (about ${tokens} tokens, over the 60k cap)`);
-		else packets.push({ path, source });
+async function readInside(root: string, path: string): Promise<string | null> {
+	const full = resolve(root, path);
+	const rel = relative(root, full);
+	if (!path.endsWith(".py") || isAbsolute(path) || rel.startsWith("..") || rel === "") return null;
+	try {
+		const real = await realpath(full);
+		const back = relative(await realpath(root), real);
+		if (back.startsWith("..") || isAbsolute(back)) return null;
+		return await readFile(real, "utf8");
+	} catch {
+		return null;
 	}
-	return { packets, skipped };
 }
 
-async function reviewFile(client: HaikuClient, packet: Packet) {
+async function taskFor(
+	root: string,
+	kind: Task["kind"],
+	paths: readonly string[],
+	system: string,
+	instruction: string,
+	skipped: string[],
+): Promise<Task | null> {
+	const files: Task["files"] = [];
+	for (const path of paths) {
+		const source = await readInside(root, path);
+		if (source === null) {
+			skipped.push(`${paths.join(" + ")} (${path} is not a readable file inside the root)`);
+			return null;
+		}
+		files.push({ name: `file-${files.length + 1}`, path, source });
+	}
+	const tokens = estimateTokens(files.map((f) => f.source).join(""));
+	if (tokens > HAIKU_LIMITS.maxInputTokens) {
+		skipped.push(`${paths.join(" + ")} (about ${tokens} tokens, over the 60k cap)`);
+		return null;
+	}
+	return { kind, files, system, instruction };
+}
+
+async function buildTasks(root: string, plan: HaikuPlan, skipped: string[]): Promise<Task[]> {
+	const tasks: Task[] = [];
+	for (const pair of plan.pairs.slice(0, HAIKU_LIMITS.maxPairs)) {
+		const task = await taskFor(
+			root,
+			"pair",
+			[pair.a, pair.b],
+			PAIR_SYSTEM,
+			pairInstruction(pair.sharedCommits, pair.degreePercent),
+			skipped,
+		);
+		if (task !== null) tasks.push(task);
+	}
+	for (const path of plan.sweep.slice(0, HAIKU_LIMITS.maxFiles)) {
+		const task = await taskFor(root, "sweep", [path], SWEEP_SYSTEM, sweepInstruction(), skipped);
+		if (task !== null) tasks.push(task);
+	}
+	for (const path of plan.sweep.slice(HAIKU_LIMITS.maxFiles))
+		skipped.push(`${path} (over the ${HAIKU_LIMITS.maxFiles}-module limit)`);
+	for (const pair of plan.pairs.slice(HAIKU_LIMITS.maxPairs))
+		skipped.push(`${pair.a} + ${pair.b} (over the ${HAIKU_LIMITS.maxPairs}-pair limit)`);
+	return tasks;
+}
+
+interface TaskResult {
+	found: HaikuFinding[];
+	dropped: number;
+	usage: { inputTokens: number; outputTokens: number };
+	skipped?: string;
+}
+
+async function runTask(client: HaikuClient, task: Task): Promise<TaskResult> {
 	const usage = { inputTokens: 0, outputTokens: 0 };
+	const files = new Map(task.files.map((f) => [f.name, { path: f.path, source: f.source }]));
+	const block = filesBlock(task.files);
 	const found: HaikuFinding[] = [];
-	let reply = await client.ask(userPrompt(packet.path, packet.source));
-	let bad: ReturnType<typeof verify>["rejected"] = [];
-	for (let round = 0; ; round += 1) {
+	let instruction = task.instruction;
+	let bad: HaikuRawFinding[] = [];
+	for (let round = 0; round <= HAIKU_LIMITS.maxRefills; round += 1) {
+		const reply = await client.ask({ system: task.system, files: block, instruction });
 		usage.inputTokens += reply.usage.inputTokens;
 		usage.outputTokens += reply.usage.outputTokens;
-		const checked = verify(packet.path, packet.source, reply.findings);
+		if (reply.skipped !== undefined)
+			return { found, dropped: bad.length, usage, skipped: reply.skipped };
+		const checked = verify(files, reply.findings);
 		found.push(...checked.verified);
 		bad = checked.rejected;
-		if (bad.length === 0 || round >= HAIKU_LIMITS.maxRefills) break;
-		reply = await client.ask(refillPrompt(packet.path, packet.source, bad));
+		if (bad.length === 0) break;
+		instruction = `${task.instruction}\n\n${refillInstruction(bad)}`;
 	}
 	return { found, dropped: bad.length, usage };
 }
 
 export async function runHaikuStage(
 	root: string,
-	paths: readonly string[],
+	plan: HaikuPlan,
 	options: HaikuStageOptions,
 ): Promise<HaikuEvidence> {
-	const { packets, skipped } = await load(root, paths);
+	const skipped: string[] = [];
+	const tasks = await buildTasks(root, plan, skipped);
 	if (options.dryRun === true)
 		return {
 			state: "dry-run",
 			model: HAIKU_MODEL,
 			rubric: HAIKU_RUBRIC_VERSION,
-			packets: packets.map((p) => ({ path: p.path, estimatedTokens: estimateTokens(p.source) })),
+			requests: tasks.map((t) => ({
+				kind: t.kind,
+				files: t.files.map((f) => f.path),
+				estimatedTokens: estimateTokens(t.files.map((f) => f.source).join("")),
+			})),
 			skipped,
 		};
 	if (options.client === undefined)
@@ -117,25 +190,25 @@ export async function runHaikuStage(
 	const usage = { inputTokens: 0, outputTokens: 0 };
 	let dropped = 0;
 	let failure: string | undefined;
-	let files = 0;
-	for (const packet of packets) {
+	for (const task of tasks) {
+		const label = task.files.map((f) => f.path).join(" + ");
 		try {
-			const result = await reviewFile(options.client, packet);
+			const result = await runTask(options.client, task);
 			findings.push(...result.found);
 			dropped += result.dropped;
 			usage.inputTokens += result.usage.inputTokens;
 			usage.outputTokens += result.usage.outputTokens;
-			files += 1;
+			if (result.skipped !== undefined) skipped.push(`${label} (${result.skipped})`);
 		} catch (error) {
-			failure = `${packet.path}: ${error instanceof Error ? error.message : String(error)}`;
-			break;
+			failure ??= `${label}: ${error instanceof Error ? error.message : String(error)}`;
+			skipped.push(`${label} (request failed)`);
 		}
 	}
 	return {
 		state: failure === undefined ? "complete" : "incomplete",
 		model: HAIKU_MODEL,
 		rubric: HAIKU_RUBRIC_VERSION,
-		files,
+		requests: tasks.length,
 		findings,
 		unverifiedDropped: dropped,
 		skipped,
