@@ -5,7 +5,6 @@
  * threshold is an uncalibrated starting value recorded in `APOSD_THRESHOLDS`.
  */
 
-import type { AposdHistory } from "../audit/aposd-git.ts";
 import type { EffectiveAposdConfig, Finding, MetricValue, SourceSet } from "../contract/index.ts";
 import { pythonAposdFacts } from "../python/aposd-facts.ts";
 import type { SyntaxInventory } from "../syntax/index.ts";
@@ -14,6 +13,7 @@ import { depthUnits, shallowFindings } from "./aposd-depth.ts";
 import { densityFinding, exceptionCensus, repeatedHandlerFindings } from "./aposd-exceptions.ts";
 import { forwardingFindings } from "./aposd-forwarding.ts";
 import { analyzeHistory, HISTORY_METRICS } from "./aposd-history.ts";
+import type { AposdHistory } from "./aposd-history-types.ts";
 import { APOSD_THRESHOLDS, type AposdFile } from "./aposd-types.ts";
 import { passThroughVariables } from "./aposd-variables.ts";
 import type { CloneGroup } from "./duplication.ts";

@@ -967,14 +967,19 @@ An audit run, end to end:
 - **No model.** No agent process, provider SDK, prompt, or API key is
   involved in any code path. There is nothing to configure because there is
   nothing to connect.
-- **No network.** All native analysis is local parsing and arithmetic; tool
+- **No network.** All native analysis is local parsing and arithmetic (plus the
+  opt-in read-only `git log` described under "No Git required"); tool
   acquisition (if any) is a separate preparation step, never part of an
   audit. *(Revised for optional providers by the §16 contract: an
   explicitly enabled provider may run as a controlled local subprocess —
   still no audit-time acquisition, §16.4.)*
 - **No Git required.** Dirty worktrees and uncommitted files are analyzed as
   they exist; non-Git directories audit fine. Commit identity, when present,
-  is metadata only.
+  is metadata only. *(One explicit exception: `aposd.history.enabled` makes the
+  audit run one read-only `git log` for APOSD history evidence, with
+  repository-configured programs disabled. A missing `git`, a non-repository or
+  a shallow clone is reported as `unavailable` or `incomplete` evidence, never
+  an audit failure; the scored index never depends on it.)*
 - **No credentials.** Nothing to authenticate against.
 - **No database by default.** An audit without explicit persistence flags is
   stateless: it creates no hidden database or report files. History (§10) is
