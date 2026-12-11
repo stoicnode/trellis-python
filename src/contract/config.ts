@@ -70,19 +70,43 @@ export function effectiveDocumentationConfig(
 }
 
 /** Opt-in deterministic APOSD design review (advisory); never a scoring input. */
+export const aposdHistoryConfigSchema = z.strictObject({
+	enabled: z.boolean().optional(),
+	windowDays: z.number().int().positive().optional(),
+	maxFilesPerCommit: z.number().int().positive().optional(),
+	botAuthors: z.array(z.string().min(1)).optional(),
+});
+
 export const aposdConfigSchema = z.strictObject({
 	enabled: z.boolean().optional(),
+	history: aposdHistoryConfigSchema.optional(),
 });
 
 export type AposdConfig = z.infer<typeof aposdConfigSchema>;
 
 export interface EffectiveAposdConfig {
 	enabled: boolean;
+	/** Opt-in Git history evidence (co-change, hotness); the audit needs no Git when off. */
+	history: {
+		enabled: boolean;
+		windowDays: number;
+		maxFilesPerCommit: number;
+		botAuthors: readonly string[];
+	};
 }
 
 /** Off by default: the design review is evidence a team asks for, never an implicit gate. */
 export function effectiveAposdConfig(config: AposdConfig | undefined): EffectiveAposdConfig {
-	return { enabled: config?.enabled ?? false };
+	const history = config?.history;
+	return {
+		enabled: config?.enabled ?? false,
+		history: {
+			enabled: (config?.enabled ?? false) && (history?.enabled ?? false),
+			windowDays: history?.windowDays ?? 365,
+			maxFilesPerCommit: history?.maxFilesPerCommit ?? 30,
+			botAuthors: [...(history?.botAuthors ?? [])].sort(),
+		},
+	};
 }
 
 /** A metric budget: the run fails when the measured value exceeds `max`. */

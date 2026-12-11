@@ -21,6 +21,8 @@ export interface AposdFile {
 	file: PythonFileSyntax;
 	sourceSet: SourceSet;
 	facts: PythonAposdFacts;
+	/** Share of window commits touching this file; null without usable history. */
+	commitShare: number | null;
 }
 
 /** Owner identity: unique per file, else explicitly ambiguous (compare cannot match it). */
@@ -47,8 +49,16 @@ export function ownerCounts(file: AposdFile): Map<string, number> {
 	return counts;
 }
 
-export function baseFacts(file: AposdFile): { language: "python"; sourceSet: SourceSet } {
-	return { language: "python", sourceSet: file.sourceSet };
+export function baseFacts(file: AposdFile): {
+	language: "python";
+	sourceSet: SourceSet;
+	commitShare?: number;
+} {
+	return {
+		language: "python",
+		sourceSet: file.sourceSet,
+		...(file.commitShare === null ? {} : { commitShare: file.commitShare }),
+	};
 }
 
 export type FindingList = Finding[];

@@ -746,6 +746,7 @@ documentation:                        # native advisory block-size review; never
   maxWords: 300                       # positive integer; exceed to warn
 aposd:                                # native advisory Python design review (§5); off by default
   enabled: false                      #   true adds the trellis.aposd analysis and aposd.* findings
+  history: { enabled: false }         #   opt-in read-only `git log` evidence (windowDays, maxFilesPerCommit, botAuthors)
 providers:                             # optional provider selection (§16.4) — additive, unscored
   jscpd:                               #   evidence: no provider requested by default
     mode: normalized                   #   one match mode per request (exact | normalized | near)
@@ -801,7 +802,7 @@ analysis identity; changing them, or toggling the analysis, makes `aposd.*`
 deltas noncomparable without invalidating the scored index comparison.
 `aposd.shallow-module` is selected by rank within the audited set, so it is
 rejected in `policy.failOnNew`. The public surface is name-based (leading
-underscore); `__all__` is not yet read. See [docs/aposd-review.md](docs/aposd-review.md).
+underscore); `__all__` is not yet read. With `aposd.history.enabled` the audit also runs read-only `git log` once; Git is otherwise never required. See [docs/aposd-review.md](docs/aposd-review.md).
 
 Provider selection (§16.4, `providers`) is declarative data with the same
 rules: the block names exactly the known optional providers (an unknown id

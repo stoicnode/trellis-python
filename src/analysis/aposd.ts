@@ -1,6 +1,7 @@
 /** Native advisory APOSD design-review wrapper and its recorded measurement identity. */
 import type { EffectiveAposdConfig } from "../contract/index.ts";
-import { type AposdAnalysis, analyzeAposd } from "../metrics/aposd.ts";
+import { type AposdAnalysis, type AposdExtras, analyzeAposd } from "../metrics/aposd.ts";
+import { HISTORY_THRESHOLDS } from "../metrics/aposd-history.ts";
 import { APOSD_THRESHOLDS } from "../metrics/aposd-types.ts";
 import type { SyntaxInventory } from "../syntax/index.ts";
 import type { NativeAnalysisRun } from "./native.ts";
@@ -15,12 +16,14 @@ import {
 export function runAposdAnalysis(
 	syntax: SyntaxInventory,
 	config: EffectiveAposdConfig,
+	extras: AposdExtras = {},
 ): NativeAnalysisRun<AposdAnalysis> {
-	const product = analyzeAposd(syntax, config);
+	const product = analyzeAposd(syntax, config, extras);
 	const scope = nativeScope(syntax, MEASURED_SOURCE_SETS);
 	const identityOptions = {
 		enabled: config.enabled,
-		thresholds: JSON.stringify(APOSD_THRESHOLDS),
+		history: JSON.stringify(config.history),
+		thresholds: JSON.stringify([APOSD_THRESHOLDS, HISTORY_THRESHOLDS]),
 	};
 	return {
 		product,

@@ -4,6 +4,8 @@
  * Python over the shared parse. Opt-in, unscored, no model, no Git. Every
  * threshold is an uncalibrated starting value recorded in `APOSD_THRESHOLDS`.
  */
+
+import type { AposdHistory } from "../audit/aposd-git.ts";
 import type { EffectiveAposdConfig, Finding, MetricValue, SourceSet } from "../contract/index.ts";
 import { pythonAposdFacts } from "../python/aposd-facts.ts";
 import type { SyntaxInventory } from "../syntax/index.ts";
@@ -11,8 +13,11 @@ import { ClassIndex } from "./aposd-bases.ts";
 import { depthUnits, shallowFindings } from "./aposd-depth.ts";
 import { densityFinding, exceptionCensus, repeatedHandlerFindings } from "./aposd-exceptions.ts";
 import { forwardingFindings } from "./aposd-forwarding.ts";
+import { analyzeHistory, HISTORY_METRICS } from "./aposd-history.ts";
 import { APOSD_THRESHOLDS, type AposdFile } from "./aposd-types.ts";
 import { passThroughVariables } from "./aposd-variables.ts";
+import type { CloneGroup } from "./duplication.ts";
+import type { GraphEdge } from "./graph-types.ts";
 import { metric } from "./metric-value.ts";
 
 export { APOSD_THRESHOLDS } from "./aposd-types.ts";
@@ -33,15 +38,16 @@ const KINDS = [
 ] as const;
 
 /** Every metric id the analyzer owns (sorted), for the registry declaration. */
-export const APOSD_METRICS: readonly string[] = (["production", "test"] as const)
-	.flatMap((set) => [
+export const APOSD_METRICS: readonly string[] = [
+	...HISTORY_METRICS,
+	...(["production", "test"] as const).flatMap((set) => [
 		...KINDS.map(([id]) => `${id}.${set}`),
 		`aposd.pass-through-variables.unconfirmed.${set}`,
 		`aposd.depth.units.${set}`,
 		`aposd.exception-classes.${set}`,
 		`aposd.exception-classes.uncaught.${set}`,
-	])
-	.sort();
+	]),
+].sort();
 
 function fileFacts(inventory: SyntaxInventory): AposdFile[] {
 	const out: AposdFile[] = [];
@@ -52,6 +58,7 @@ function fileFacts(inventory: SyntaxInventory): AposdFile[] {
 			file,
 			sourceSet: file.sourceSet,
 			facts: pythonAposdFacts(file.parserTree, file.text ?? "", file.executableLineKinds),
+			commitShare: null,
 		});
 	}
 	return out;
@@ -93,16 +100,32 @@ function setMetrics(
 	];
 }
 
+/** Data the audit hands in: the history snapshot read earlier, graph edges and clone groups. */
+export interface AposdExtras {
+	history?: AposdHistory;
+	edges?: readonly GraphEdge[];
+	groups?: readonly CloneGroup[];
+}
+
 /** Advisory only: no metric here is a score input. Opt-in via `aposd.enabled`. */
 export function analyzeAposd(
 	inventory: SyntaxInventory,
 	config: EffectiveAposdConfig,
+	extras: AposdExtras = {},
 ): AposdAnalysis {
 	if (!config.enabled) return { metrics: [], findings: [] };
 	const all = fileFacts(inventory);
+	const evidence = analyzeHistory({
+		files: all.map((entry) => entry.file.path),
+		history: config.history.enabled ? extras.history : undefined,
+		edges: extras.edges ?? [],
+		groups: extras.groups ?? [],
+		config: config.history,
+	});
+	for (const entry of all) entry.commitShare = evidence.commitShare.get(entry.file.path) ?? null;
 	const index = new ClassIndex(all);
-	const findings: Finding[] = [];
-	const metrics: MetricValue[] = [];
+	const findings: Finding[] = [...evidence.findings];
+	const metrics: MetricValue[] = [...evidence.metrics];
 	for (const set of ["production", "test"] as const) {
 		const files = all.filter((entry) => entry.sourceSet === set);
 		const units = files.flatMap((entry) => depthUnits(entry, index));
