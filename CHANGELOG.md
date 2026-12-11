@@ -16,6 +16,9 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
   methods and classes, trivial accessors, shallow-module candidates, exception
   density, repeated handlers and pass-through variables. No model, no Git;
   absent from reports unless enabled. See `docs/aposd-review.md`.
+- Added opt-in `aposd.history` evidence: clone-group co-change, co-change
+  without an import, change amplification and per-file commit share from a
+  read-only `git log`; reported as unavailable or incomplete without Git.
 
 - Added an isolated, read-only formula research harness for SCC cycle burden,
   complexity severity, smoother density response, independent executable

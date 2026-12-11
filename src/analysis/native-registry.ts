@@ -107,7 +107,8 @@ const aposdAnalyzer: NativeAnalyzerRegistration = {
 	identity: nativeAnalyzerIdentity("trellis.aposd", "shared-parse"),
 	capabilities: ["aposd"],
 	metrics: APOSD_METRICS,
-	requires: [],
+	// Clone groups and graph edges feed the optional history evidence.
+	requires: ["trellis.dependency-graph", "trellis.duplication"],
 };
 
 const documentationAnalyzer: NativeAnalyzerRegistration = {

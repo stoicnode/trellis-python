@@ -79,9 +79,15 @@ import {
 	effectiveDocumentationConfig,
 } from "../contract/index.ts";
 import { discoverSourceInventory, type SourceInventory } from "../discovery/index.ts";
-import type { DependencyGraphAnalysis, DuplicationBudget } from "../metrics/index.ts";
+import type { AposdHistory } from "../metrics/aposd-history-types.ts";
+import type {
+	DependencyGraphAnalysis,
+	DuplicationAnalysis,
+	DuplicationBudget,
+} from "../metrics/index.ts";
 import { scoreSloppiness } from "../scoring/index.ts";
 import { buildSyntaxInventory, type SyntaxInventory } from "../syntax/index.ts";
+import { readAposdHistory } from "./aposd-git.ts";
 import {
 	type AuditMeasurements,
 	assembleReport,
@@ -131,6 +137,8 @@ export interface MeasureAnalysesOptions {
 	documentation?: EffectiveDocumentationConfig;
 	/** Effective opt-in APOSD design review settings, carried in analysis identity. */
 	aposd?: EffectiveAposdConfig;
+	/** Opt-in Git history snapshot, read by the audit before measuring; absent ⇒ no history evidence. */
+	aposdHistory?: AposdHistory;
 	/** Optional progress sink receiving the per-analyzer events of the measure phase. */
 	onProgress?: AuditProgress;
 }
@@ -161,8 +169,6 @@ function runIndependentAdvisory(
 	options: MeasureAnalysesOptions,
 ): NativeAnalysisRun<MeasuredAnalysis> | undefined {
 	switch (id) {
-		case "trellis.aposd":
-			return runAposdAnalysis(syntax, options.aposd ?? effectiveAposdConfig(undefined));
 		case "trellis.documentation":
 			return runDocumentationAnalysis(
 				syntax,
@@ -173,6 +179,30 @@ function runIndependentAdvisory(
 		default:
 			return undefined;
 	}
+}
+
+function runDuplicationFor(
+	syntax: SyntaxInventory,
+	options: MeasureAnalysesOptions,
+): NativeAnalysisRun<DuplicationAnalysis> {
+	return runDuplicationAnalysis(
+		syntax,
+		options.duplicationBudget === undefined ? {} : { budget: options.duplicationBudget },
+	);
+}
+
+/** The APOSD review consumes the same graph and clone runs the scored analyzers produced. */
+function runAposdFor(
+	syntax: SyntaxInventory,
+	options: MeasureAnalysesOptions,
+	graphRun: NativeAnalysisRun<DependencyGraphAnalysis> | undefined,
+	dupRun: NativeAnalysisRun<DuplicationAnalysis> | undefined,
+): NativeAnalysisRun<MeasuredAnalysis> {
+	return runAposdAnalysis(syntax, options.aposd ?? effectiveAposdConfig(undefined), {
+		...(options.aposdHistory === undefined ? {} : { history: options.aposdHistory }),
+		edges: graphRun?.result.products?.graph?.edges ?? [],
+		groups: dupRun?.result.products?.clones?.groups ?? [],
+	});
 }
 
 /**
@@ -196,6 +226,7 @@ export function measureAnalyses(
 	);
 	const runs: NativeAnalysisRun<MeasuredAnalysis>[] = [];
 	let graphRun: NativeAnalysisRun<DependencyGraphAnalysis> | undefined;
+	let dupRun: NativeAnalysisRun<DuplicationAnalysis> | undefined;
 	for (const [index, analyzer] of execution.entries()) {
 		emit({
 			type: "analyzer",
@@ -213,12 +244,11 @@ export function measureAnalyses(
 				runs.push(runComplexityAnalysis(syntax));
 				break;
 			case "trellis.duplication":
-				runs.push(
-					runDuplicationAnalysis(
-						syntax,
-						options.duplicationBudget === undefined ? {} : { budget: options.duplicationBudget },
-					),
-				);
+				dupRun = runDuplicationFor(syntax, options);
+				runs.push(dupRun);
+				break;
+			case "trellis.aposd":
+				runs.push(runAposdFor(syntax, options, graphRun, dupRun));
 				break;
 			case "trellis.dependency-graph":
 				graphRun = runDependencyGraphAnalysis(source, syntax);
@@ -306,9 +336,14 @@ export async function auditWorkspace(
 	});
 
 	emit({ type: "phase", phase: "measure" });
+	const aposd = effectiveAposdConfig(config.aposd);
+	const aposdHistory = aposd.history.enabled
+		? await readAposdHistory(source.root, aposd.history)
+		: undefined;
 	const runs = measureAnalyses(source, syntax, {
 		documentation: effectiveDocumentationConfig(config.documentation),
-		aposd: effectiveAposdConfig(config.aposd),
+		aposd,
+		...(aposdHistory === undefined ? {} : { aposdHistory }),
 		...(options.duplicationBudget === undefined
 			? {}
 			: { duplicationBudget: options.duplicationBudget }),

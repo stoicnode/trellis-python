@@ -746,6 +746,7 @@ documentation:                        # native advisory block-size review; never
   maxWords: 300                       # positive integer; exceed to warn
 aposd:                                # native advisory Python design review (§5); off by default
   enabled: false                      #   true adds the trellis.aposd analysis and aposd.* findings
+  history: { enabled: false }         #   opt-in read-only `git log` evidence (windowDays, maxFilesPerCommit, botAuthors)
 providers:                             # optional provider selection (§16.4) — additive, unscored
   jscpd:                               #   evidence: no provider requested by default
     mode: normalized                   #   one match mode per request (exact | normalized | near)
@@ -801,7 +802,7 @@ analysis identity; changing them, or toggling the analysis, makes `aposd.*`
 deltas noncomparable without invalidating the scored index comparison.
 `aposd.shallow-module` is selected by rank within the audited set, so it is
 rejected in `policy.failOnNew`. The public surface is name-based (leading
-underscore); `__all__` is not yet read. See [docs/aposd-review.md](docs/aposd-review.md).
+underscore); `__all__` is not yet read. With `aposd.history.enabled` the audit also runs read-only `git log` once; Git is otherwise never required. See [docs/aposd-review.md](docs/aposd-review.md).
 
 Provider selection (§16.4, `providers`) is declarative data with the same
 rules: the block names exactly the known optional providers (an unknown id
@@ -966,14 +967,19 @@ An audit run, end to end:
 - **No model.** No agent process, provider SDK, prompt, or API key is
   involved in any code path. There is nothing to configure because there is
   nothing to connect.
-- **No network.** All native analysis is local parsing and arithmetic; tool
+- **No network.** All native analysis is local parsing and arithmetic (plus the
+  opt-in read-only `git log` described under "No Git required"); tool
   acquisition (if any) is a separate preparation step, never part of an
   audit. *(Revised for optional providers by the §16 contract: an
   explicitly enabled provider may run as a controlled local subprocess —
   still no audit-time acquisition, §16.4.)*
 - **No Git required.** Dirty worktrees and uncommitted files are analyzed as
   they exist; non-Git directories audit fine. Commit identity, when present,
-  is metadata only.
+  is metadata only. *(One explicit exception: `aposd.history.enabled` makes the
+  audit run one read-only `git log` for APOSD history evidence, with
+  repository-configured programs disabled. A missing `git`, a non-repository or
+  a shallow clone is reported as `unavailable` or `incomplete` evidence, never
+  an audit failure; the scored index never depends on it.)*
 - **No credentials.** Nothing to authenticate against.
 - **No database by default.** An audit without explicit persistence flags is
   stateless: it creates no hidden database or report files. History (§10) is

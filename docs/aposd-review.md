@@ -52,4 +52,27 @@ findings.
 - A chain ending in a builtin or library call (`open(path)`) is unconfirmed, not confirmed; treating such a call as the consumer is a follow-up.
 - Self-method calls resolve only when no other class in the file defines the same method name.
 - The public surface is name-based; `__all__` is not read yet.
-- Git history signals (co-change, hotness) are a later step.
+## Git history evidence (opt-in)
+
+`aposd.history.enabled: true` (also `windowDays`, default 365, anchored to the
+HEAD commit; `maxFilesPerCommit`, default 30; `botAuthors`) lets the audit read
+`git log` once, read-only, to add:
+
+- `aposd.clone-co-change`: for each clone group spanning two or more files,
+  the commits touching any member file and those touching two or more.
+  `shared-rule` needs 3 or more commits and a ratio of 0.5 or more; anything else
+  is `undetermined`, never independent. Granularity is the file, not the line
+  range, so same-file groups are skipped.
+- `aposd.co-change-without-import`: file pairs with 5 or more shared commits and
+  30% coupling (code-maat defaults) and no import edge between them.
+- `aposd.history.*` metrics: commit count, median source files per commit
+  (change amplification) and clone-group verdict counts. Each finding in a
+  file also carries its `commitShare` (hotness).
+
+Without Git, on a shallow clone or when disabled, the metrics say so
+(`not-applicable`, or `incomplete` with a reason) and the audit still succeeds.
+Commits over `maxFiles` and the commit that created a file are not co-change evidence. Git is called with repository-configured programs disabled (`log.showSignature`, `core.fsmonitor`, external diff and textconv). A missing `git` is `unavailable`, not an error. History state is part of the analysis identity, so reports read from a shallow clone and from a full one are not compared. Renames are followed within a commit only, merges and bot authors are ignored,
+and the window is not wall-clock based, so a repeated audit of one commit is
+byte-stable.
+
+- Git history signals beyond these (line-range co-change, ledger) are a later step.
