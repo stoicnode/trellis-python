@@ -210,3 +210,44 @@ describe("aposd Fable review fixes", () => {
 		await expect(auditWorkspace(root)).rejects.toThrow(/cannot gate/);
 	});
 });
+
+describe("aposd cross-file base evidence", () => {
+	test("excludes Enum classes and subclasses of workspace interfaces from shallow ranking", async () => {
+		const files: Record<string, string> = {
+			"base.py": [
+				"class Reader:",
+				...Array.from(
+					{ length: 8 },
+					(_, n) => `    def m${n}(self, a):\n        raise NotImplementedError`,
+				),
+				"",
+			].join("\n"),
+		};
+		for (let i = 0; i < 6; i += 1)
+			files[`e${i}.py`] =
+				`from enum import Enum\nclass E${i}(Enum):\n${Array.from({ length: 9 }, (_, n) => `    V${n} = ${n}`).join("\n")}\n`;
+		for (let i = 0; i < 6; i += 1)
+			files[`s${i}.py`] =
+				`from base import Reader\nclass S${i}(Reader):\n    def extra(self, ${Array.from({ length: 8 }, (_, n) => `a${n}`).join(", ")}):\n        return a0\n`;
+		expect(kind(await findings(files), "aposd.shallow-module")).toEqual([]);
+	});
+
+	test("records overrides of bases defined in other files and the bases it cannot resolve", async () => {
+		const all = await findings({
+			"base.py": "class Handler:\n    def handle(self, a):\n        return a\n",
+			"impl.py": [
+				"from base import Handler",
+				"import other",
+				"class Impl(Handler, other.Mixin):",
+				"    def handle(self, a):",
+				"        return self._inner.handle(a)",
+				"",
+			].join("\n"),
+		});
+		expect(kind(all, "aposd.pass-through-method")[0]?.facts).toMatchObject({
+			overridesLocalBase: false,
+			overridesWorkspaceBase: true,
+			externalBases: ["other.Mixin"],
+		});
+	});
+});

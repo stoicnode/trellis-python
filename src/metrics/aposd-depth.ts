@@ -1,6 +1,7 @@
 /** Interface cost versus implementation mass per class and module (APOSD "shallow module"). */
 import type { Finding, Range } from "../contract/index.ts";
 import type { CallableFact } from "../python/aposd-facts.ts";
+import { type ClassIndex, inheritsInterface, isDataClass } from "./aposd-bases.ts";
 import {
 	APOSD_THRESHOLDS,
 	type AposdFile,
@@ -25,10 +26,10 @@ export interface DepthUnit {
 	ratio: number | null;
 	/** Share of public callables that are stubs; interfaces have no body by design. */
 	stubShare: number;
+	/** An interface by declaration or inheritance, or a data class (Enum, TypedDict, NamedTuple): no body by design. */
 	interfaceBase: boolean;
 }
 
-const INTERFACE_BASE = /(?:^|\.)(?:ABC|Protocol|ABCMeta)(?:\[|$)/;
 const MAX_STUB_SHARE = 0.5;
 
 function costOf(fns: readonly CallableFact[]) {
@@ -56,7 +57,7 @@ function unit(
 	publicFns: readonly CallableFact[],
 	bodyFns: readonly CallableFact[],
 	attributes: number,
-	bases: readonly string[] = [],
+	interfaceBase = false,
 ): DepthUnit {
 	const cost = costOf(publicFns);
 	const interfaceCost =
@@ -76,11 +77,11 @@ function unit(
 		ratio: interfaceCost === 0 ? null : body / interfaceCost,
 		stubShare:
 			publicFns.length === 0 ? 0 : publicFns.filter((fn) => fn.stub).length / publicFns.length,
-		interfaceBase: bases.some((base) => INTERFACE_BASE.test(base)),
+		interfaceBase,
 	};
 }
 
-export function depthUnits(file: AposdFile): DepthUnit[] {
+export function depthUnits(file: AposdFile, index: ClassIndex): DepthUnit[] {
 	const units: DepthUnit[] = [];
 	const { callables, classes } = file.facts;
 	for (const cls of classes) {
@@ -98,7 +99,7 @@ export function depthUnits(file: AposdFile): DepthUnit[] {
 				members.filter((fn) => fn.isPublic),
 				members,
 				cls.attributes.length,
-				cls.bases,
+				isDataClass(cls) || inheritsInterface(index, { file, cls }),
 			),
 		);
 	}

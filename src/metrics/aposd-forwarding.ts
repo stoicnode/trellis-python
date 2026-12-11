@@ -1,6 +1,7 @@
 /** Pass-through methods, forwarding classes and trivial accessors (APOSD "pass-through method"). */
 import type { Finding } from "../contract/index.ts";
 import type { CallableFact, ClassFact } from "../python/aposd-facts.ts";
+import { ancestorDefines, type ClassIndex } from "./aposd-bases.ts";
 import {
 	APOSD_THRESHOLDS,
 	type AposdFile,
@@ -38,6 +39,7 @@ function methodFinding(
 	file: AposdFile,
 	fn: CallableFact,
 	counts: ReadonlyMap<string, number>,
+	index: ClassIndex,
 ): Finding {
 	const forward = fn.forward;
 	const cls = fn.classIndex === null ? undefined : file.facts.classes[fn.classIndex];
@@ -58,6 +60,8 @@ function methodFinding(
 			classBases: cls?.bases ?? [],
 			decorators: fn.decorators,
 			overridesLocalBase: localBaseDefines(file, cls, fn.name),
+			overridesWorkspaceBase: cls !== undefined && ancestorDefines(index, { file, cls }, fn.name),
+			externalBases: cls === undefined ? [] : index.ancestry({ file, cls }).external,
 			targetIsLocalClass: file.facts.classes.some((c) => c.name === forward?.target),
 			exemptions: "dunder methods, decorated callables and bare zero-parameter calls are skipped",
 		},
@@ -153,12 +157,12 @@ function accessorPairs(members: readonly CallableFact[]): string[] {
 	return [...new Set(pairs)].sort();
 }
 
-export function forwardingFindings(file: AposdFile): Finding[] {
+export function forwardingFindings(file: AposdFile, index: ClassIndex): Finding[] {
 	const counts = ownerCounts(file);
 	return [
 		...file.facts.callables
 			.filter((fn) => fn.forward !== null)
-			.map((fn) => methodFinding(file, fn, counts)),
+			.map((fn) => methodFinding(file, fn, counts, index)),
 		...file.facts.classes.flatMap((cls) => classLevelFindings(file, cls, counts)),
 	];
 }
