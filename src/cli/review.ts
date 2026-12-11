@@ -4,7 +4,7 @@
  * {@link runReview} service, shape output. Exit `2` when anything is blocking
  * (the report is still emitted), `1` on an operational error.
  */
-import type { Command } from "commander";
+import { type Command, Option } from "commander";
 import {
 	type ReviewResult,
 	type ReviewRunOptions,
@@ -74,11 +74,11 @@ export function registerReview(program: Command): void {
 			"--allow-provider-data-collection",
 			"let OpenRouter route to providers that may retain or train on prompts (default: denied)",
 		)
-		.option("--jev")
-		.option("--jev-dry-run")
-		.option("--jev-cache <dir>")
-		.option("--haiku")
-		.option("--haiku-dry-run")
+		.addOption(new Option("--jev").hideHelp())
+		.addOption(new Option("--jev-dry-run").hideHelp())
+		.addOption(new Option("--jev-cache <dir>").hideHelp())
+		.addOption(new Option("--haiku").hideHelp())
+		.addOption(new Option("--haiku-dry-run").hideHelp())
 		.action(function (this: Command, reportPath: string) {
 			return runReviewCommand(reportPath, this.optsWithGlobals() as ReviewCliOptions);
 		});
