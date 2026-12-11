@@ -17,6 +17,12 @@ export const HAIKU_LIMITS = {
 	/** Includes any reasoning tokens the model spends. */
 	maxOutputTokens: 8000,
 	maxFiles: 5,
+	/** Extra modules without any finding, swept only when the caller opts in. */
+	maxUnflagged: 2,
+	/** Stop sending once the reported spend passes this many US dollars. */
+	maxCostUsd: 0.05,
+	/** Upper-bound prices (USD per million tokens) used only when OpenRouter reports no cost. */
+	estimatePerMillion: { input: 0.1, output: 0.5 },
 	maxRefills: 1,
 	maxPairs: 3,
 	minQuoteChars: 12,

@@ -15,7 +15,7 @@
 import { isAbsolute, relative, resolve } from "node:path";
 import { z } from "zod";
 import { pinnedExecutable, runControlledProcess } from "../providers/process.ts";
-import { isTestPath as isTestFile } from "./haiku/test-path.ts";
+import { isTestPath as isTestFile } from "./test-path.ts";
 
 /** Minor series (0.x) whose JSON output this adapter was exercised against. */
 export const RUFF_SUPPORTED_SERIES: readonly string[] = ["0.16", "0.17"];

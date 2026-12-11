@@ -32,6 +32,7 @@ interface ReviewCliOptions {
 	decisionsCache?: string;
 	designReview?: boolean;
 	designReviewDryRun?: boolean;
+	designReviewUnflagged?: boolean;
 	allowProviderDataCollection?: boolean;
 }
 
@@ -71,6 +72,10 @@ export function registerReview(program: Command): void {
 			"list the modules that would be sent and send nothing (alias: --haiku-dry-run)",
 		)
 		.option(
+			"--design-review-unflagged",
+			"also send the largest modules that have no finding to the design review (sends more source)",
+		)
+		.option(
 			"--allow-provider-data-collection",
 			"let OpenRouter route to providers that may retain or train on prompts (default: denied)",
 		)
@@ -93,21 +98,31 @@ function blockingLines(result: ReviewResult): string[] {
 	];
 }
 
-export function stageOptions(opts: ReviewCliOptions): Pick<ReviewRunOptions, "jev" | "haiku"> {
-	const allow = opts.allowProviderDataCollection ? { allowDataCollection: true } : {};
+function jevOptions(opts: ReviewCliOptions): ReviewRunOptions["jev"] {
+	const dryRun = opts.decisionsDryRun || opts.jevDryRun;
+	if (!(opts.decisions || opts.jev || dryRun)) return undefined;
 	const cacheDir = opts.decisionsCache ?? opts.jevCache;
-	const jevDry = opts.decisionsDryRun || opts.jevDryRun;
-	const haikuDry = opts.designReviewDryRun || opts.haikuDryRun;
 	return {
-		...(opts.decisions || opts.jev || jevDry
-			? {
-					jev: { ...allow, ...(jevDry ? { dryRun: true } : {}), ...(cacheDir ? { cacheDir } : {}) },
-				}
-			: {}),
-		...(opts.designReview || opts.haiku || haikuDry
-			? { haiku: { ...allow, ...(haikuDry ? { dryRun: true } : {}) } }
-			: {}),
+		...(opts.allowProviderDataCollection ? { allowDataCollection: true } : {}),
+		...(dryRun ? { dryRun: true } : {}),
+		...(cacheDir ? { cacheDir } : {}),
 	};
+}
+
+function haikuOptions(opts: ReviewCliOptions): ReviewRunOptions["haiku"] {
+	const dryRun = opts.designReviewDryRun || opts.haikuDryRun;
+	if (!(opts.designReview || opts.haiku || dryRun)) return undefined;
+	return {
+		...(opts.allowProviderDataCollection ? { allowDataCollection: true } : {}),
+		...(dryRun ? { dryRun: true } : {}),
+		...(opts.designReviewUnflagged ? { unflagged: true } : {}),
+	};
+}
+
+export function stageOptions(opts: ReviewCliOptions): Pick<ReviewRunOptions, "jev" | "haiku"> {
+	const jev = jevOptions(opts);
+	const haiku = haikuOptions(opts);
+	return { ...(jev ? { jev } : {}), ...(haiku ? { haiku } : {}) };
 }
 
 function requestOf(opts: ReviewCliOptions): ReviewRunOptions {

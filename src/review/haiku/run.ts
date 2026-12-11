@@ -2,14 +2,18 @@
 import type { AuditReport } from "../../contract/index.ts";
 import { findingKey, reportFindingKey } from "../finding-key.ts";
 import type { ReviewResult } from "../review.ts";
+import { isTestPath } from "../test-path.ts";
 import { createHttpHaikuClient, type HaikuClient } from "./client.ts";
+import { HAIKU_LIMITS } from "./prompt.ts";
 import { type HaikuEvidence, type HaikuPair, runHaikuStage } from "./stage.ts";
-import { isTestPath } from "./test-path.ts";
+import { unflaggedModules } from "./unflagged.ts";
 
 export interface HaikuRunOptions {
 	dryRun?: boolean;
 	client?: HaikuClient;
 	allowDataCollection?: boolean;
+	/** Also sweep the largest modules that have no finding (sends more source; opt-in). */
+	unflagged?: boolean;
 }
 
 /**
@@ -46,7 +50,7 @@ export function haikuPlan(
 	return { pairs, sweep: [...sweep] };
 }
 
-export function haikuEvidence(
+export async function haikuEvidence(
 	report: AuditReport,
 	result: ReviewResult,
 	root: string,
@@ -61,8 +65,23 @@ export function haikuEvidence(
 					apiKey,
 					allowDataCollection: options.allowDataCollection === true,
 				}));
-	return runHaikuStage(root, haikuPlan(report, result), {
-		...(client === undefined ? {} : { client }),
-		...(options.dryRun === undefined ? {} : { dryRun: options.dryRun }),
-	});
+	const plan = haikuPlan(report, result);
+	const unflagged = options.unflagged
+		? await unflaggedModules(
+				root,
+				new Set([
+					...result.findings.map((f) => f.path),
+					...plan.pairs.flatMap((pair) => [pair.a, pair.b]),
+				]),
+				HAIKU_LIMITS.maxUnflagged,
+			)
+		: [];
+	return runHaikuStage(
+		root,
+		{ ...plan, unflagged },
+		{
+			...(client === undefined ? {} : { client }),
+			...(options.dryRun === undefined ? {} : { dryRun: options.dryRun }),
+		},
+	);
 }

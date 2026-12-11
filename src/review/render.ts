@@ -14,11 +14,17 @@ const clean = (text: string): string =>
 		.trim()
 		.slice(0, 400);
 
+function spend(usage: { cost: number; costEstimated?: boolean }, elapsedMs: number): string {
+	const cost =
+		usage.cost > 0 ? `${usage.costEstimated ? "up to " : ""}$${usage.cost.toFixed(5)}, ` : "";
+	return `${cost}${(elapsedMs / 1000).toFixed(1)}s`;
+}
+
 function haikuLine(h: HaikuEvidence): string {
 	if (h.state === "unavailable") return `haiku: unavailable (${h.reason})`;
 	if (h.state === "dry-run")
-		return `haiku dry run: ${h.requests.length} requests would be sent to ${h.model} (nothing sent)`;
-	return `haiku ${h.model} (advisory, ${h.state}): ${h.findings.length} verified findings from ${h.requests} requests, ${h.unverifiedDropped} dropped for unverifiable quotes, ${h.skipped.length} skipped${h.reason === undefined ? "" : ` (${clean(h.reason)})`}`;
+		return `haiku dry run: ${h.requests.length} requests would be sent to ${h.model} (nothing sent): ${h.requests.map((r) => r.files.join(" + ")).join(", ")}`;
+	return `haiku ${h.model} (advisory, ${h.state}): ${h.findings.length} verified findings from ${h.requests} requests, ${h.unverifiedDropped} dropped for unverifiable quotes, ${h.skipped.length} skipped, ${spend(h.usage, h.elapsedMs)}${h.reason === undefined ? "" : ` (${clean(h.reason)})`}`;
 }
 
 function jevLine(jev: JevEvidence): string {
@@ -27,7 +33,7 @@ function jevLine(jev: JevEvidence): string {
 		return `jev dry run: ${jev.packets.length} packets would be sent to ${jev.model} (nothing sent)`;
 	const tally = { supports: 0, contradicts: 0, uncertain: 0 };
 	for (const v of jev.verdicts) tally[v.verdict] += 1;
-	return `jev ${jev.model} (advisory, uncalibrated, ${jev.state}): ${tally.supports} supports, ${tally.contradicts} contradicts, ${tally.uncertain} uncertain${jev.reason === undefined ? "" : ` (${jev.reason})`}`;
+	return `jev ${jev.model} (advisory, uncalibrated, ${jev.state}): ${tally.supports} supports, ${tally.contradicts} contradicts, ${tally.uncertain} uncertain, ${spend(jev.usage, jev.elapsedMs)}${jev.reason === undefined ? "" : ` (${jev.reason})`}`;
 }
 
 function ruffLine(ruff: RuffEvidence): string {
