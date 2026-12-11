@@ -231,6 +231,7 @@ describe("haiku http client", () => {
 			const body = seen[0]?.body as Record<string, unknown>;
 			expect(seen[0]).toMatchObject({ auth: "Bearer k" });
 			expect(body).toMatchObject({ model: "z-ai/glm-5.3-flash", max_tokens: 8000, temperature: 0 });
+			expect(body.reasoning).toEqual({ effort: "low" });
 			expect(body.provider).toEqual({ require_parameters: true, data_collection: "deny" });
 			expect(body.response_format).toMatchObject({
 				type: "json_schema",

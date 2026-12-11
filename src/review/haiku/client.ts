@@ -102,6 +102,8 @@ function requestBody(request: HaikuRequest, allowDataCollection: boolean): unkno
 		model: HAIKU_MODEL,
 		max_tokens: HAIKU_LIMITS.maxOutputTokens,
 		temperature: 0,
+		// Live check: without this GLM 5.3 Flash spent 7,452 of 8,000 tokens reasoning and was cut off.
+		reasoning: { effort: "low" },
 		// Route only to providers that honor every parameter below; by default never to one that retains or trains on prompts.
 		provider: { require_parameters: true, data_collection: allowDataCollection ? "allow" : "deny" },
 		response_format: {
