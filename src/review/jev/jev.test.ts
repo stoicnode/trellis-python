@@ -222,7 +222,7 @@ describe("jev http client", () => {
 			const result = await stage(root, [finding()], { client });
 			expect(result.state === "complete" && result.verdicts[0]?.verdict).toBe("supports");
 			expect(seen[0]?.auth).toBe("Bearer k");
-			expect(seen[0]?.body.model).toBe("typesafe/jev-1.14");
+			expect(seen[0]?.body.model).toBe("liquid/d1.3-ultra");
 			expect(Object.keys(seen[0]?.body.questions ?? {})).toHaveLength(2);
 			const bad = Bun.serve({ port: 0, fetch: () => Response.json({ nope: true }) });
 			try {

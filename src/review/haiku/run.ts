@@ -51,7 +51,7 @@ export function haikuEvidence(
 	root: string,
 	options: HaikuRunOptions,
 ): Promise<HaikuEvidence> {
-	const apiKey = process.env.ANTHROPIC_API_KEY;
+	const apiKey = process.env.OPENROUTER_API_KEY;
 	const client =
 		options.client ??
 		(apiKey === undefined || apiKey === "" ? undefined : createHttpHaikuClient({ apiKey }));

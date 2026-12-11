@@ -32,11 +32,11 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
   runs isolated (`--isolated`, empty environment). Missing or mismatched Ruff is
   `unavailable`, never an error and never an exit-code input.
 - Added `trellis review --jev` / `--jev-dry-run` / `--jev-cache`: opt-in advisory
-  Jev (`typesafe/jev-1.14`) verdicts on `ask-jev` findings from bounded source
+  Liquid AI (`liquid/d1.3-ultra`, OpenRouter Decisions API) verdicts on `ask-jev` findings from bounded source
   excerpts, with a dead band and a packet-hash cache. Never blocks or changes an
   outcome. SPEC §1 amended for the opt-in review surface.
-- Added `trellis review --haiku` / `--haiku-dry-run`: opt-in advisory Claude Haiku
-  (`claude-haiku-5-5`) findings. Each `ask-agent` co-change pair is sent in one request
+- Added `trellis review --haiku` / `--haiku-dry-run`: opt-in advisory flash-tier
+  (`z-ai/glm-5.3-flash` via OpenRouter, `OPENROUTER_API_KEY`) findings. Each `ask-agent` co-change pair is sent in one request
   to look for information leakage; modules with findings get a sweep (leakage, temporal
   decomposition, special-general mixture, design it twice). Masked file names, structured
   output, quotes verified (12+ characters, found exactly once), 60k input-token cap, one bounded

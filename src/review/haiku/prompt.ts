@@ -8,13 +8,13 @@ import { HAIKU_CATEGORIES } from "./categories.ts";
 
 export { HAIKU_CATEGORIES, type HaikuCategory } from "./categories.ts";
 
-export const HAIKU_MODEL = "claude-haiku-5-5";
-export const HAIKU_RUBRIC_VERSION = "trellis-aposd-haiku-v2";
+export const HAIKU_MODEL = "z-ai/glm-5.3-flash";
+export const HAIKU_RUBRIC_VERSION = "trellis-aposd-haiku-v3";
 export const HAIKU_LIMITS = {
 	maxInputTokens: 60_000,
 	/** Characters per token used to bound a packet before sending (conservative for code). */
 	charsPerToken: 3,
-	/** Includes thinking; effort is set to `low` deliberately. */
+	/** Includes any reasoning tokens the model spends. */
 	maxOutputTokens: 8000,
 	maxFiles: 5,
 	maxRefills: 1,

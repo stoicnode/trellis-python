@@ -290,7 +290,7 @@ export interface ReviewRunOptions {
 	 * the only network use in `trellis review`. `dryRun` builds the packets and sends nothing.
 	 */
 	jev?: { dryRun?: boolean; cacheDir?: string; client?: JevClient };
-	/** Send whole Python modules with findings to Claude Haiku (opt-in network use; ANTHROPIC_API_KEY). */
+	/** Send whole Python modules with findings to a flash-tier model via OpenRouter (opt-in network use; OPENROUTER_API_KEY). */
 	haiku?: { dryRun?: boolean; client?: HaikuClient };
 }
 

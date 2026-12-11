@@ -52,7 +52,7 @@ export function registerReview(program: Command): void {
 		.option("--jev-cache <dir>", "directory caching Jev answers by packet hash")
 		.option(
 			"--haiku",
-			"send modules with findings to Claude Haiku for design review; needs ANTHROPIC_API_KEY",
+			"send modules with findings to a flash-tier model (GLM) via OpenRouter for design review; needs OPENROUTER_API_KEY",
 		)
 		.option("--haiku-dry-run", "list the modules that would be sent and send nothing")
 		.action(function (this: Command, reportPath: string) {

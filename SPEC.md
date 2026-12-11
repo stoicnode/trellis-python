@@ -20,8 +20,8 @@ Three invariants define the product:
    provider, prompt, or model configuration in any audit path (`audit`,
    `compare`, `fleet`, `report`, `drift`, SDK audit calls, CI). **Amendment
    (ben, 2026-12-11):** a separate `trellis review` surface (§12.1) may, in
-   later steps, send review packets to a model (Jev via OpenRouter, Claude
-   Haiku) only on explicit opt-in. Model output there is advisory, never
+   later steps, send review packets to a model (a Liquid AI decision model and a GLM flash model, both via OpenRouter)
+   only on explicit opt-in. Model output there is advisory, never
    blocks, never enters the sloppiness index and never flows back into an
    audit path; the audit and its report stay model-free. This is an invariant, not a default: a change that introduces one is a
    product bug. Optional analysis providers (§16, contracted) are
@@ -1211,7 +1211,7 @@ the PR body do).
 `--jev` (opt-in, §1 amendment) sends one packet per `ask-jev` finding (the flagged unit's own code: the class or
 function span, each chain function, or each clone member at the clone's lines; paths
 masked, no detector summary; at most 4 excerpts of 6,000 characters, and a packet
-that does not fit is not sent and reads `uncertain`) to Jev (`typesafe/jev-1.14`, OpenRouter Decisions API; needs
+that does not fit is not sent and reads `uncertain`) to Liquid AI's `liquid/d1.3-ultra` decision model (OpenRouter Decisions API; needs
 `OPENROUTER_API_KEY`) with fixed-label questions: is the problem real, and is the
 excerpt enough to judge. Answers become `supports` / `contradicts` / `uncertain`
 verdicts with a dead band (0.7 / 0.3; thin evidence is uncertain), cached by
@@ -1219,16 +1219,16 @@ packet hash under `--jev-cache`. Verdicts are advisory and uncalibrated: they
 never change an outcome, block or exit code. `--jev-dry-run` builds the packets
 and sends nothing. Without a key the stage is `unavailable`.
 
-`--haiku` (opt-in, §1 amendment) sends source to Claude Haiku (`claude-haiku-5-5`,
-Anthropic Messages API, `ANTHROPIC_API_KEY`) in two request kinds. A **pair** request
+`--haiku` (opt-in, §1 amendment) sends source to a flash-tier model (`z-ai/glm-5.3-flash`,
+OpenRouter chat completions, `OPENROUTER_API_KEY`, the same key as `--jev`) in two request kinds. A **pair** request
 (at most 3) takes each `ask-agent` co-change finding: both files in one request with the
 coupling evidence, asking whether one design decision is encoded in both (information
 leakage). A **sweep** request (at most 5) takes a module that has other findings and asks
 four judgment categories: information leakage, temporal decomposition, special-general
 mixture, design-it-twice. Test files are excluded, files are named `file-1`, `file-2` and
 never by path, and a request over about 60,000 input tokens (3 characters per token) is
-skipped and listed. Requests use structured output, `effort: low`, no sampling parameters, and a
-cache breakpoint on the source. Each finding must quote its file; a quote must be at least 12
+skipped and listed. Requests use JSON-schema structured output, `temperature: 0`, and
+`provider.require_parameters` so a provider that ignores the schema is never used. Each finding must quote its file; a quote must be at least 12
 characters and found exactly once (whitespace-insensitive), unverified quotes get one bounded
 refill and are otherwise dropped and counted. A refused, cut-off or failed request skips only
 itself. Output is advisory and never changes an outcome or exit code. `--haiku-dry-run` lists
