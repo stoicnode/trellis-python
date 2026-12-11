@@ -171,6 +171,7 @@ function variableFinding(
 				function: hop.fn.name,
 				parameter: hop.param,
 				line: hop.fn.range.start.line,
+				endLine: hop.fn.range.end.line,
 			})),
 			resolution: "same-file names and self-methods only",
 			minIntermediates: APOSD_THRESHOLDS.passThroughIntermediates,

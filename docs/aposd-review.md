@@ -97,3 +97,15 @@ A commit whose message has a `## Design note` counts as reviewed and resets the
 module's exempt streak.
 
 Without `--base`, `--ruff` checks only the Python files that have an `aposd.*` finding in the report; deleted files are skipped.
+
+A design note in the PR body clears the exempt streak only for that review run;
+after merging, only a commit message carrying the note clears it, so keep the PR
+body in squash-merge messages.
+
+`--jev` (needs `OPENROUTER_API_KEY`) sends packets for `ask-jev` findings (the flagged
+code itself, with paths masked as `file-1…` and without the detector's summary) to Jev 1.14 via OpenRouter and attaches advisory
+verdicts: `supports`, `contradicts` or `uncertain`. Verdicts never change an
+outcome or the exit code. A packet whose code does not fit (6,000 characters per excerpt, 4 excerpts) is not sent and
+reads `uncertain`. One request per packet; failures skip that packet only. Excerpts are read from
+the working tree at `--root`, so review the commit the report was audited at. Use `--jev-dry-run` to see exactly what would be sent
+and `--jev-cache <dir>` to reuse answers. This is the only network use in `trellis review`.

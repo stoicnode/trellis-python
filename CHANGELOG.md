@@ -31,6 +31,10 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
   binary is found on PATH, its version must be a supported series (0.16 or 0.17), and it
   runs isolated (`--isolated`, empty environment). Missing or mismatched Ruff is
   `unavailable`, never an error and never an exit-code input.
+- Added `trellis review --jev` / `--jev-dry-run` / `--jev-cache`: opt-in advisory
+  Jev (`typesafe/jev-1.14`) verdicts on `ask-jev` findings from bounded source
+  excerpts, with a dead band and a packet-hash cache. Never blocks or changes an
+  outcome. SPEC §1 amended for the opt-in review surface.
 - Changed the exemption ledger: a commit whose message has a `## Design note`
   ends the exempt run, so a module forced into review can be cleared. Reports
   without a commit identity no longer warn.

@@ -1,4 +1,5 @@
 export { classifyChange, type GateResult } from "./gate.ts";
+export * from "./jev/index.ts";
 export { renderReviewMarkdown, renderReviewTerminal } from "./render.ts";
 export {
 	type ChangeItem,
