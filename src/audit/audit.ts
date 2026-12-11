@@ -58,6 +58,8 @@ import {
 	type NativeAnalysisRun,
 	type NativeAnalyzer,
 	nativeScoringRequiredIds,
+	OPT_IN_MEASURED_ANALYZER_IDS,
+	runAposdAnalysis,
 	runComplexityAnalysis,
 	runDependencyGraphAnalysis,
 	runDocumentationAnalysis,
@@ -71,7 +73,9 @@ import { loadAuditConfig } from "../config/index.ts";
 import {
 	type AuditConfig,
 	type AuditReport,
+	type EffectiveAposdConfig,
 	type EffectiveDocumentationConfig,
+	effectiveAposdConfig,
 	effectiveDocumentationConfig,
 } from "../contract/index.ts";
 import { discoverSourceInventory, type SourceInventory } from "../discovery/index.ts";
@@ -125,6 +129,8 @@ export interface MeasureAnalysesOptions {
 	duplicationBudget?: DuplicationBudget;
 	/** Effective advisory documentation settings, carried in analysis identity. */
 	documentation?: EffectiveDocumentationConfig;
+	/** Effective opt-in APOSD design review settings, carried in analysis identity. */
+	aposd?: EffectiveAposdConfig;
 	/** Optional progress sink receiving the per-analyzer events of the measure phase. */
 	onProgress?: AuditProgress;
 }
@@ -138,8 +144,15 @@ export interface MeasureAnalysesOptions {
  * registered measured analyzer joins the execution list (and fails fast
  * below until its run is wired).
  */
-export function selectedMeasuredAnalyzers(): readonly NativeAnalyzer[] {
-	return NATIVE_REGISTRY.ordered().filter((analyzer) => analyzer.metrics.length > 0);
+export function selectedMeasuredAnalyzers(
+	options: { aposd?: EffectiveAposdConfig } = {},
+): readonly NativeAnalyzer[] {
+	return NATIVE_REGISTRY.ordered().filter(
+		(analyzer) =>
+			analyzer.metrics.length > 0 &&
+			(!OPT_IN_MEASURED_ANALYZER_IDS.includes(analyzer.identity.id) ||
+				(analyzer.identity.id === "trellis.aposd" && options.aposd?.enabled === true)),
+	);
 }
 
 function runIndependentAdvisory(
@@ -148,6 +161,8 @@ function runIndependentAdvisory(
 	options: MeasureAnalysesOptions,
 ): NativeAnalysisRun<MeasuredAnalysis> | undefined {
 	switch (id) {
+		case "trellis.aposd":
+			return runAposdAnalysis(syntax, options.aposd ?? effectiveAposdConfig(undefined));
 		case "trellis.documentation":
 			return runDocumentationAnalysis(
 				syntax,
@@ -176,7 +191,9 @@ export function measureAnalyses(
 	options: MeasureAnalysesOptions = {},
 ): readonly NativeAnalysisRun<MeasuredAnalysis>[] {
 	const emit = (event: AuditEvent): void => options.onProgress?.(event);
-	const execution = selectedMeasuredAnalyzers();
+	const execution = selectedMeasuredAnalyzers(
+		options.aposd === undefined ? {} : { aposd: options.aposd },
+	);
 	const runs: NativeAnalysisRun<MeasuredAnalysis>[] = [];
 	let graphRun: NativeAnalysisRun<DependencyGraphAnalysis> | undefined;
 	for (const [index, analyzer] of execution.entries()) {
@@ -291,6 +308,7 @@ export async function auditWorkspace(
 	emit({ type: "phase", phase: "measure" });
 	const runs = measureAnalyses(source, syntax, {
 		documentation: effectiveDocumentationConfig(config.documentation),
+		aposd: effectiveAposdConfig(config.aposd),
 		...(options.duplicationBudget === undefined
 			? {}
 			: { duplicationBudget: options.duplicationBudget }),

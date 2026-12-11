@@ -1,0 +1,124 @@
+/**
+ * Deterministic APOSD design review (SPEC §5, advisory): pass-through methods,
+ * shallow-module candidates, exception density and pass-through variables for
+ * Python over the shared parse. Opt-in, unscored, no model, no Git. Every
+ * threshold is an uncalibrated starting value recorded in `APOSD_THRESHOLDS`.
+ */
+import type { EffectiveAposdConfig, Finding, MetricValue, SourceSet } from "../contract/index.ts";
+import { pythonAposdFacts } from "../python/aposd-facts.ts";
+import type { SyntaxInventory } from "../syntax/index.ts";
+import { depthUnits, shallowFindings } from "./aposd-depth.ts";
+import { densityFinding, exceptionCensus, repeatedHandlerFindings } from "./aposd-exceptions.ts";
+import { forwardingFindings } from "./aposd-forwarding.ts";
+import { APOSD_THRESHOLDS, type AposdFile } from "./aposd-types.ts";
+import { passThroughVariables } from "./aposd-variables.ts";
+import { metric } from "./metric-value.ts";
+
+export { APOSD_THRESHOLDS } from "./aposd-types.ts";
+
+export interface AposdAnalysis {
+	metrics: MetricValue[];
+	findings: Finding[];
+}
+
+const KINDS = [
+	["aposd.pass-through-methods", "aposd.pass-through-method"],
+	["aposd.pass-through-classes", "aposd.pass-through-class"],
+	["aposd.trivial-accessor-classes", "aposd.trivial-accessors"],
+	["aposd.shallow-modules", "aposd.shallow-module"],
+	["aposd.exception-dense-modules", "aposd.exception-density"],
+	["aposd.repeated-handlers", "aposd.repeated-handler"],
+	["aposd.pass-through-variables", "aposd.pass-through-variable"],
+] as const;
+
+/** Every metric id the analyzer owns (sorted), for the registry declaration. */
+export const APOSD_METRICS: readonly string[] = (["production", "test"] as const)
+	.flatMap((set) => [
+		...KINDS.map(([id]) => `${id}.${set}`),
+		`aposd.pass-through-variables.unconfirmed.${set}`,
+		`aposd.depth.units.${set}`,
+		`aposd.exception-classes.${set}`,
+		`aposd.exception-classes.uncaught.${set}`,
+	])
+	.sort();
+
+function fileFacts(inventory: SyntaxInventory): AposdFile[] {
+	const out: AposdFile[] = [];
+	for (const file of inventory.files) {
+		if (file.language !== "python") continue;
+		if (file.sourceSet !== "production" && file.sourceSet !== "test") continue;
+		out.push({
+			file,
+			sourceSet: file.sourceSet,
+			facts: pythonAposdFacts(file.parserTree, file.text ?? "", file.executableLineKinds),
+		});
+	}
+	return out;
+}
+
+function sorted(findings: Finding[]): Finding[] {
+	return findings.sort(
+		(a, b) =>
+			a.kind.localeCompare(b.kind) ||
+			a.path.localeCompare(b.path) ||
+			a.range.start.line - b.range.start.line,
+	);
+}
+
+function setMetrics(
+	set: SourceSet,
+	files: readonly AposdFile[],
+	findings: readonly Finding[],
+	unconfirmed: number,
+	unitCount: number,
+): MetricValue[] {
+	const diagnostics = files.filter((entry) => entry.file.diagnostics.length > 0).length;
+	const reason =
+		diagnostics === 0
+			? undefined
+			: `${diagnostics} ${set} file(s) produced parse diagnostics; APOSD counts are partial`;
+	const census = exceptionCensus(files);
+	const detail = { scope: "python", thresholds: APOSD_THRESHOLDS };
+	const count = (id: string, value: number): MetricValue =>
+		metric(`${id}.${set}`, "count", value, reason, { detail });
+	return [
+		...KINDS.map(([id, kind]) =>
+			count(id, findings.filter((f) => f.kind === kind && f.facts?.sourceSet === set).length),
+		),
+		count("aposd.pass-through-variables.unconfirmed", unconfirmed),
+		count("aposd.depth.units", unitCount),
+		count("aposd.exception-classes", census.classes),
+		count("aposd.exception-classes.uncaught", census.uncaught),
+	];
+}
+
+/** Advisory only: no metric here is a score input. Opt-in via `aposd.enabled`. */
+export function analyzeAposd(
+	inventory: SyntaxInventory,
+	config: EffectiveAposdConfig,
+): AposdAnalysis {
+	if (!config.enabled) return { metrics: [], findings: [] };
+	const all = fileFacts(inventory);
+	const findings: Finding[] = [];
+	const metrics: MetricValue[] = [];
+	for (const set of ["production", "test"] as const) {
+		const files = all.filter((entry) => entry.sourceSet === set);
+		const units = files.flatMap(depthUnits);
+		const mine: Finding[] = [...shallowFindings(units)];
+		let unconfirmed = 0;
+		for (const entry of files) {
+			mine.push(...forwardingFindings(entry), ...repeatedHandlerFindings(entry));
+			const density = densityFinding(entry);
+			if (density !== null) mine.push(density);
+			const variables = passThroughVariables(entry);
+			mine.push(...variables.findings);
+			unconfirmed += variables.unconfirmed;
+		}
+		findings.push(...mine);
+		metrics.push(...setMetrics(set, files, mine, unconfirmed, units.length));
+	}
+	return {
+		metrics: metrics.sort((a, b) => a.id.localeCompare(b.id)),
+		findings: sorted(findings),
+	};
+}

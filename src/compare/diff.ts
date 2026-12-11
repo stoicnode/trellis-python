@@ -80,6 +80,13 @@ function byLocation(a: Finding, b: Finding): number {
 
 /** A structured scoped key, historical fallback key, or explicit non-matchability. */
 const OWNER_KEY_FINDING_KINDS = new Set([
+	"aposd.exception-density",
+	"aposd.pass-through-class",
+	"aposd.pass-through-method",
+	"aposd.pass-through-variable",
+	"aposd.repeated-handler",
+	"aposd.shallow-module",
+	"aposd.trivial-accessors",
 	"documentation.excessive",
 	"executable.initialization",
 	"executable.nesting",

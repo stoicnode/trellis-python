@@ -48,7 +48,10 @@ export const ANALYZER_IDS = [
 	"import-cycles",
 ] as const;
 
-export type AnalyzerId = (typeof ANALYZER_IDS)[number];
+/** Opt-in measured analyzers: they run, and emit progress, only when their config enables them. */
+export const OPT_IN_ANALYZER_IDS = ["aposd"] as const;
+
+export type AnalyzerId = (typeof ANALYZER_IDS)[number] | (typeof OPT_IN_ANALYZER_IDS)[number];
 
 /** The `trellis.` namespace every native registry analyzer id carries. */
 const NATIVE_ID_NAMESPACE = "trellis.";
@@ -61,7 +64,7 @@ const NATIVE_ID_NAMESPACE = "trellis.";
  */
 export function analyzerProgressId(registryId: string): AnalyzerId {
 	const id = registryId.slice(NATIVE_ID_NAMESPACE.length);
-	for (const known of ANALYZER_IDS) {
+	for (const known of [...ANALYZER_IDS, ...OPT_IN_ANALYZER_IDS]) {
 		if (known === id) return known;
 	}
 	throw new Error(`native analyzer "${registryId}" has no progress id in ANALYZER_IDS`);

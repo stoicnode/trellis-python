@@ -64,6 +64,7 @@ import {
 } from "./provenance.ts";
 import type { InternalAnalysisResult } from "./result.ts";
 
+export { runAposdAnalysis } from "./aposd.ts";
 export { runDocumentationAnalysis } from "./documentation.ts";
 export { runExecutableScopeAnalysis } from "./executable-scopes.ts";
 export {
@@ -71,6 +72,7 @@ export {
 	NATIVE_REGISTRY,
 	type NativeAnalyzerId,
 	nativeScoringRequiredIds,
+	OPT_IN_MEASURED_ANALYZER_IDS,
 } from "./native-registry.ts";
 
 import { DUPLICATION_NATIVE_OPTIONS } from "./native-registry.ts";
