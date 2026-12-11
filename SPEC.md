@@ -1208,9 +1208,10 @@ body ends the exempt streak only for that review run; once merged, the streak
 clears only if the merged commit message carries the note (squash merges that keep
 the PR body do).
 
-`--jev` (opt-in, §1 amendment) sends one packet per `ask-jev` finding (finding
-summary plus a bounded source excerpt, at most 3 files and 6,000 characters
-each) to Jev (`typesafe/jev-1.14`, OpenRouter Decisions API; needs
+`--jev` (opt-in, §1 amendment) sends one packet per `ask-jev` finding (the flagged unit's own code: the class or
+function span, each chain function, or each clone member at the clone's lines; paths
+masked, no detector summary; at most 4 excerpts of 6,000 characters, and a packet
+that does not fit is not sent and reads `uncertain`) to Jev (`typesafe/jev-1.14`, OpenRouter Decisions API; needs
 `OPENROUTER_API_KEY`) with fixed-label questions: is the problem real, and is the
 excerpt enough to judge. Answers become `supports` / `contradicts` / `uncertain`
 verdicts with a dead band (0.7 / 0.3; thin evidence is uncertain), cached by

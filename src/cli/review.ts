@@ -33,7 +33,9 @@ export function registerReview(program: Command): void {
 	program
 		.command("review")
 		.argument("<report.json>", "saved audit report with aposd findings")
-		.description("deterministic APOSD review of a saved report: rule decisions, gate and ledger")
+		.description(
+			"APOSD review of a saved report: rule decisions, gate and ledger (deterministic); optional --ruff, --jev, --haiku evidence",
+		)
 		.option("--config <file>", "trellis.yaml whose review.rules replace the bundled rule table")
 		.option("--base <ref>", "Git ref to diff HEAD against; enables the gate and exemption ledger")
 		.option("--root <dir>", "audited root for Git and module sizes (default: cwd)")

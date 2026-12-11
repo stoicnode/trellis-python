@@ -9,7 +9,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ReviewedFinding } from "../review.ts";
 import type { JevAnswer, JevClient } from "./client.ts";
-import { buildPackets, type JevPacket } from "./packet.ts";
+import { buildPackets, type JevPacket, type Span } from "./packet.ts";
 import { JEV_MODEL, JEV_RUBRIC_VERSION } from "./questions.ts";
 
 export const JEV_THRESHOLDS = {
@@ -27,9 +27,11 @@ export interface JevVerdict {
 	path: string;
 	line: number;
 	verdict: JevVerdictLabel;
-	problem: number;
-	evidence: number;
+	problem: number | null;
+	evidence: number | null;
 	cached: boolean;
+	/** Why no model answer backs this verdict (`uncertain` without asking). */
+	reason?: string;
 }
 
 export type JevEvidence =
@@ -59,8 +61,8 @@ export interface JevStageOptions {
 	dryRun?: boolean;
 	/** Directory of per-packet answers keyed by packet hash; never inside the audited root unless the caller says so. */
 	cacheDir?: string;
-	/** Other files that belong to a finding's packet (clone members). */
-	filesOf?: (finding: ReviewedFinding) => readonly string[];
+	/** The code spans that make up a finding's packet (the unit, chain functions, clone members). */
+	spansOf?: (finding: ReviewedFinding) => readonly Span[];
 }
 
 async function readCache(dir: string | undefined, id: string): Promise<JevAnswer | null> {
@@ -83,51 +85,66 @@ async function writeCache(dir: string | undefined, id: string, answer: JevAnswer
 	await writeFile(join(dir, `${id}.json`), JSON.stringify(answer));
 }
 
-function batchesOf(packets: readonly JevPacket[]): JevPacket[][] {
-	const out: JevPacket[][] = [];
-	let batch: JevPacket[] = [];
-	let chars = 0;
-	for (const packet of packets) {
-		const size = packet.excerpts.reduce((sum, e) => sum + e.text.length, 0);
-		if (batch.length > 0 && chars + size > JEV_THRESHOLDS.batchChars) {
-			out.push(batch);
-			batch = [];
-			chars = 0;
-		}
-		batch.push(packet);
-		chars += size;
-	}
-	if (batch.length > 0) out.push(batch);
-	return out;
-}
-
 type Usage = { inputTokens: number; outputTokens: number; cost: number };
 type Answers = Map<string, { answer: JevAnswer; cached: boolean }>;
 
-async function askAll(
+/** One request per packet, so a cached answer never depends on what else was asked with it. */
+async function askEach(
 	pending: readonly JevPacket[],
 	options: JevStageOptions,
 	answers: Answers,
+	skipped: string[],
 ): Promise<{ model: string; usage: Usage; failure: string | undefined }> {
-	const usage = { inputTokens: 0, outputTokens: 0, cost: 0 };
+	const usage: Usage = { inputTokens: 0, outputTokens: 0, cost: 0 };
 	let model = JEV_MODEL;
-	for (const batch of batchesOf(pending)) {
+	let failure: string | undefined;
+	for (const packet of pending) {
 		try {
-			const result = await options.client?.ask(batch);
+			const result = await options.client?.ask([packet]);
 			if (result === undefined) break;
 			model = result.model;
 			usage.inputTokens += result.usage.inputTokens;
 			usage.outputTokens += result.usage.outputTokens;
 			usage.cost += result.usage.cost;
-			for (const [id, answer] of result.answers) {
-				answers.set(id, { answer, cached: false });
-				await writeCache(options.cacheDir, id, answer);
+			const answer = result.answers.get(packet.id);
+			if (answer === undefined) {
+				skipped.push(`${packet.path}:${packet.line} (no usable answer)`);
+				continue;
 			}
+			answers.set(packet.id, { answer, cached: false });
+			await writeCache(options.cacheDir, packet.id, answer);
 		} catch (error) {
-			return { model, usage, failure: error instanceof Error ? error.message : String(error) };
+			failure ??= error instanceof Error ? error.message : String(error);
+			skipped.push(`${packet.path}:${packet.line} (request failed)`);
 		}
 	}
-	return { model, usage, failure: undefined };
+	return { model, usage, failure };
+}
+
+function verdictFor(packet: JevPacket, answers: Answers): JevVerdict[] {
+	const base = { packetId: packet.id, kind: packet.kind, path: packet.path, line: packet.line };
+	if (packet.truncated)
+		return [
+			{
+				...base,
+				verdict: "uncertain",
+				problem: null,
+				evidence: null,
+				cached: false,
+				reason: "the flagged code did not fit the packet; not sent",
+			},
+		];
+	const found = answers.get(packet.id);
+	if (found === undefined) return [];
+	return [
+		{
+			...base,
+			verdict: verdictOf(found.answer),
+			problem: found.answer.problem,
+			evidence: found.answer.evidence,
+			cached: found.cached,
+		},
+	];
 }
 
 export async function runJevStage(
@@ -135,41 +152,25 @@ export async function runJevStage(
 	findings: readonly ReviewedFinding[],
 	options: JevStageOptions,
 ): Promise<JevEvidence> {
-	const { packets, skipped } = await buildPackets(root, findings, options.filesOf ?? (() => []));
+	const { packets, skipped } = await buildPackets(root, findings, options.spansOf ?? (() => []));
 	if (options.dryRun === true)
 		return { state: "dry-run", model: JEV_MODEL, rubric: JEV_RUBRIC_VERSION, packets, skipped };
 	if (options.client === undefined)
 		return { state: "unavailable", reason: "OPENROUTER_API_KEY is not set" };
 	const answers: Answers = new Map();
 	const pending: JevPacket[] = [];
-	for (const packet of packets) {
+	for (const packet of packets.filter((p) => !p.truncated)) {
 		const hit = await readCache(options.cacheDir, packet.id);
 		if (hit === null) pending.push(packet);
 		else answers.set(packet.id, { answer: hit, cached: true });
 	}
-	const { model, usage, failure } = await askAll(pending, options, answers);
-	const verdicts = packets.flatMap((packet): JevVerdict[] => {
-		const found = answers.get(packet.id);
-		if (found === undefined) return [];
-		return [
-			{
-				packetId: packet.id,
-				kind: packet.kind,
-				path: packet.path,
-				line: packet.line,
-				verdict: verdictOf(found.answer),
-				problem: found.answer.problem,
-				evidence: found.answer.evidence,
-				cached: found.cached,
-			},
-		];
-	});
+	const { model, usage, failure } = await askEach(pending, options, answers, skipped);
 	return {
 		state: failure === undefined ? "complete" : "incomplete",
 		model,
 		rubric: JEV_RUBRIC_VERSION,
 		thresholds: JEV_THRESHOLDS,
-		verdicts,
+		verdicts: packets.flatMap((packet) => verdictFor(packet, answers)),
 		skipped,
 		usage,
 		...(failure === undefined ? {} : { reason: failure }),
