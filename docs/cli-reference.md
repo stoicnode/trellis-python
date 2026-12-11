@@ -80,6 +80,8 @@ source:
   exclude: ["src/generated/**"]        # additions to the documented defaults
   classify:
     "scripts/tools/**": "test"          # explicit source-set overrides
+aposd:                                  # opt-in deterministic Python design review (docs/aposd-review.md)
+  enabled: true                         # default false; unscored, absent from reports when off
 policy:                                 # failure policy only — never scoring input
   maxIndex: 40
   regression:                           # vs. the --baseline report

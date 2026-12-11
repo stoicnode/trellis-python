@@ -119,6 +119,7 @@ export function compareReports(
 				? [
 						{
 							code: "advisory-measurement" as const,
+							analysis: "documentation" as const,
 							message:
 								"documentation detector settings differ; its metric and finding deltas are omitted while the scored index remains comparable",
 						},
@@ -128,6 +129,7 @@ export function compareReports(
 				? [
 						{
 							code: "advisory-measurement" as const,
+							analysis: "aposd" as const,
 							message:
 								"aposd design-review settings differ; its metric and finding deltas are omitted while the scored index remains comparable",
 						},

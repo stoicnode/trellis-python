@@ -69,6 +69,8 @@ export interface CompatibilityIssue {
 		| "scoring-basis"
 		| "withheld-headline";
 	message: string;
+	/** For `advisory-measurement`: the advisory analysis whose settings differ, so policy needs no wording match. */
+	analysis?: "documentation" | "aposd";
 }
 
 /** Whether the scored basis of the two reports may be compared, with the explicit reasons when not. */

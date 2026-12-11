@@ -18,6 +18,8 @@ function resolveCallee(file: AposdFile, from: CallableFact, site: PassSite): Cal
 	const { callables } = file.facts;
 	const callee = site.callee;
 	if (callee.kind === "other") return null;
+	// A name the caller itself binds (parameter, loop variable, assignment, import) is not the module function.
+	if (callee.kind === "name" && from.locals.includes(callee.name)) return null;
 	const matches =
 		callee.kind === "name"
 			? callables.filter(
@@ -52,24 +54,29 @@ function isPure(fn: CallableFact, param: string): boolean {
 	return use !== undefined && use.otherUses === 0 && use.passes.length > 0;
 }
 
+/** Mutual recursion defeats caching, so each root gets a bounded number of search steps. */
+const SEARCH_BUDGET = 2000;
+
+interface Search {
+	stack: Set<string>;
+	memo: Map<string, Best>;
+	steps: number;
+}
+
 interface Best {
 	/** Longest chain of pure hops ending where the value is actually read. */
 	used: Hop[] | null;
 	/** Longest run of pure hops that ends in a call that cannot be resolved. */
 	unresolvedHops: number;
+	/** In-progress search nodes this result depended on; such a result is not cached. */
+	cuts: Set<string>;
 }
 
-function explorePass(
-	file: AposdFile,
-	hop: Hop,
-	site: PassSite,
-	stack: Set<string>,
-	memo: Map<string, Best>,
-): Best | null {
+function explorePass(file: AposdFile, hop: Hop, site: PassSite, search: Search): Best | null {
 	const callee = resolveCallee(file, hop.fn, site);
 	const param = callee === null ? null : calleeParam(callee, site);
 	if (callee === null || param === null) return null;
-	return explore(file, { fn: callee, param }, stack, memo);
+	return explore(file, { fn: callee, param }, search);
 }
 
 /** Fold one pass destination (null = unresolved) into the best chain from `hop`. */
@@ -78,26 +85,37 @@ function absorb(best: Best, hop: Hop, sub: Best | null): void {
 		best.unresolvedHops = Math.max(best.unresolvedHops, 1);
 		return;
 	}
+	for (const cut of sub.cuts) best.cuts.add(cut);
 	if (sub.used !== null && (best.used === null || sub.used.length + 1 > best.used.length))
 		best.used = [hop, ...sub.used];
 	if (sub.unresolvedHops > 0)
 		best.unresolvedHops = Math.max(best.unresolvedHops, sub.unresolvedHops + 1);
 }
 
-/** Best chain from one parameter, memoized per (function, parameter) so shared callees cost once. */
-function explore(file: AposdFile, hop: Hop, stack: Set<string>, memo: Map<string, Best>): Best {
+/**
+ * Best chain from one parameter. Cached per (function, parameter) unless the result was cut short by a
+ * cycle back to a node still being explored, so mutual recursion cannot make the answer order-dependent.
+ * Any unresolved pass anywhere below a hop makes the chain unconfirmed.
+ */
+function explore(file: AposdFile, hop: Hop, search: Search): Best {
+	const { stack, memo } = search;
 	const key = `${hop.fn.index}:${hop.param}`;
 	const known = memo.get(key);
 	if (known !== undefined) return known;
 	const use = hop.fn.paramUses.find((candidate) => candidate.param === hop.param);
-	if (use === undefined || stack.has(key)) return { used: null, unresolvedHops: 0 };
+	if (use === undefined) return { used: null, unresolvedHops: 0, cuts: new Set() };
+	if (stack.has(key)) return { used: null, unresolvedHops: 0, cuts: new Set([key]) };
 	if (!isPure(hop.fn, hop.param))
-		return { used: use.otherUses > 0 ? [hop] : null, unresolvedHops: 0 };
+		return { used: use.otherUses > 0 ? [hop] : null, unresolvedHops: 0, cuts: new Set() };
+	search.steps += 1;
+	if (search.steps > SEARCH_BUDGET) return { used: null, unresolvedHops: 1, cuts: new Set() };
 	stack.add(key);
-	const best: Best = { used: null, unresolvedHops: 0 };
-	for (const site of use.passes) absorb(best, hop, explorePass(file, hop, site, stack, memo));
+	const best: Best = { used: null, unresolvedHops: 0, cuts: new Set() };
+	for (const site of use.passes) absorb(best, hop, explorePass(file, hop, site, search));
 	stack.delete(key);
-	memo.set(key, best);
+	best.cuts.delete(key);
+	if (best.unresolvedHops > 0) best.used = null;
+	if (best.cuts.size === 0) memo.set(key, best);
 	return best;
 }
 
@@ -169,7 +187,7 @@ export function passThroughVariables(file: AposdFile): VariableAnalysis {
 	const findings: Finding[] = [];
 	let unconfirmed = 0;
 	for (const root of pure.filter((hop) => !reached.has(`${hop.fn.index}:${hop.param}`))) {
-		const best = explore(file, root, new Set(), memo);
+		const best = explore(file, root, { stack: new Set(), memo, steps: 0 });
 		if (best.used !== null && best.used.length - 1 >= minimum)
 			findings.push(variableFinding(file, root, best.used, counts));
 		else if (best.unresolvedHops >= minimum) unconfirmed += 1;

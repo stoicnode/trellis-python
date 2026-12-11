@@ -23,12 +23,24 @@ function publicMethods(file: AposdFile, cls: ClassFact): CallableFact[] {
 	);
 }
 
+/** Whether a class in this file that `cls` names as a base defines a method called `name`. */
+function localBaseDefines(file: AposdFile, cls: ClassFact | undefined, name: string): boolean {
+	if (cls === undefined) return false;
+	const bases = new Set(cls.bases);
+	return file.facts.classes
+		.filter((other) => bases.has(other.name))
+		.some((other) =>
+			file.facts.callables.some((fn) => fn.classIndex === other.index && fn.name === name),
+		);
+}
+
 function methodFinding(
 	file: AposdFile,
 	fn: CallableFact,
 	counts: ReadonlyMap<string, number>,
 ): Finding {
 	const forward = fn.forward;
+	const cls = fn.classIndex === null ? undefined : file.facts.classes[fn.classIndex];
 	return {
 		kind: "aposd.pass-through-method",
 		path: file.file.path,
@@ -43,6 +55,10 @@ function methodFinding(
 			delegateKind: forward?.delegateKind ?? null,
 			addsDefaults: forward?.addsDefaults ?? false,
 			public: fn.isPublic,
+			classBases: cls?.bases ?? [],
+			decorators: fn.decorators,
+			overridesLocalBase: localBaseDefines(file, cls, fn.name),
+			targetIsLocalClass: file.facts.classes.some((c) => c.name === forward?.target),
 			exemptions: "dunder methods, decorated callables and bare zero-parameter calls are skipped",
 		},
 	};

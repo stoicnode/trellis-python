@@ -23,7 +23,13 @@ export interface DepthUnit {
 	interfaceCost: number;
 	body: number;
 	ratio: number | null;
+	/** Share of public callables that are stubs; interfaces have no body by design. */
+	stubShare: number;
+	interfaceBase: boolean;
 }
+
+const INTERFACE_BASE = /(?:^|\.)(?:ABC|Protocol|ABCMeta)(?:\[|$)/;
+const MAX_STUB_SHARE = 0.5;
 
 function costOf(fns: readonly CallableFact[]) {
 	let requiredParams = 0;
@@ -50,6 +56,7 @@ function unit(
 	publicFns: readonly CallableFact[],
 	bodyFns: readonly CallableFact[],
 	attributes: number,
+	bases: readonly string[] = [],
 ): DepthUnit {
 	const cost = costOf(publicFns);
 	const interfaceCost =
@@ -67,6 +74,9 @@ function unit(
 		interfaceCost,
 		body,
 		ratio: interfaceCost === 0 ? null : body / interfaceCost,
+		stubShare:
+			publicFns.length === 0 ? 0 : publicFns.filter((fn) => fn.stub).length / publicFns.length,
+		interfaceBase: bases.some((base) => INTERFACE_BASE.test(base)),
 	};
 }
 
@@ -88,6 +98,7 @@ export function depthUnits(file: AposdFile): DepthUnit[] {
 				members.filter((fn) => fn.isPublic),
 				members,
 				cls.attributes.length,
+				cls.bases,
 			),
 		);
 	}
@@ -116,7 +127,9 @@ function eligible(unit: DepthUnit): boolean {
 		unit.interfaceCost >= APOSD_THRESHOLDS.depthMinInterface &&
 		unit.callables > 0 &&
 		unit.body > 0 &&
-		unit.ratio !== null
+		unit.ratio !== null &&
+		!unit.interfaceBase &&
+		unit.stubShare < MAX_STUB_SHARE
 	);
 }
 
@@ -158,6 +171,7 @@ export function shallowFindings(units: readonly DepthUnit[]): Finding[] {
 				publicAttributes: u.attributes,
 				raisedExceptionTypes: u.exceptions,
 				bodySloc: u.body,
+				stubShare: u.stubShare,
 				ratio: u.ratio,
 				decileCutoff: cutoff,
 				advisoryOnly: "depth ranks candidates; length is never penalised",

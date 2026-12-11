@@ -215,6 +215,12 @@ Warnings include measured counts and do not affect the index. Configure
 `documentation.maxWords` in `trellis.yaml`; use `policy.failOnNew` to gate new
 `documentation.excessive` findings against a baseline.
 
+Opt-in `aposd.enabled: true` adds a deterministic, unscored Python design
+review (pass-through methods, shallow-module candidates, exception density,
+pass-through variables and more) from *A Philosophy of Software Design*. It
+uses no model or Git and leaves default reports unchanged. See the
+[APOSD review guide](docs/aposd-review.md).
+
 Advisory executable-scope evidence locates module and class initialization
 decisions and nesting at depth 3 in any unit, including functions below the
 scored hotspot threshold. It preserves separate production and test metrics

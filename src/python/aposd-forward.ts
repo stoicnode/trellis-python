@@ -3,15 +3,7 @@ import type { AccessorFact, CalleeRef, ForwardFact, ParamFact } from "./aposd-fa
 import { type ArgEntry, child, parseArgs, slice } from "./aposd-syntax.ts";
 import type { Node } from "./tree.ts";
 
-const TRANSPARENT_DECORATORS = new Set([
-	"staticmethod",
-	"classmethod",
-	"property",
-	"override",
-	"typing.override",
-	"abstractmethod",
-	"abc.abstractmethod",
-]);
+const TRANSPARENT_DECORATORS = new Set(["staticmethod", "classmethod", "property"]);
 
 const BUILTINS = new Set([
 	"print",
@@ -127,7 +119,7 @@ function describeTarget(
 	text: string,
 ): Pick<ForwardFact, "delegate" | "delegateKind"> | null {
 	if (target.name === "VariableName")
-		return own.length === 0 || BUILTINS.has(slice(text, target))
+		return own.length === 0 || BUILTINS.has(slice(text, target)) || slice(text, target) === receiver
 			? null
 			: { delegate: null, delegateKind: "function" };
 	const object = target.name === "MemberExpression" ? target.children[0] : undefined;
@@ -135,8 +127,8 @@ function describeTarget(
 	const delegate = slice(text, object);
 	if (delegate === "super()") return { delegate, delegateKind: "super" };
 	if (delegate === receiver) return own.length === 0 ? null : { delegate, delegateKind: "other" };
-	const root = delegate.split(/[.(]/)[0];
-	const selfAttr = receiver !== null && root === receiver;
+	const selfAttr =
+		receiver !== null && new RegExp(`^${receiver}(\\.[A-Za-z_][A-Za-z0-9_]*)+$`).test(delegate);
 	// A zero-argument call on some other object is a lookup, not delegation.
 	if (!selfAttr && own.length === 0) return null;
 	return { delegate, delegateKind: selfAttr ? "self-attribute" : "other" };

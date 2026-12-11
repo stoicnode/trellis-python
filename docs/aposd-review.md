@@ -21,10 +21,10 @@ later, separate `trellis review` surface and never part of `trellis audit`.
 
 | Kind | Signal | Starting threshold |
 | --- | --- | --- |
-| `aposd.pass-through-method` | A function whose body is one call that forwards every parameter unchanged and in order. Skipped: dunders, closures (nested functions such as decorator wrappers), decorated callables (other than `staticmethod`, `classmethod`, `property`, `override`, `abstractmethod`), builtin targets, renamed or swapped keyword arguments, and zero-parameter calls other than to a `self.<attr>` delegate. | one call, all parameters forwarded once |
+| `aposd.pass-through-method` | A function whose body is one call that forwards every parameter unchanged and in order. Skipped: dunders, `cls(...)` constructor calls, methods marked `@override` or `@abstractmethod`, closures (nested functions such as decorator wrappers), decorated callables (other than `staticmethod`, `classmethod`, `property`, `override`, `abstractmethod`), builtin targets, renamed or swapped keyword arguments, and zero-parameter calls other than to a `self.<attr>` delegate. | one call, all parameters forwarded once |
 | `aposd.pass-through-class` | A class with many forwarders. | 3 or more forwarders, or 2 or more and at least half of the public methods to one `self.<attr>` delegate |
 | `aposd.trivial-accessors` | `@property` getters returning `self._x` paired with setters that only assign it. | 3 or more pairs |
-| `aposd.shallow-module` | Interface cost `I` (public callables + required parameters + half of optional parameters + public attributes + distinct raised exception types) against executable lines `B` behind it. Ranked, never a verdict. | `I` at least 8, at most the lowest decile (nearest rank, ties broken by path) of `B / I` among units with a public callable and a body, at least 10 such units per source set; data-only classes never qualify |
+| `aposd.shallow-module` | Interface cost `I` (public callables + required parameters + half of optional parameters + public attributes + distinct raised exception types) against executable lines `B` behind it. Ranked, never a verdict. | `I` at least 8, at most the lowest decile (nearest rank, ties broken by path) of `B / I` among units with a public callable and a body, at least 10 such units per source set; data-only classes, abstract interfaces (`ABC`/`Protocol` bases) and units whose public callables are half or more stubs never qualify; it is rejected in `policy.failOnNew` |
 | `aposd.exception-density` | `try` blocks per 100 executable lines in a module. | 3 or more blocks and 4 or more per 100 |
 | `aposd.repeated-handler` | The same normalized `except` body in several functions of one file. Trivial bodies (a bare `pass`/`raise`) are ignored. | 3 or more functions |
 | `aposd.pass-through-variable` | A parameter that is only handed to another call as an argument, through a chain of resolved calls, before something reads it. | 2 or more intermediate functions |
@@ -41,13 +41,15 @@ findings.
   defaults or judgment (`APOSD_THRESHOLDS`), recorded in the analysis identity.
   A signal stays advisory until independent labels support it.
 - Call resolution is by name inside one file (top-level functions and
-  `self.method`). A chain that reaches a call it cannot resolve (an import,
+  `self.method`); a name the calling function binds itself (parameter, loop, assignment, import) never resolves. An unresolved pass at any hop makes the whole chain unconfirmed, and each search is step-bounded. A chain that reaches a call it cannot resolve (an import,
   `*args`, a decorator, `getattr`) is never confirmed; it is counted in
   `aposd.pass-through-variables.unconfirmed.*`.
 - Nested scopes (lambdas, comprehensions, inner functions) count as real uses
   of a parameter, so pass-through variables err toward silence.
 - Exception-class census is a base-name heuristic (`*Error`, `*Exception`,
   `*Warning`, transitively over local classes).
+- Findings record `classBases`, `decorators`, `overridesLocalBase` and `targetIsLocalClass` as evidence for a later rule table.
 - A chain ending in a builtin or library call (`open(path)`) is unconfirmed, not confirmed; treating such a call as the consumer is a follow-up.
 - Self-method calls resolve only when no other class in the file defines the same method name.
+- The public surface is name-based; `__all__` is not read yet.
 - Git history signals (co-change, hotness) are a later step.

@@ -15,7 +15,15 @@ import {
 	selfAttribute,
 	singleCall,
 } from "./aposd-forward.ts";
-import { bodyAfterDocstring, child, parseParams, slice, walkOwn } from "./aposd-syntax.ts";
+import {
+	bodyAfterDocstring,
+	child,
+	isStubBody,
+	localNames,
+	parseParams,
+	slice,
+	walkOwn,
+} from "./aposd-syntax.ts";
 import { handlersOf, paramUses, raisedIn } from "./aposd-uses.ts";
 import { lineStarts, type Node, nodeFromCursor, range } from "./tree.ts";
 
@@ -129,6 +137,7 @@ function addFunction(
 	// Closures (decorator wrappers, callbacks) forward by design; only definitions are judged.
 	const forwarder = call !== null && !opaque && !isDunder(name) && !nested;
 	const span = range(ctx.starts, node.from, node.to);
+	const raisedNames = raisedIn(body, text);
 	const index = ctx.callables.length;
 	ctx.callables.push({
 		index,
@@ -144,10 +153,12 @@ function addFunction(
 		returnAnnotation: returnAnnotation(node, text),
 		sloc: ctx.lineKinds.slice(span.start.line - 1, span.end.line).filter((k) => k === "code")
 			.length,
-		raised: raisedIn(body, text),
+		raised: raisedNames,
 		forward: forwarder ? forwardOf(call, params, receiver, text) : null,
 		accessor: accessorOf(name, decorators, params, own, text, receiver),
 		paramUses: body === undefined ? [] : paramUses(body, params, receiver, text),
+		locals: localNames(body, params, text),
+		stub: isStubBody(own, decorators, raisedNames),
 	});
 	if (classIndex !== null && receiver !== null && body !== undefined)
 		collectSelfAttributes(ctx, body, receiver, classIndex);

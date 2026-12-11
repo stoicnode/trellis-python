@@ -744,6 +744,8 @@ documentation:                        # native advisory block-size review; never
   enabled: true                       # default true
   maxContentLines: 40                 # positive integer; exceed to warn
   maxWords: 300                       # positive integer; exceed to warn
+aposd:                                # native advisory Python design review (§5); off by default
+  enabled: false                      #   true adds the trellis.aposd analysis and aposd.* findings
 providers:                             # optional provider selection (§16.4) — additive, unscored
   jscpd:                               #   evidence: no provider requested by default
     mode: normalized                   #   one match mode per request (exact | normalized | near)
@@ -786,6 +788,20 @@ Changing detector settings makes documentation deltas noncomparable without
 invalidating the scored index comparison. A warning calls for review of
 repetition or a maintained reference document while retaining essential API
 contracts and examples; size alone does not prove a block unnecessary.
+
+The opt-in native `trellis.aposd` analysis (`aposd.enabled: true`) reads the
+shared Python parse and emits unscored, located `aposd.*` findings and metrics
+for design signals from *A Philosophy of Software Design*:
+`aposd.pass-through-method`, `aposd.pass-through-class`,
+`aposd.trivial-accessors`, `aposd.shallow-module`, `aposd.exception-density`,
+`aposd.repeated-handler` and `aposd.pass-through-variable`. It uses no model,
+Git or network, and while it is off the report carries no `aposd` analysis,
+metric or finding. Thresholds are uncalibrated starting values recorded in the
+analysis identity; changing them, or toggling the analysis, makes `aposd.*`
+deltas noncomparable without invalidating the scored index comparison.
+`aposd.shallow-module` is selected by rank within the audited set, so it is
+rejected in `policy.failOnNew`. The public surface is name-based (leading
+underscore); `__all__` is not yet read. See [docs/aposd-review.md](docs/aposd-review.md).
 
 Provider selection (§16.4, `providers`) is declarative data with the same
 rules: the block names exactly the known optional providers (an unknown id

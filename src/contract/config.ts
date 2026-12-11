@@ -216,6 +216,9 @@ export const providerSelectionSchema = z.strictObject({
 
 export type ProviderSelection = z.infer<typeof providerSelectionSchema>;
 
+/** A finding kind selected by rank within the audited set: one unit's appearance can follow another's change. */
+const RANK_RELATIVE_KIND = "aposd.shallow-module";
+
 /**
  * Failure policy only — never mutates scoring weights (SPEC §6.5, §7).
  * `failOnNew` lists finding kinds whose appearance relative to a baseline
@@ -228,7 +231,12 @@ export const policyConfigSchema = z.strictObject({
 	maxIndex: finiteNumberSchema.min(0).max(100).optional(),
 	regression: regressionPolicySchema.optional(),
 	budgets: z.record(dottedIdSchema, metricBudgetSchema).default({}),
-	failOnNew: z.array(dottedIdSchema).default([]),
+	failOnNew: z
+		.array(dottedIdSchema)
+		.refine((kinds) => !kinds.includes(RANK_RELATIVE_KIND), {
+			message: `${RANK_RELATIVE_KIND} ranks units against each other, so it cannot gate a run; use it for review only`,
+		})
+		.default([]),
 	requireEvidence: z.array(requiredAnalysisIdSchema).default([]),
 });
 

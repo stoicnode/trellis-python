@@ -153,3 +153,61 @@ export function walkOwn(
 	};
 	for (const part of root.children) go(part, root, null);
 }
+
+function boundNames(nodes: readonly Node[], text: string, into: Set<string>): void {
+	for (const node of nodes) {
+		if (node.name === "VariableName") into.add(slice(text, node));
+		else if (node.name !== "MemberExpression") boundNames(node.children, text, into);
+	}
+}
+
+function loopAndAliasTargets(kids: readonly Node[], text: string, into: Set<string>): void {
+	for (const [index, part] of kids.entries()) {
+		if (part.name !== "for" && part.name !== "as") continue;
+		const stop =
+			part.name === "for" ? kids.findIndex((c, at) => at > index && c.name === "in") : -1;
+		boundNames(kids.slice(index + 1, stop === -1 ? index + 2 : stop), text, into);
+	}
+}
+
+function bindingsOf(node: Node, text: string, into: Set<string>): void {
+	const kids = node.children;
+	if (node.name === "AssignStatement") {
+		const op = kids.findIndex((c) => c.name === "AssignOp");
+		boundNames(op === -1 ? [] : kids.slice(0, op).filter((c) => c.name !== "TypeDef"), text, into);
+	}
+	if (node.name === "FunctionDefinition" || node.name === "ClassDefinition") {
+		const name = kids.find((c) => c.name === "VariableName");
+		if (name !== undefined) into.add(slice(text, name));
+	}
+	if (node.name === "ImportStatement") boundNames(kids, text, into);
+	loopAndAliasTargets(kids, text, into);
+}
+
+/** Every name bound in a function's own scope (nested scopes excluded). */
+export function localNames(
+	body: Node | undefined,
+	params: readonly ParamFact[],
+	text: string,
+): string[] {
+	const names = new Set(params.map((param) => param.name));
+	if (body !== undefined) walkOwn(body, (node) => bindingsOf(node, text, names));
+	return [...names].sort();
+}
+
+/** A body that does nothing: pass, an ellipsis, a docstring, or an unimplemented raise. */
+export function isStubBody(
+	own: readonly Node[],
+	decorators: readonly string[],
+	raised: readonly string[],
+): boolean {
+	if (decorators.some((d) => d === "abstractmethod" || d === "abc.abstractmethod")) return true;
+	const [only] = own;
+	if (own.length === 0) return true;
+	if (own.length !== 1 || only === undefined) return false;
+	return (
+		only.name === "PassStatement" ||
+		(only.name === "ExpressionStatement" && only.children[0]?.name === "Ellipsis") ||
+		(only.name === "RaiseStatement" && raised.includes("NotImplementedError"))
+	);
+}

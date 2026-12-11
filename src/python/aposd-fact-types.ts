@@ -82,6 +82,10 @@ export interface CallableFact {
 	forward: ForwardFact | null;
 	accessor: AccessorFact | null;
 	paramUses: ParamUse[];
+	/** Names bound in this function's own scope: parameters, assignments, loops, `with`/`except` targets, nested defs, imports. */
+	locals: string[];
+	/** Body is only `pass`, `...`, a docstring, `raise NotImplementedError`, or the callable is abstract. */
+	stub: boolean;
 }
 
 export interface ClassFact {

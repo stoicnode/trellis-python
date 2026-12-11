@@ -1,30 +1,9 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, test } from "bun:test";
 import { auditWorkspace } from "../audit/index.ts";
 import { compareReports } from "../compare/compare.ts";
+import { cleanupRoots, type Found, findings, kind, workspace } from "./aposd-fixtures.ts";
 
-const roots: string[] = [];
-afterEach(async () => {
-	await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
-});
-
-async function workspace(files: Record<string, string>, enabled = true): Promise<string> {
-	const root = await mkdtemp(join(tmpdir(), "trellis-aposd-"));
-	roots.push(root);
-	await writeFile(join(root, "trellis.yaml"), `aposd:\n  enabled: ${enabled}\n`);
-	for (const [name, content] of Object.entries(files)) await writeFile(join(root, name), content);
-	return root;
-}
-
-async function findings(files: Record<string, string>) {
-	const report = await auditWorkspace(await workspace(files));
-	return report.findings.filter((finding) => finding.kind.startsWith("aposd."));
-}
-
-type Found = Awaited<ReturnType<typeof findings>>[number];
-const kind = (all: readonly Found[], name: string) => all.filter((f) => f.kind === name);
+cleanupRoots();
 
 describe("aposd pass-through methods", () => {
 	test("flags a method that only forwards its parameters to a delegate", async () => {
@@ -288,80 +267,5 @@ describe("aposd partial evidence", () => {
 			"",
 		].join("\n");
 		expect(kind(await findings({ "c.py": source }), "aposd.pass-through-variable")).toEqual([]);
-	});
-});
-
-describe("aposd review regressions", () => {
-	test("explores shared callees once instead of once per path", async () => {
-		const lines: string[] = [];
-		for (let i = 0; i < 40; i += 1)
-			lines.push(`def f${i}(ctx):`, `    f${i + 1}(ctx)`, `    return f${i + 1}(ctx)`);
-		lines.push("def f40(ctx):", "    return ctx.v", "");
-		const started = Date.now();
-		const found = kind(await findings({ "c.py": lines.join("\n") }), "aposd.pass-through-variable");
-		expect(Date.now() - started).toBeLessThan(5000);
-		expect(found).toHaveLength(1);
-		expect(found[0]?.facts?.intermediates).toBe(40);
-	});
-
-	test("never flags data-only classes or more units than the decile rank", async () => {
-		const files: Record<string, string> = {};
-		for (let i = 0; i < 12; i += 1)
-			files[`d${i}.py`] =
-				`class D${i}:\n${Array.from({ length: 8 }, (_, n) => `    f${n}: int = 0`).join("\n")}\n`;
-		expect(kind(await findings(files), "aposd.shallow-module")).toEqual([]);
-		const tied: Record<string, string> = {};
-		for (let i = 0; i < 20; i += 1)
-			tied[`t${i}.py`] =
-				`class T${i}:\n    def run(self, ${Array.from({ length: 8 }, (_, n) => `a${n}`).join(", ")}):\n        pass\n`;
-		expect(kind(await findings(tied), "aposd.shallow-module")).toHaveLength(2);
-	});
-
-	test("gives property getters and setters distinct owners", async () => {
-		const all = await findings({
-			"w.py": [
-				"class W:",
-				"    @property",
-				"    def size(self):",
-				"        return self._i.get_size()",
-				"    @size.setter",
-				"    def size(self, value):",
-				"        self._i.set_size(value)",
-				"",
-			].join("\n"),
-		});
-		const owners = kind(all, "aposd.pass-through-method").map((f) => f.facts?.ownerKey);
-		expect(owners).toEqual(["class:W/function:size", "class:W/function:size@setter"]);
-	});
-
-	test("skips closures, lookups, builtins and swapped keyword arguments", async () => {
-		const all = await findings({
-			"w.py": [
-				"import datetime",
-				"def deco(fn):",
-				"    def wrapper(*args, **kwargs):",
-				"        return fn(*args, **kwargs)",
-				"    return wrapper",
-				"def now():",
-				"    return datetime.datetime.now()",
-				"def show(msg):",
-				"    print(msg)",
-				"class S:",
-				"    def swap(self, a, b):",
-				"        return self.x.g(b=a, a=b)",
-				"",
-			].join("\n"),
-		});
-		expect(kind(all, "aposd.pass-through-method")).toEqual([]);
-	});
-
-	test("withholds aposd deltas when the review was enabled or changed between reports", async () => {
-		const files = { "w.py": "class W:\n    def a(self, x):\n        return self.i.a(x)\n" };
-		const baseline = await auditWorkspace(await workspace(files, false));
-		const current = await auditWorkspace(await workspace(files, true));
-		const diff = compareReports(baseline, current);
-		expect(diff.compatibility.caveats.map((c) => c.message).join()).toContain("aposd");
-		expect((diff.findings?.new ?? []).filter((f) => f.kind.startsWith("aposd."))).toEqual([]);
-		expect((diff.metrics ?? []).filter((m) => m.id.startsWith("aposd."))).toEqual([]);
 	});
 });

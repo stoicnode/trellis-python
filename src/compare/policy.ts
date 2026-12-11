@@ -255,9 +255,9 @@ function assessNewFindings(kind: string, comparison: ReportComparison): PolicyRe
 		status: "pass",
 		reasons: [],
 	};
-	const advisoryDiffers = (prefix: string): boolean =>
+	const advisoryDiffers = (analysis: "documentation" | "aposd"): boolean =>
 		comparison.compatibility.caveats.some(
-			(caveat) => caveat.code === "advisory-measurement" && caveat.message.startsWith(prefix),
+			(caveat) => caveat.code === "advisory-measurement" && caveat.analysis === analysis,
 		);
 	if (kind === "documentation.excessive" && advisoryDiffers("documentation")) {
 		result.status = "fail";
