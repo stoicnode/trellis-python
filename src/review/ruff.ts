@@ -15,6 +15,7 @@
 import { isAbsolute, relative, resolve } from "node:path";
 import { z } from "zod";
 import { pinnedExecutable, runControlledProcess } from "../providers/process.ts";
+import { isTestPath as isTestFile } from "./haiku/test-path.ts";
 
 /** Minor series (0.x) whose JSON output this adapter was exercised against. */
 export const RUFF_SUPPORTED_SERIES: readonly string[] = ["0.16", "0.17"];
@@ -70,14 +71,6 @@ const rawSchema = z.array(
 function categoryOf(code: string): RuffCategory | null {
 	const match = CATEGORY_BY_PREFIX.find(([prefix]) => code.startsWith(prefix));
 	return match === undefined ? null : match[1];
-}
-
-/** Tests are skipped: missing docstrings and naming there are not design signal. */
-export function isTestFile(path: string): boolean {
-	return (
-		/(^|\/)(tests?|testing)\//.test(path) ||
-		/(^|\/)(test_[^/]*|[^/]*_test|conftest)\.py$/.test(path)
-	);
 }
 
 function safeFiles(root: string, files: readonly string[]): string[] | null {

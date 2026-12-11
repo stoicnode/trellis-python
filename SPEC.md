@@ -1219,6 +1219,21 @@ packet hash under `--jev-cache`. Verdicts are advisory and uncalibrated: they
 never change an outcome, block or exit code. `--jev-dry-run` builds the packets
 and sends nothing. Without a key the stage is `unavailable`.
 
+`--haiku` (opt-in, §1 amendment) sends source to Claude Haiku (`claude-haiku-5-5`,
+Anthropic Messages API, `ANTHROPIC_API_KEY`) in two request kinds. A **pair** request
+(at most 3) takes each `ask-agent` co-change finding: both files in one request with the
+coupling evidence, asking whether one design decision is encoded in both (information
+leakage). A **sweep** request (at most 5) takes a module that has other findings and asks
+four judgment categories: information leakage, temporal decomposition, special-general
+mixture, design-it-twice. Test files are excluded, files are named `file-1`, `file-2` and
+never by path, and a request over about 60,000 input tokens (3 characters per token) is
+skipped and listed. Requests use structured output, `effort: low`, no sampling parameters, and a
+cache breakpoint on the source. Each finding must quote its file; a quote must be at least 12
+characters and found exactly once (whitespace-insensitive), unverified quotes get one bounded
+refill and are otherwise dropped and counted. A refused, cut-off or failed request skips only
+itself. Output is advisory and never changes an outcome or exit code. `--haiku-dry-run` lists
+what would be sent.
+
 ## 13. Tech stack & conventions
 
 Unchanged from the warren/burrow stack:

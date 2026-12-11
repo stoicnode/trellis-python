@@ -1,8 +1,25 @@
 /** Terminal and markdown renderings of a {@link ReviewResult}. */
 
+import type { HaikuEvidence } from "./haiku/stage.ts";
 import type { JevEvidence } from "./jev/stage.ts";
 import type { ReviewResult } from "./review.ts";
 import type { RuffEvidence } from "./ruff.ts";
+
+/** Model text is data: one line, printable characters only. */
+const clean = (text: string): string =>
+	[...text]
+		.map((ch) => (ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? " " : ch))
+		.join("")
+		.replace(/ {2,}/g, " ")
+		.trim()
+		.slice(0, 400);
+
+function haikuLine(h: HaikuEvidence): string {
+	if (h.state === "unavailable") return `haiku: unavailable (${h.reason})`;
+	if (h.state === "dry-run")
+		return `haiku dry run: ${h.requests.length} requests would be sent to ${h.model} (nothing sent)`;
+	return `haiku ${h.model} (advisory, ${h.state}): ${h.findings.length} verified findings from ${h.requests} requests, ${h.unverifiedDropped} dropped for unverifiable quotes, ${h.skipped.length} skipped${h.reason === undefined ? "" : ` (${clean(h.reason)})`}`;
+}
 
 function jevLine(jev: JevEvidence): string {
 	if (jev.state === "unavailable") return `jev: unavailable (${jev.reason})`;
@@ -36,9 +53,27 @@ export function renderReviewTerminal(result: ReviewResult): string {
 		);
 	if (result.ruff !== null) lines.push(ruffLine(result.ruff));
 	if (result.jev !== null) lines.push(jevLine(result.jev));
+	if (result.haiku !== null) lines.push(haikuLine(result.haiku));
+	if (result.haiku?.state === "complete" || result.haiku?.state === "incomplete")
+		for (const f of result.haiku.findings)
+			lines.push(`HAIKU ${f.path}:${f.line} ${f.category}: ${clean(f.explanation)}`);
 	if (result.priorityBasis === "uniform")
 		lines.push("priority: uniform (no history evidence in the report)");
 	return `${lines.join("\n")}\n`;
+}
+
+function evidenceMarkdown(result: ReviewResult): string[] {
+	const out: string[] = [];
+	if (result.ruff !== null) out.push("", `Evidence: ${ruffLine(result.ruff)}.`);
+	if (result.jev !== null) out.push("", `Evidence: ${jevLine(result.jev)}.`);
+	if (result.haiku === null) return out;
+	out.push("", `Evidence: ${haikuLine(result.haiku)}.`);
+	if (result.haiku.state === "complete" || result.haiku.state === "incomplete")
+		for (const f of result.haiku.findings)
+			out.push(
+				`- \`${f.path}:${f.line}\` ${f.category}: ${clean(f.explanation).replaceAll("|", "\\|")}`,
+			);
+	return out;
 }
 
 export function renderReviewMarkdown(result: ReviewResult): string {
@@ -62,7 +97,6 @@ export function renderReviewMarkdown(result: ReviewResult): string {
 			`| ${f.outcome} | \`${f.path}:${f.line}\` | ${f.kind} | ${f.rule ?? "none"} | ${(f.cost ?? f.summary).replaceAll("|", "\\|")} |`,
 		);
 	out.push("", `Priority basis: ${result.priorityBasis}.`);
-	if (result.ruff !== null) out.push("", `Evidence: ${ruffLine(result.ruff)}.`);
-	if (result.jev !== null) out.push("", `Evidence: ${jevLine(result.jev)}.`);
+	out.push(...evidenceMarkdown(result));
 	return `${out.join("\n")}\n`;
 }

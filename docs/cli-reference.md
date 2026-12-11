@@ -21,6 +21,7 @@ trellis review <report.json>       # apply the APOSD rule table (and change gate
   [--base <ref>] [--root <dir>]    #   gate the diff from <ref>; read-only git
   [--ruff]                         #   attach unscored Ruff evidence (needs ruff 0.16 or 0.17 on PATH)
   [--jev] [--jev-dry-run]          #   advisory Jev verdicts via OpenRouter (opt-in; OPENROUTER_API_KEY)
+  [--haiku] [--haiku-dry-run]      #   advisory Haiku design findings with verified quotes (ANTHROPIC_API_KEY)
   [--jev-cache <dir>]              #   reuse Jev answers by packet hash
   [--config <file>] [--body <md>]  #   review.rules (else ./trellis.yaml); PR body for design note
                                    #   exit 2 when blocking, 1 on operational error

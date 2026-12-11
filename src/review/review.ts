@@ -19,6 +19,9 @@ import {
 	hasDesignNote,
 } from "./gate.ts";
 import { readChange, readRecentCommits } from "./git-diff.ts";
+import type { HaikuClient } from "./haiku/client.ts";
+import { haikuEvidence } from "./haiku/run.ts";
+import type { HaikuEvidence } from "./haiku/stage.ts";
 import type { JevClient } from "./jev/client.ts";
 import { jevEvidence } from "./jev/run.ts";
 import type { JevEvidence } from "./jev/stage.ts";
@@ -66,6 +69,8 @@ export interface ReviewResult {
 	ruff: RuffEvidence | null;
 	/** Advisory Jev verdicts for `ask-jev` findings (`--jev`); never changes an outcome. */
 	jev: JevEvidence | null;
+	/** Advisory Haiku findings with verified quotes (`--haiku`); never changes an outcome. */
+	haiku: HaikuEvidence | null;
 	/** `module` when every file's share came from history, else `uniform` (no history evidence). */
 	priorityBasis: "commit-share" | "uniform";
 	counts: Record<Outcome, number> & { changeBlocking: number };
@@ -263,6 +268,7 @@ export function reviewReport(report: AuditReport, inputs: ReviewInputs = {}): Re
 		findings,
 		ruff: inputs.ruff ?? null,
 		jev: null,
+		haiku: null,
 		priorityBasis: basis,
 		counts: { ...counts, changeBlocking: items.length },
 	};
@@ -284,6 +290,8 @@ export interface ReviewRunOptions {
 	 * the only network use in `trellis review`. `dryRun` builds the packets and sends nothing.
 	 */
 	jev?: { dryRun?: boolean; cacheDir?: string; client?: JevClient };
+	/** Send whole Python modules with findings to Claude Haiku (opt-in network use; ANTHROPIC_API_KEY). */
+	haiku?: { dryRun?: boolean; client?: HaikuClient };
 }
 
 async function moduleLines(
@@ -328,11 +336,15 @@ export async function runReview(
 	reportPath: string,
 	options: ReviewRunOptions = {},
 ): Promise<ReviewResult> {
-	const result = await reviewWithoutJev(reportPath, options);
-	if (options.jev === undefined) return result;
+	let result = await reviewWithoutJev(reportPath, options);
+	const root = options.root ?? process.cwd();
+	if (options.jev === undefined && options.haiku === undefined) return result;
 	const report = await loadReportArtifact(reportPath);
-	const jev = await jevEvidence(report, result, options.root ?? process.cwd(), options.jev);
-	return { ...result, jev };
+	if (options.jev !== undefined)
+		result = { ...result, jev: await jevEvidence(report, result, root, options.jev) };
+	if (options.haiku !== undefined)
+		result = { ...result, haiku: await haikuEvidence(report, result, root, options.haiku) };
+	return result;
 }
 
 async function reviewWithoutJev(
