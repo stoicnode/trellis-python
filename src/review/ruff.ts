@@ -16,8 +16,8 @@ import { isAbsolute, relative, resolve } from "node:path";
 import { z } from "zod";
 import { pinnedExecutable, runControlledProcess } from "../providers/process.ts";
 
-/** Versions whose JSON output this adapter was exercised against. */
-export const RUFF_SUPPORTED_VERSIONS: readonly string[] = ["0.16.9"];
+/** Minor series (0.x) whose JSON output this adapter was exercised against. */
+export const RUFF_SUPPORTED_SERIES: readonly string[] = ["0.16", "0.17"];
 export const RUFF_ADAPTER_VERSION = "1.0.0";
 
 const CATEGORY_BY_PREFIX = [
@@ -27,9 +27,9 @@ const CATEGORY_BY_PREFIX = [
 	["D", "docstrings"],
 ] as const;
 export type RuffCategory = (typeof CATEGORY_BY_PREFIX)[number][1];
-const SELECT = CATEGORY_BY_PREFIX.map(([prefix]) => prefix).join(",");
-// D203/D213 conflict with D211/D212; ignoring them avoids Ruff's warning noise.
-const IGNORE = "D203,D213";
+// Only rules about design information: missing docstrings (not docstring style), return
+// annotations (not every argument), naming and commented-out code. Anything broader buries the signal.
+const SELECT = "ERA,N,ANN2,D100,D101,D102,D103,D104,D105,D106,D107";
 const MAX_FILES = 500;
 
 export interface RuffItem {
@@ -72,13 +72,21 @@ function categoryOf(code: string): RuffCategory | null {
 	return match === undefined ? null : match[1];
 }
 
+/** Tests are skipped: missing docstrings and naming there are not design signal. */
+export function isTestFile(path: string): boolean {
+	return (
+		/(^|\/)(tests?|testing)\//.test(path) ||
+		/(^|\/)(test_[^/]*|[^/]*_test|conftest)\.py$/.test(path)
+	);
+}
+
 function safeFiles(root: string, files: readonly string[]): string[] | null {
 	const out = new Set<string>();
 	for (const file of files) {
 		const rel = relative(root, resolve(root, file));
 		if (isAbsolute(file) || rel.startsWith("..") || rel === "" || !file.endsWith(".py"))
 			return null;
-		out.add(rel);
+		if (!isTestFile(rel)) out.add(rel);
 	}
 	return [...out].sort();
 }
@@ -115,9 +123,13 @@ async function supportedVersion(
 	const ver = await runControlledProcess(exe, { args: ["--version"], env: {}, ...limits });
 	const reported = ver.outcome.kind === "exited" ? ver.stdout.trim() : "";
 	const version = /^ruff (\d+\.\d+\.\d+)$/.exec(reported)?.[1];
-	if (version !== undefined && RUFF_SUPPORTED_VERSIONS.includes(version)) return { version };
+	if (
+		version !== undefined &&
+		RUFF_SUPPORTED_SERIES.includes(version.split(".").slice(0, 2).join("."))
+	)
+		return { version };
 	return {
-		reason: `unsupported ruff version ${JSON.stringify(reported)}; supported: ${RUFF_SUPPORTED_VERSIONS.join(", ")}`,
+		reason: `unsupported ruff version ${JSON.stringify(reported)}; supported series: ${RUFF_SUPPORTED_SERIES.join(", ")}`,
 	};
 }
 
@@ -144,7 +156,8 @@ export async function runRuff(
 	const targets = safeFiles(root, files);
 	if (targets === null)
 		return { state: "incomplete", reason: "a file to check is not a root-relative .py path" };
-	if (targets.length === 0) return { state: "not-applicable", reason: "no Python files to check" };
+	if (targets.length === 0)
+		return { state: "not-applicable", reason: "no non-test Python files to check" };
 	if (targets.length > MAX_FILES)
 		return { state: "incomplete", reason: `more than ${MAX_FILES} files; narrow the review` };
 	const path = options.executable ?? Bun.which("ruff");
@@ -166,8 +179,6 @@ export async function runRuff(
 			"json",
 			"--select",
 			SELECT,
-			"--ignore",
-			IGNORE,
 			"--",
 			...targets,
 		],

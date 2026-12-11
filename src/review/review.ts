@@ -291,6 +291,21 @@ async function moduleLines(
 	return sizes;
 }
 
+/** A design note in the PR body reviews the commits under review, so it ends their exempt streak too. */
+async function withBodyNote(
+	root: string,
+	base: string,
+	body: string,
+	commits: CommitDiff[],
+): Promise<CommitDiff[]> {
+	if (!hasDesignNote(body)) return commits;
+	const range = await runGit(root, ["rev-list", `${base}..HEAD`]);
+	const inRange = new Set(range.ok ? range.out.split("\n").filter((sha) => sha !== "") : []);
+	return commits.map((commit) =>
+		inRange.has(commit.sha) ? { ...commit, message: `${commit.message ?? ""}\n${body}` } : commit,
+	);
+}
+
 async function shaOf(root: string, ref: string): Promise<string | null> {
 	const result = await runGit(root, ["rev-parse", "--verify", `${ref}^{commit}`]);
 	return result.ok ? result.out.trim() : null;
@@ -319,7 +334,7 @@ export async function runReview(
 		});
 	const change = await readChange(root, options.base);
 	const body = options.bodyPath === undefined ? "" : await readFile(options.bodyPath, "utf8");
-	const commits = await readRecentCommits(root, 200);
+	const commits = await withBodyNote(root, options.base, body, await readRecentCommits(root, 200));
 	const [head, baseSha] = await Promise.all([shaOf(root, "HEAD"), shaOf(root, options.base)]);
 	return reviewReport(report, {
 		...base,

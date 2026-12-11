@@ -27,8 +27,8 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
   change is the only default blocker, and configured blocking rules apply only
   to files the change touches. Exit 2 when blocking. Separate from `trellis audit`.
 - Added `trellis review --ruff`: unscored Ruff evidence (naming, annotations,
-  docstrings, commented-out code) for the changed or reported Python files. The
-  binary is found on PATH, its version must be a supported one (0.16.9), and it
+  missing docstrings, return annotations, commented-out code; test files skipped) for the changed or reported Python files. The
+  binary is found on PATH, its version must be a supported series (0.16 or 0.17), and it
   runs isolated (`--isolated`, empty environment). Missing or mismatched Ruff is
   `unavailable`, never an error and never an exit-code input.
 - Changed the exemption ledger: a commit whose message has a `## Design note`

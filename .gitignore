@@ -52,3 +52,4 @@ yarn-error.log*
 # ---- agent-local scratch -------------------------------------------
 .factory-mission-scratch/
 .claude/settings.local.json
+*.whl

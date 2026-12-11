@@ -300,6 +300,19 @@ describe("review of a saved report", () => {
 		expect(noted.changeItems).toEqual([]);
 	});
 
+	test("a design note in the PR body ends the exempt streak of the commits under review", async () => {
+		const root = await auditedRepo();
+		await writeFile(join(root, "report.json"), JSON.stringify(await auditWorkspace(root)));
+		await writeFile(join(root, "body.md"), "## Design note\nreviewed\n");
+		const result = await runReview(join(root, "report.json"), {
+			root,
+			base: "HEAD~1",
+			bodyPath: join(root, "body.md"),
+		});
+		expect(result.ledger?.every((entry) => !entry.forced)).toBe(true);
+		expect(result.designNote).toBe(true);
+	});
+
 	test("reads the change correctly when the repository sets diff.noprefix", async () => {
 		const root = await auditedRepo();
 		Bun.spawnSync(["git", "-C", root, "config", "diff.noprefix", "true"]);

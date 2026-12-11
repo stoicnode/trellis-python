@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { RUFF_SUPPORTED_VERSIONS, runRuff } from "./ruff.ts";
+import { runRuff } from "./ruff.ts";
 
 const roots: string[] = [];
 afterAll(async () => {
@@ -29,11 +29,11 @@ async function stub(version: string, body: string, exit = 1): Promise<string> {
 }
 
 const SOURCE = "def f(x):\n    # y = 1\n    return x\n";
-const supported = RUFF_SUPPORTED_VERSIONS[0] ?? "0.0.0";
+const supported = "0.17.7";
 const real = Bun.which("ruff");
 const realSupported =
 	real !== null &&
-	Bun.spawnSync([real, "--version"]).stdout.toString().trim() === `ruff ${supported}`;
+	Bun.spawnSync([real, "--version"]).stdout.toString().trim().startsWith("ruff 0.16.");
 
 describe("runRuff", () => {
 	test.skipIf(!realSupported)("categorizes real ruff findings deterministically", async () => {
@@ -78,6 +78,7 @@ describe("runRuff", () => {
 		expect((await runRuff(root, ["../x.py"])).state).toBe("incomplete");
 		expect((await runRuff(root, ["a.txt"])).state).toBe("incomplete");
 		expect((await runRuff(root, [])).state).toBe("not-applicable");
+		expect((await runRuff(root, ["tests/test_a.py", "conftest.py"])).state).toBe("not-applicable");
 	});
 
 	test("sorts and counts stubbed findings and drops unknown rules as incomplete", async () => {
