@@ -4,6 +4,7 @@
  * exemption ledger and a priority ranking. No model and no audit runs here; the
  * result is a separate artifact that never touches the sloppiness index.
  */
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runGit } from "../audit/safe-git.ts";
@@ -357,6 +358,8 @@ async function ruffInput(
 	paths: readonly string[],
 ): Promise<{ ruff?: RuffEvidence }> {
 	if (options.ruff !== true) return {};
-	const python = [...new Set(paths.filter((path) => path.endsWith(".py")))];
+	const python = [
+		...new Set(paths.filter((path) => path.endsWith(".py") && existsSync(join(root, path)))),
+	];
 	return { ruff: await runRuff(root, python) };
 }

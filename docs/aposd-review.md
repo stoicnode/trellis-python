@@ -95,3 +95,5 @@ to findings in files a gated diff touches. Exit `2` means something blocks.
 Ruff configuration is ignored). It never changes an outcome or the exit code.
 A commit whose message has a `## Design note` counts as reviewed and resets the
 module's exempt streak.
+
+Without `--base`, `--ruff` checks only the Python files that have an `aposd.*` finding in the report; deleted files are skipped.
