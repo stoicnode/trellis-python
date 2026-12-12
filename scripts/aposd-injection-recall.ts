@@ -1,24 +1,29 @@
 #!/usr/bin/env bun
 /**
- * APOSD detector recall on injected, known-positive violations.
+ * APOSD detector self-check on injected, known-positive violations.
  *
  * Research only: copies small packages to temp dirs, injects one violation per kind,
- * checks the package's own tests still pass, then asks the real detectors whether they flag
- * the injected unit. Nothing here feeds `trellis audit` or scoring. Synthetic positives must
- * never be used for precision or for thresholds: recall here is an upper bound.
+ * checks the package's own tests still pass (and that they can fail at all: canary), then asks
+ * the real detectors whether they flag the injected unit. Nothing here feeds `trellis audit` or
+ * scoring. The injected shapes sit at the detector thresholds by construction, so the headline
+ * "self-check pass rate" is a regression guard, NOT recall, and must never be used for precision
+ * or thresholds.
  *
  * usage: aposd-injection-recall.ts --fixtures <dir of packages with tests/> [--prepared-root <dir>
  *   [--test-command "<cmd>"]] [--seed <text>] [--repeats N] [--kinds k,k] [--json <out.json>]
  * Pinned repositories are only ever copied; their tests run only when --test-command is passed.
+ * Exit status is non-zero on any missed, invalid or baseline-failed trial, or when nothing counted.
  */
-import { spawnSync } from "node:child_process";
-import { cp, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { discoverSourceInventory } from "../src/discovery/index.ts";
 import { wilson } from "../src/research/gold-metrics.ts";
 import { aposdFindingsIn, flagsInjection } from "../src/research/injection-detect.ts";
+import { copyPackage, testsPass, writableTarget } from "../src/research/injection-sandbox.ts";
 import {
+	compareText,
 	INJECTION_KINDS,
 	INJECTORS,
 	type InjectionKind,
@@ -35,39 +40,36 @@ export interface Trial {
 	status: TrialStatus;
 	/** Whether the package tests ran before and after (false: not run by policy). */
 	testsRun: boolean;
+	/** Tests ran AND a canary failure in the target file made them fail (they can see the file). */
+	verified?: boolean;
 	file?: string;
 	line?: number;
+	/** sha256 of the injected source, to tell identical injection sites apart. */
+	hash?: string;
 }
 
 export interface RecallRow {
 	kind: InjectionKind;
+	/** Raw counted trials (detected or missed), including repeats of the same site. */
+	trials: number;
+	/** Distinct counted sites: (kind, file, line, injected source). The unit of every figure below. */
 	injected: number;
+	/** Distinct sites whose injection broke the package tests. */
 	invalid: number;
 	unverified: number;
 	detected: number;
+	/** detected / injected distinct sites: a self-check pass rate, not recall. */
 	recall: number | null;
 	low: number;
 	high: number;
 }
 
 const DEFAULT_TEST_COMMAND = "python3 -B -m unittest discover";
-const TEST_TIMEOUT_MS = 120_000;
-
-/** Run a test command in `cwd`; true when it exits 0. */
-export function testsPass(cwd: string, command: string): boolean {
-	const run = spawnSync("sh", ["-c", command], {
-		cwd,
-		timeout: TEST_TIMEOUT_MS,
-		stdio: "ignore",
-		env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
-	});
-	return run.status === 0;
-}
 
 function hashOrder(items: readonly string[], seed: string, kind: string): string[] {
 	const key = (s: string) =>
 		new Bun.CryptoHasher("sha256").update(`${seed}\0${kind}\0${s}`).digest("hex");
-	return [...items].sort((a, b) => key(a).localeCompare(key(b)) || a.localeCompare(b));
+	return [...items].sort((a, b) => compareText(key(a), key(b)) || compareText(a, b));
 }
 
 async function productionPython(root: string): Promise<string[]> {
@@ -75,6 +77,35 @@ async function productionPython(root: string): Promise<string[]> {
 	return inventory.files
 		.filter((f) => f.language === "python" && f.sourceSet === "production")
 		.map((f) => f.path);
+}
+
+/** Whether the tests fail when `file` raises at import: false means they cannot see this file. */
+async function canarySensitive(source: string, file: string, command: string): Promise<boolean> {
+	const scratch = await mkdtemp(join(tmpdir(), "trellis-injection-canary-"));
+	try {
+		await copyPackage(source, scratch);
+		const target = await writableTarget(scratch, file);
+		if (target === null) return false;
+		await writeFile(target, `${await readFile(target, "utf8")}\nraise RuntimeError("canary")\n`);
+		return !(await testsPass(scratch, command));
+	} finally {
+		await rm(scratch, { recursive: true, force: true });
+	}
+}
+
+/** Post-injection test verdict: failed, passed-but-blind (canary passes), verified, or not run. */
+async function verifyTests(
+	root: string,
+	source: string,
+	file: string,
+	command: string | null,
+	canaries: Map<string, Promise<boolean>>,
+): Promise<"failed" | "unverified" | "verified"> {
+	if (command === null) return "unverified";
+	if (!(await testsPass(root, command))) return "failed";
+	const cached = canaries.get(file) ?? canarySensitive(source, file, command);
+	canaries.set(file, cached);
+	return (await cached) ? "verified" : "unverified";
 }
 
 /** One trial: inject into a fresh copy of `source`, re-run its tests, run the detectors. */
@@ -85,21 +116,32 @@ async function trial(
 	repeat: number,
 	seed: string,
 	command: string | null,
+	canaries: Map<string, Promise<boolean>>,
 ): Promise<Trial> {
 	const base = { pkg, kind, repeat, testsRun: command !== null };
 	const root = await mkdtemp(join(tmpdir(), "trellis-injection-"));
 	try {
-		await cp(source, root, { recursive: true, filter: (p) => !p.includes(".git/") });
+		await copyPackage(source, root);
+		const before = await aposdFindingsIn(root);
 		const runSeed = `${seed}:${repeat}`;
 		for (const file of hashOrder(await productionPython(root), runSeed, kind)) {
+			if ((await writableTarget(root, file)) === null) continue;
 			const original = await readFile(join(root, file), "utf8");
 			const injection = INJECTORS[kind](original, runSeed);
 			if (injection === null) continue;
-			await writeFile(join(root, file), injection.source);
-			if (command !== null && !testsPass(root, command))
-				return { ...base, status: "invalid", file, line: injection.line };
-			const flagged = flagsInjection(await aposdFindingsIn(root), file, injection);
-			return { ...base, status: flagged ? "detected" : "missed", file, line: injection.line };
+			const target = await writableTarget(root, file);
+			if (target === null) continue;
+			await writeFile(target, injection.source);
+			const site = {
+				file,
+				line: injection.line,
+				hash: createHash("sha256").update(injection.source).digest("hex"),
+			};
+			const verdict = await verifyTests(root, source, file, command, canaries);
+			if (verdict === "failed") return { ...base, ...site, status: "invalid" };
+			const verified = verdict === "verified";
+			const flagged = flagsInjection(await aposdFindingsIn(root), file, injection, before);
+			return { ...base, ...site, verified, status: flagged ? "detected" : "missed" };
 		}
 		return { ...base, status: "no-site" };
 	} finally {
@@ -117,8 +159,8 @@ export async function measurePackage(
 	if (command !== null) {
 		const copy = await mkdtemp(join(tmpdir(), "trellis-injection-base-"));
 		try {
-			await cp(source, copy, { recursive: true, filter: (p) => !p.includes(".git/") });
-			if (!testsPass(copy, command))
+			await copyPackage(source, copy);
+			if (!(await testsPass(copy, command)))
 				return options.kinds.map((kind) => ({
 					pkg,
 					kind,
@@ -131,25 +173,41 @@ export async function measurePackage(
 		}
 	}
 	const out: Trial[] = [];
+	const canaries = new Map<string, Promise<boolean>>();
 	for (const kind of options.kinds)
 		for (let repeat = 0; repeat < options.repeats; repeat++)
-			out.push(await trial(pkg, source, kind, repeat, options.seed, command));
+			out.push(await trial(pkg, source, kind, repeat, options.seed, command, canaries));
 	return out;
 }
 
-/** Per-kind recall: detected over injected-and-valid (invalid injections are not counted). */
+/** One entry per distinct (kind, file, line, injected source); repeats of a site collapse. */
+function distinctSites(trials: readonly Trial[]): Trial[] {
+	const seen = new Map<string, Trial>();
+	for (const t of trials) {
+		const key = [t.pkg, t.kind, t.file, t.line, t.hash ?? `repeat-${t.repeat}`].join("\0");
+		if (!seen.has(key)) seen.set(key, t);
+	}
+	return [...seen.values()];
+}
+
+/**
+ * Per-kind self-check pass rate over DISTINCT injection sites: detected over injected-and-valid
+ * (invalid injections are not counted). Repeats landing on the same site count once, so the
+ * Wilson interval is not inflated by pseudo-replication.
+ */
 export function summarize(trials: readonly Trial[], kinds: readonly InjectionKind[]): RecallRow[] {
 	return kinds.map((kind) => {
 		const mine = trials.filter((t) => t.kind === kind);
-		const invalid = mine.filter((t) => t.status === "invalid").length;
-		const counted = mine.filter((t) => t.status === "detected" || t.status === "missed");
+		const sites = distinctSites(mine);
+		const counted = sites.filter((t) => t.status === "detected" || t.status === "missed");
 		const detected = counted.filter((t) => t.status === "detected").length;
 		const interval = wilson(detected, counted.length);
 		return {
 			kind,
+			trials: mine.filter((t) => t.status === "detected" || t.status === "missed").length,
 			injected: counted.length,
-			invalid,
-			unverified: counted.filter((t) => !t.testsRun).length,
+			invalid: sites.filter((t) => t.status === "invalid").length,
+			unverified: counted.filter((t) => !t.testsRun || t.verified !== true).length,
 			detected,
 			recall: counted.length === 0 ? null : detected / counted.length,
 			low: interval.low,
@@ -158,21 +216,35 @@ export function summarize(trials: readonly Trial[], kinds: readonly InjectionKin
 	});
 }
 
+/** Non-zero when any trial missed, was invalid or failed its baseline, or nothing was counted. */
+export function exitCodeFor(trials: readonly Trial[]): number {
+	const counted = trials.filter((t) => t.status === "detected" || t.status === "missed").length;
+	const bad = trials.some(
+		(t) => t.status === "missed" || t.status === "invalid" || t.status === "baseline-failed",
+	);
+	return bad || counted === 0 ? 1 : 0;
+}
+
 export function formatTable(rows: readonly RecallRow[]): string {
 	const pct = (x: number) => `${(x * 100).toFixed(0)}%`;
-	const header = "kind                         injected  invalid  detected  recall  95% Wilson";
+	const header =
+		"kind                         trials  sites  invalid  detected  self-check pass rate  95% Wilson (sites)";
 	const lines = rows.map(
 		(r) =>
-			`${r.kind.padEnd(28)} ${String(r.injected).padStart(8)}  ${String(r.invalid).padStart(7)}  ${String(r.detected).padStart(8)}  ${(r.recall === null ? "n/a" : pct(r.recall)).padStart(6)}  ${r.recall === null ? "n/a" : `[${pct(r.low)}, ${pct(r.high)}]`}`,
+			`${r.kind.padEnd(28)} ${String(r.trials).padStart(7)}  ${String(r.injected).padStart(5)}  ${String(r.invalid).padStart(7)}  ${String(r.detected).padStart(8)}  ${(r.recall === null ? "n/a" : pct(r.recall)).padStart(20)}  ${r.recall === null ? "n/a" : `[${pct(r.low)}, ${pct(r.high)}]`}`,
 	);
+	const sites = rows.reduce((n, r) => n + r.injected, 0);
+	const detected = rows.reduce((n, r) => n + r.detected, 0);
+	const invalid = rows.reduce((n, r) => n + r.invalid, 0);
 	const unverified = rows.reduce((n, r) => n + r.unverified, 0);
+	const headline = `self-check pass rate (by construction at thresholds, not recall): ${detected} of ${sites} distinct sites detected, ${invalid} invalid`;
 	const note =
 		unverified > 0
 			? [
-					`${unverified} counted injection(s) had their tests NOT run (no --test-command): unverified.`,
+					`${unverified} counted site(s) are unverified: tests NOT run (no --test-command) or the canary did not fail them.`,
 				]
 			: [];
-	return [header, ...lines, ...note].join("\n");
+	return [headline, header, ...lines, ...note].join("\n");
 }
 
 function option(args: string[], name: string): string | undefined {
@@ -197,17 +269,41 @@ async function preparedScopes(prepared: string): Promise<Array<{ id: string; dir
 	);
 }
 
-async function main(): Promise<void> {
+class UsageError extends Error {}
+
+function parseOptions(args: string[]): {
+	seed: string;
+	repeats: number;
+	kinds: InjectionKind[];
+	explicit: string | undefined;
+} {
+	const repeatsText = option(args, "--repeats") ?? "1";
+	if (!/^[1-9]\d*$/.test(repeatsText))
+		throw new UsageError(`--repeats must be a positive integer, got "${repeatsText}"`);
+	const only = option(args, "--kinds")?.split(",");
+	const unknown = (only ?? []).filter((k) => !(INJECTION_KINDS as readonly string[]).includes(k));
+	if (unknown.length > 0)
+		throw new UsageError(
+			`unknown --kinds: ${unknown.join(", ")} (known: ${INJECTION_KINDS.join(", ")})`,
+		);
+	const explicit = option(args, "--test-command");
+	if (args.includes("--test-command") && (explicit === undefined || explicit.trim() === ""))
+		throw new UsageError("--test-command must not be empty");
+	return {
+		seed: option(args, "--seed") ?? "trellis-injection-1",
+		repeats: Number(repeatsText),
+		kinds: INJECTION_KINDS.filter((k) => only === undefined || only.includes(k)),
+		explicit,
+	};
+}
+
+async function main(): Promise<number> {
 	const args = process.argv.slice(2);
 	const fixtures = option(args, "--fixtures");
 	const prepared = option(args, "--prepared-root");
 	if (fixtures === undefined && prepared === undefined)
-		throw new Error("need --fixtures or --prepared-root");
-	const seed = option(args, "--seed") ?? "trellis-injection-1";
-	const repeats = Number(option(args, "--repeats") ?? "1");
-	const only = option(args, "--kinds")?.split(",");
-	const kinds = INJECTION_KINDS.filter((k) => only === undefined || only.includes(k));
-	const explicit = option(args, "--test-command");
+		throw new UsageError("need --fixtures or --prepared-root");
+	const { seed, repeats, kinds, explicit } = parseOptions(args);
 	const trials: Trial[] = [];
 	for (const dir of fixtures === undefined ? [] : await packageDirs(resolve(fixtures))) {
 		const policy = { command: explicit ?? DEFAULT_TEST_COMMAND };
@@ -227,11 +323,22 @@ async function main(): Promise<void> {
 	}
 	const rows = summarize(trials, kinds);
 	console.log(formatTable(rows));
-	const failed = trials.filter((t) => t.status === "baseline-failed" || t.status === "no-site");
-	for (const t of failed) console.error(`  ${t.pkg} ${t.kind}: ${t.status}`);
+	for (const t of trials.filter((t) => t.status !== "detected"))
+		console.error(
+			`  ${t.status}: ${t.pkg} ${t.kind}${t.file === undefined ? "" : ` ${t.file}:${t.line}`}`,
+		);
 	const json = option(args, "--json");
 	if (json !== undefined)
 		await writeFile(json, `${JSON.stringify({ seed, rows, trials }, null, "\t")}\n`);
+	return exitCodeFor(trials);
 }
 
-if (import.meta.main) await main();
+if (import.meta.main) {
+	try {
+		process.exitCode = await main();
+	} catch (error) {
+		if (!(error instanceof UsageError)) throw error;
+		console.error(error.message);
+		process.exitCode = 1;
+	}
+}
