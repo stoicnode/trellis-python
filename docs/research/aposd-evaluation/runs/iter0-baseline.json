@@ -1,0 +1,132 @@
+{
+	"run": "baseline",
+	"unlabelledFlagsNow": 726,
+	"kinds": [
+		{
+			"kind": "aposd.exception-density",
+			"tune": {
+				"tp": 0,
+				"fp": 9,
+				"fn": 0,
+				"tn": 13,
+				"precision": 0,
+				"recall": null,
+				"f1": null
+			},
+			"held": {
+				"tp": 0,
+				"fp": 4,
+				"fn": 0,
+				"tn": 7,
+				"precision": 0,
+				"recall": null,
+				"f1": null
+			}
+		},
+		{
+			"kind": "aposd.pass-through-class",
+			"tune": {
+				"tp": 5,
+				"fp": 15,
+				"fn": 1,
+				"tn": 11,
+				"precision": 0.25,
+				"recall": 0.8333333333333334,
+				"f1": 0.3846153846153846
+			},
+			"held": {
+				"tp": 0,
+				"fp": 1,
+				"fn": 0,
+				"tn": 7,
+				"precision": 0,
+				"recall": null,
+				"f1": null
+			}
+		},
+		{
+			"kind": "aposd.pass-through-method",
+			"tune": {
+				"tp": 13,
+				"fp": 2,
+				"fn": 0,
+				"tn": 13,
+				"precision": 0.8666666666666667,
+				"recall": 1,
+				"f1": 0.9285714285714286
+			},
+			"held": {
+				"tp": 5,
+				"fp": 1,
+				"fn": 0,
+				"tn": 7,
+				"precision": 0.8333333333333334,
+				"recall": 1,
+				"f1": 0.9090909090909091
+			}
+		},
+		{
+			"kind": "aposd.pass-through-variable",
+			"tune": {
+				"tp": 9,
+				"fp": 4,
+				"fn": 0,
+				"tn": 12,
+				"precision": 0.6923076923076923,
+				"recall": 1,
+				"f1": 0.8181818181818181
+			},
+			"held": {
+				"tp": 4,
+				"fp": 3,
+				"fn": 1,
+				"tn": 5,
+				"precision": 0.5714285714285714,
+				"recall": 0.8,
+				"f1": 0.6666666666666666
+			}
+		},
+		{
+			"kind": "aposd.repeated-handler",
+			"tune": {
+				"tp": 4,
+				"fp": 8,
+				"fn": 1,
+				"tn": 11,
+				"precision": 0.3333333333333333,
+				"recall": 0.8,
+				"f1": 0.47058823529411764
+			},
+			"held": {
+				"tp": 0,
+				"fp": 0,
+				"fn": 3,
+				"tn": 3,
+				"precision": null,
+				"recall": 0,
+				"f1": null
+			}
+		},
+		{
+			"kind": "aposd.shallow-module",
+			"tune": {
+				"tp": 0,
+				"fp": 17,
+				"fn": 0,
+				"tn": 13,
+				"precision": 0,
+				"recall": null,
+				"f1": null
+			},
+			"held": {
+				"tp": 0,
+				"fp": 8,
+				"fn": 1,
+				"tn": 6,
+				"precision": 0,
+				"recall": 0,
+				"f1": null
+			}
+		}
+	]
+}
