@@ -1,6 +1,7 @@
 /** Interface cost versus implementation mass per class and module (APOSD "shallow module"). */
 import type { Finding, Range } from "../contract/index.ts";
 import type { CallableFact } from "../python/aposd-facts.ts";
+import { isDunder } from "../python/aposd-forward.ts";
 import { type ClassIndex, inheritsInterface, isDataClass } from "./aposd-bases.ts";
 import {
 	APOSD_THRESHOLDS,
@@ -28,6 +29,35 @@ export interface DepthUnit {
 	stubShare: number;
 	/** An interface by declaration or inheritance, or a data class (Enum, TypedDict, NamedTuple): no body by design. */
 	interfaceBase: boolean;
+	/** Public methods that are not dunders, stubs or property-like. */
+	behaviorMethods: number;
+	/** Every base is `object` or `Generic[...]`: the class chose its own interface. */
+	standalone: boolean;
+	/** Some workspace class names this class as a base. */
+	subclassed: boolean;
+}
+
+interface UnitTraits {
+	interfaceBase: boolean;
+	behaviorMethods: number;
+	standalone: boolean;
+	subclassed: boolean;
+}
+
+const NO_TRAITS: UnitTraits = {
+	interfaceBase: false,
+	behaviorMethods: 0,
+	standalone: false,
+	subclassed: false,
+};
+
+const STANDALONE_BASE = /^(?:object|(?:[A-Za-z_][A-Za-z0-9_]*\.)*Generic(?:\[.*\])?)$/s;
+
+function propertyLike(fn: CallableFact): boolean {
+	return fn.decorators.some(
+		(d) =>
+			d === "property" || d.endsWith("property") || d.endsWith(".setter") || d.endsWith(".deleter"),
+	);
 }
 
 const MAX_STUB_SHARE = 0.5;
@@ -57,7 +87,7 @@ function unit(
 	publicFns: readonly CallableFact[],
 	bodyFns: readonly CallableFact[],
 	attributes: number,
-	interfaceBase = false,
+	traits: UnitTraits = NO_TRAITS,
 ): DepthUnit {
 	const cost = costOf(publicFns);
 	const interfaceCost =
@@ -77,7 +107,7 @@ function unit(
 		ratio: interfaceCost === 0 ? null : body / interfaceCost,
 		stubShare:
 			publicFns.length === 0 ? 0 : publicFns.filter((fn) => fn.stub).length / publicFns.length,
-		interfaceBase,
+		...traits,
 	};
 }
 
@@ -99,7 +129,15 @@ export function depthUnits(file: AposdFile, index: ClassIndex): DepthUnit[] {
 				members.filter((fn) => fn.isPublic),
 				members,
 				cls.attributes.length,
-				isDataClass(cls) || inheritsInterface(index, { file, cls }),
+				{
+					interfaceBase: isDataClass(cls) || inheritsInterface(index, { file, cls }),
+					behaviorMethods: members.filter(
+						(fn) => fn.isPublic && !isDunder(fn.name) && !fn.stub && !propertyLike(fn),
+					).length,
+					standalone:
+						cls.metaclass === null && cls.bases.every((base) => STANDALONE_BASE.test(base)),
+					subclassed: index.hasSubclass(cls.name),
+				},
 			),
 		);
 	}
@@ -130,7 +168,12 @@ function eligible(unit: DepthUnit): boolean {
 		unit.body > 0 &&
 		unit.ratio !== null &&
 		!unit.interfaceBase &&
-		unit.stubShare < MAX_STUB_SHARE
+		unit.stubShare < MAX_STUB_SHARE &&
+		unit.kind === "class" &&
+		unit.behaviorMethods >= APOSD_THRESHOLDS.depthMinMethods &&
+		unit.standalone &&
+		!unit.subclassed &&
+		unit.ratio <= APOSD_THRESHOLDS.depthMaxRatio
 	);
 }
 
@@ -140,18 +183,16 @@ const byRatio = (a: DepthUnit, b: DepthUnit): number =>
 	(a.ownerKey < b.ownerKey ? -1 : a.ownerKey > b.ownerKey ? 1 : 0);
 
 /**
- * The lowest decile (nearest rank, never more units than the rank) of units with a real
- * interface and a real body. Data-only classes (no public callable or no body) never qualify.
+ * Standalone, unsubclassed classes with at least three behaviour methods whose body is no more
+ * than 1.25 times their interface cost. Absolute: no rank, no minimum population. Modules and
+ * data-only classes never qualify.
  */
 export function shallowUnits(units: readonly DepthUnit[]): DepthUnit[] {
-	const population = units.filter(eligible).sort(byRatio);
-	if (population.length < APOSD_THRESHOLDS.depthMinPopulation) return [];
-	return population.slice(0, Math.ceil(population.length * APOSD_THRESHOLDS.depthDecile));
+	return units.filter(eligible).sort(byRatio);
 }
 
 export function shallowFindings(units: readonly DepthUnit[]): Finding[] {
 	const selected = shallowUnits(units);
-	const cutoff = selected.at(-1)?.ratio ?? null;
 	const counts = new Map<AposdFile, Map<string, number>>();
 	return selected.map((u) => {
 		const owners = counts.get(u.file) ?? ownerCounts(u.file);
@@ -174,8 +215,10 @@ export function shallowFindings(units: readonly DepthUnit[]): Finding[] {
 				bodySloc: u.body,
 				stubShare: u.stubShare,
 				ratio: u.ratio,
-				decileCutoff: cutoff,
-				advisoryOnly: "depth ranks candidates; length is never penalised",
+				behaviorMethods: u.behaviorMethods,
+				minMethods: APOSD_THRESHOLDS.depthMinMethods,
+				maxRatio: APOSD_THRESHOLDS.depthMaxRatio,
+				advisoryOnly: "depth flags candidates; length is never penalised",
 			},
 		};
 	});

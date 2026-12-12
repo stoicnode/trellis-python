@@ -21,17 +21,17 @@ describe("aposd review regressions", () => {
 		expect(found[0]?.facts?.intermediates).toBe(40);
 	});
 
-	test("never flags data-only classes or more units than the decile rank", async () => {
+	test("never flags data-only or single-method classes", async () => {
 		const files: Record<string, string> = {};
 		for (let i = 0; i < 12; i += 1)
 			files[`d${i}.py`] =
 				`class D${i}:\n${Array.from({ length: 8 }, (_, n) => `    f${n}: int = 0`).join("\n")}\n`;
 		expect(kind(await findings(files), "aposd.shallow-module")).toEqual([]);
-		const tied: Record<string, string> = {};
+		const single: Record<string, string> = {};
 		for (let i = 0; i < 20; i += 1)
-			tied[`t${i}.py`] =
+			single[`t${i}.py`] =
 				`class T${i}:\n    def run(self, ${Array.from({ length: 8 }, (_, n) => `a${n}`).join(", ")}):\n        return a0\n`;
-		expect(kind(await findings(tied), "aposd.shallow-module")).toHaveLength(2);
+		expect(kind(await findings(single), "aposd.shallow-module")).toEqual([]);
 	});
 
 	test("gives property getters and setters distinct owners", async () => {
@@ -200,7 +200,7 @@ describe("aposd Fable review fixes", () => {
 		});
 	});
 
-	test("rejects the rank-relative shallow-module kind in failOnNew", async () => {
+	test("rejects the advisory shallow-module kind in failOnNew", async () => {
 		const root = await mkdtemp(join(tmpdir(), "trellis-aposd-"));
 		roots.push(root);
 		await writeFile(

@@ -1,4 +1,7 @@
-/** Pass-through variables: a parameter that is only handed down a chain of resolved calls. */
+/**
+ * Pass-through variables: a parameter that is only handed down a chain of resolved calls,
+ * measured along the shortest resolved chain to a read.
+ */
 import type { Finding } from "../contract/index.ts";
 import type { CallableFact, PassSite } from "../python/aposd-facts.ts";
 import {
@@ -64,8 +67,10 @@ interface Search {
 }
 
 interface Best {
-	/** Longest chain of pure hops ending where the value is actually read. */
+	/** Shortest chain of pure hops ending where the value is actually read. */
 	used: Hop[] | null;
+	/** Longest chain of pure hops to a read: the deepest single pass site. */
+	deepest: Hop[] | null;
 	/** Longest run of pure hops that ends in a call that cannot be resolved. */
 	unresolvedHops: number;
 	/** In-progress search nodes this result depended on; such a result is not cached. */
@@ -86,14 +91,19 @@ function absorb(best: Best, hop: Hop, sub: Best | null): void {
 		return;
 	}
 	for (const cut of sub.cuts) best.cuts.add(cut);
-	if (sub.used !== null && (best.used === null || sub.used.length + 1 > best.used.length))
+	if (sub.used !== null && (best.used === null || sub.used.length + 1 < best.used.length))
 		best.used = [hop, ...sub.used];
+	if (
+		sub.deepest !== null &&
+		(best.deepest === null || sub.deepest.length + 1 > best.deepest.length)
+	)
+		best.deepest = [hop, ...sub.deepest];
 	if (sub.unresolvedHops > 0)
 		best.unresolvedHops = Math.max(best.unresolvedHops, sub.unresolvedHops + 1);
 }
 
 /**
- * Best chain from one parameter. Cached per (function, parameter) unless the result was cut short by a
+ * Shortest chain to a read from one parameter. Cached per (function, parameter) unless the result was cut short by a
  * cycle back to a node still being explored, so mutual recursion cannot make the answer order-dependent.
  * Any unresolved pass anywhere below a hop makes the chain unconfirmed.
  */
@@ -103,18 +113,24 @@ function explore(file: AposdFile, hop: Hop, search: Search): Best {
 	const known = memo.get(key);
 	if (known !== undefined) return known;
 	const use = hop.fn.paramUses.find((candidate) => candidate.param === hop.param);
-	if (use === undefined) return { used: null, unresolvedHops: 0, cuts: new Set() };
-	if (stack.has(key)) return { used: null, unresolvedHops: 0, cuts: new Set([key]) };
-	if (!isPure(hop.fn, hop.param))
-		return { used: use.otherUses > 0 ? [hop] : null, unresolvedHops: 0, cuts: new Set() };
+	if (use === undefined) return { used: null, deepest: null, unresolvedHops: 0, cuts: new Set() };
+	if (stack.has(key)) return { used: null, deepest: null, unresolvedHops: 0, cuts: new Set([key]) };
+	if (!isPure(hop.fn, hop.param)) {
+		const read = use.otherUses > 0 ? [hop] : null;
+		return { used: read, deepest: read, unresolvedHops: 0, cuts: new Set() };
+	}
 	search.steps += 1;
-	if (search.steps > SEARCH_BUDGET) return { used: null, unresolvedHops: 1, cuts: new Set() };
+	if (search.steps > SEARCH_BUDGET)
+		return { used: null, deepest: null, unresolvedHops: 1, cuts: new Set() };
 	stack.add(key);
-	const best: Best = { used: null, unresolvedHops: 0, cuts: new Set() };
+	const best: Best = { used: null, deepest: null, unresolvedHops: 0, cuts: new Set() };
 	for (const site of use.passes) absorb(best, hop, explorePass(file, hop, site, search));
 	stack.delete(key);
 	best.cuts.delete(key);
-	if (best.unresolvedHops > 0) best.used = null;
+	if (best.unresolvedHops > 0) {
+		best.used = null;
+		best.deepest = null;
+	}
 	if (best.cuts.size === 0) memo.set(key, best);
 	return best;
 }
@@ -154,6 +170,7 @@ function variableFinding(
 	root: Hop,
 	chain: Hop[],
 	counts: Map<string, number>,
+	chainSelection: "shortest" | "deepest-site",
 ): Finding {
 	const key = `${root.fn.ownerKey}#${root.param}`;
 	const intermediates = chain.length - 1;
@@ -173,6 +190,8 @@ function variableFinding(
 				line: hop.fn.range.start.line,
 				endLine: hop.fn.range.end.line,
 			})),
+			chainSelection,
+			minDeepIntermediates: APOSD_THRESHOLDS.passThroughDeepIntermediates,
 			resolution: "same-file names and self-methods only",
 			minIntermediates: APOSD_THRESHOLDS.passThroughIntermediates,
 		},
@@ -184,13 +203,17 @@ export function passThroughVariables(file: AposdFile): VariableAnalysis {
 	const reached = reachedKeys(file, pure);
 	const counts = ownerCounts(file);
 	const minimum = APOSD_THRESHOLDS.passThroughIntermediates;
+	const deepMinimum = APOSD_THRESHOLDS.passThroughDeepIntermediates;
 	const memo = new Map<string, Best>();
 	const findings: Finding[] = [];
 	let unconfirmed = 0;
 	for (const root of pure.filter((hop) => !reached.has(`${hop.fn.index}:${hop.param}`))) {
 		const best = explore(file, root, { stack: new Set(), memo, steps: 0 });
+		const deep = best.deepest !== null && best.deepest.length - 1 >= deepMinimum;
 		if (best.used !== null && best.used.length - 1 >= minimum)
-			findings.push(variableFinding(file, root, best.used, counts));
+			findings.push(variableFinding(file, root, best.used, counts, "shortest"));
+		else if (deep && best.deepest !== null)
+			findings.push(variableFinding(file, root, best.deepest, counts, "deepest-site"));
 		else if (best.unresolvedHops >= minimum) unconfirmed += 1;
 	}
 	return { findings, unconfirmed };

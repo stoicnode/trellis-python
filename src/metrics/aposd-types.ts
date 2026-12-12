@@ -5,16 +5,15 @@ import type { PythonFileSyntax } from "../syntax/types.ts";
 
 /** Starting values from the book, tool defaults or judgment. None is calibrated. */
 export const APOSD_THRESHOLDS = {
-	classForwarders: 3,
-	delegateShare: 0.5,
+	classDelegateForwarders: 3,
 	accessorPairs: 3,
 	depthMinInterface: 8,
-	depthMinPopulation: 10,
-	depthDecile: 0.1,
-	tryMinCount: 3,
-	triesPer100Sloc: 4,
+	depthMaxRatio: 1.25,
+	depthMinMethods: 3,
+	silentBroadHandlers: 3,
 	repeatedHandlerFunctions: 3,
 	passThroughIntermediates: 2,
+	passThroughDeepIntermediates: 4,
 } as const;
 
 export interface AposdFile {

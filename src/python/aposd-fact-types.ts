@@ -52,7 +52,11 @@ export interface HandlerFact {
 	/** Normalized handler body: comments removed and the bound name masked. */
 	bodyKey: string;
 	statements: number;
+	/** The body is a single call: handling already lives in one helper. */
+	delegates: boolean;
 	calls: number;
+	/** The body contains a raise statement in its own scope. */
+	reraises: boolean;
 	callable: number | null;
 }
 
@@ -94,10 +98,14 @@ export interface ClassFact {
 	ownerKey: string;
 	range: Range;
 	bases: string[];
+	/** The `metaclass=` keyword, which is not a base. */
+	metaclass: string | null;
 	isPublic: boolean;
 	parentCallable: number | null;
 	/** Public data attributes: class-level names and `self.x` assignments. */
 	attributes: string[];
+	/** Attributes assigned a list/dict/set literal, comprehension or container constructor call. */
+	containerAttributes: string[];
 }
 
 export interface PythonAposdFacts {

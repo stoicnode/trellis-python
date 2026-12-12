@@ -9,6 +9,25 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 
 ## [Unreleased]
 
+### Changed
+
+- APOSD pass-through methods no longer flag three forwarding roles
+  (`slot-implementation`, `private-class-factory`, `container-operation`);
+  `aposd.pass-through-class` still counts every forwarder. The finding
+  `exemptions` fact string now lists those roles. Class facts gained
+  `ClassFact.containerAttributes` and `ClassFact.metaclass`; `ClassFact.bases`
+  no longer contains keyword arguments. Measured on the calibration corpus:
+  production 514 to 494 flags (-20), test 16 to 13 (-3).
+- APOSD exception-density (kind id `aposd.exception-density` unchanged) now
+  means silent broad handlers. Removed facts/thresholds `minTries` and
+  `minTriesPer100Sloc`; added `silentBroadHandlers`, `minSilentBroadHandlers`
+  and `members`. Pass-through variables keep reporting the shortest chain but
+  also flag a root whose deepest single pass site needs at least
+  `passThroughDeepIntermediates: 4` intermediates (fact `chainSelection`:
+  `shortest` or `deepest-site`). Handler facts gained `HandlerFact.reraises`;
+  repeated-handler delegation ignores logger-named receivers and requires the
+  bound exception as an argument, and handler call counts ignore nested scopes.
+
 ### Added
 
 - Added the opt-in `trellis.aposd` native analysis (`aposd: {enabled: true}` in
@@ -97,6 +116,15 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 
 ### Changed
 
+- Tightened three `aposd.*` detectors against the labelled evaluation set:
+  `aposd.pass-through-class` now requires 3 or more forwarders to one
+  `self.<attr>` delegate; `aposd.repeated-handler` skips handlers whose body is
+  one helper call and groups by caught exception type as well as body;
+  `aposd.shallow-module` is an absolute ratio (`B / I <= 1.25`) on standalone,
+  unsubclassed classes with 3 or more behaviour methods instead of the lowest
+  decile of every audited set. Thresholds changed (`classDelegateForwarders`,
+  `depthMaxRatio`, `depthMinMethods`), so `aposd.*` deltas against older
+  reports are noncomparable.
 - Python first-statement module/class/function docstrings are now excluded
   from executable function mass and clone tokens, covered-line unions and
   density denominators. Physical SLOC remains visible; new
@@ -150,6 +178,15 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
   and records runtime, RSS, completeness, unresolved-edge reasons, and
   source-located hotspot/clone evidence. The 2026-09-22 record leaves
   provisional scoring weights unchanged (trellis-stage6).
+- Changed three more `aposd.*` detectors against the labelled evaluation set:
+  `aposd.exception-density` now counts broad handlers (bare, `Exception`,
+  `BaseException`) that swallow silently (no raise, no call, bound exception
+  unused) and flags 3 or more per module instead of a try-rate;
+  `aposd.pass-through-variable` measures the shortest resolved chain to a read,
+  not the longest; `aposd.repeated-handler` treats a single call on an object
+  `self` holds (`self.x.handle(...)`, not logging) as delegation. Thresholds
+  changed (`tryMinCount` and `triesPer100Sloc` removed, `silentBroadHandlers`
+  added), so `aposd.*` deltas against older reports are noncomparable.
 
 ## [0.3.0] — 2026-09-19
 

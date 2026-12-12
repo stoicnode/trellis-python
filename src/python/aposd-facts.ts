@@ -43,6 +43,7 @@ interface Ctx {
 	classes: ClassFact[];
 	tries: PythonAposdFacts["tries"];
 	attributes: Map<number, Set<string>>;
+	containers: Map<number, Set<string>>;
 }
 
 function isPublicName(name: string): boolean {
@@ -80,6 +81,62 @@ function returnAnnotation(node: Node, text: string): string | null {
 	return def === undefined || first === undefined ? null : text.slice(first.from, def.to).trim();
 }
 
+const CONTAINER_LITERALS = new Set([
+	"ArrayExpression",
+	"DictionaryExpression",
+	"SetExpression",
+	"ArrayComprehensionExpression",
+	"DictionaryComprehensionExpression",
+	"SetComprehensionExpression",
+]);
+const CONTAINER_FACTORIES = new Set([
+	"list",
+	"dict",
+	"set",
+	"deque",
+	"defaultdict",
+	"OrderedDict",
+	"Counter",
+]);
+
+/** Whether an assignment statement stores a list/dict/set literal, comprehension or container call. */
+function assignsContainer(statement: Node, text: string): boolean {
+	const op = statement.children.findIndex((c) => c.name === "AssignOp");
+	const value = op === -1 ? undefined : statement.children[op + 1];
+	if (value === undefined) return false;
+	if (CONTAINER_LITERALS.has(value.name)) return true;
+	const callee = value.name === "CallExpression" ? value.children[0] : undefined;
+	return (
+		callee !== undefined && CONTAINER_FACTORIES.has(slice(text, callee).split(".").at(-1) ?? "")
+	);
+}
+
+/** Positional base expressions; `metaclass=...` and `*`/`**` arguments are not bases. */
+function baseExpressions(args: Node | undefined, text: string): string[] {
+	const groups: Node[][] = [[]];
+	for (const part of args?.children ?? []) {
+		if (part.name === "(" || part.name === ")") continue;
+		if (part.name === ",") groups.push([]);
+		else groups.at(-1)?.push(part);
+	}
+	return groups
+		.filter((g) => g.length === 1 && g[0] !== undefined)
+		.map((g) => slice(text, g[0] as Node));
+}
+
+/** The `metaclass=...` keyword of a class definition, which is not a base. */
+function metaclassOf(args: Node | undefined, text: string): string | null {
+	const kids = args?.children ?? [];
+	const at = kids.findIndex(
+		(c, i) =>
+			c.name === "AssignOp" &&
+			kids[i - 1] !== undefined &&
+			slice(text, kids[i - 1] as Node) === "metaclass",
+	);
+	const value = at === -1 ? undefined : kids[at + 1];
+	return value === undefined ? null : slice(text, value);
+}
+
 function addClass(ctx: Ctx, node: Node, frames: readonly Frame[]): Frame {
 	const name = nameOf(node, ctx.text);
 	const index = ctx.classes.length;
@@ -89,18 +146,22 @@ function addClass(ctx: Ctx, node: Node, frames: readonly Frame[]): Frame {
 		name,
 		ownerKey: ownerKey(frames, "class", name),
 		range: range(ctx.starts, node.from, node.to),
-		bases: (child(node, "ArgList")?.children ?? [])
-			.filter((c) => c.name !== "(" && c.name !== ")" && c.name !== ",")
-			.map((c) => slice(ctx.text, c)),
+		bases: baseExpressions(child(node, "ArgList"), ctx.text),
+		metaclass: metaclassOf(child(node, "ArgList"), ctx.text),
 		isPublic: isPublicName(name) && !insideFunction && frames.every((f) => isPublicName(f.name)),
 		parentCallable: nearestCallable(frames),
 		attributes: [],
+		containerAttributes: [],
 	});
 	const names = new Set<string>();
+	const containers = new Set<string>();
 	ctx.attributes.set(index, names);
+	ctx.containers.set(index, containers);
 	for (const statement of child(node, "Body")?.children ?? []) {
 		const target = statement.name === "AssignStatement" ? statement.children[0] : undefined;
-		if (target?.name === "VariableName") names.add(slice(ctx.text, target));
+		if (target?.name !== "VariableName") continue;
+		names.add(slice(ctx.text, target));
+		if (assignsContainer(statement, ctx.text)) containers.add(slice(ctx.text, target));
 	}
 	return { kind: "class", name, index };
 }
@@ -111,7 +172,10 @@ function collectSelfAttributes(ctx: Ctx, body: Node, receiver: string, classInde
 		const end = node.children.findIndex((c) => c.name === "AssignOp" || c.name === "UpdateOp");
 		for (const part of node.children.slice(0, end === -1 ? undefined : end)) {
 			const attribute = selfAttribute(part, ctx.text, receiver);
-			if (attribute !== null) ctx.attributes.get(classIndex)?.add(attribute);
+			if (attribute === null) continue;
+			ctx.attributes.get(classIndex)?.add(attribute);
+			if (node.name === "AssignStatement" && assignsContainer(node, ctx.text))
+				ctx.containers.get(classIndex)?.add(attribute);
 		}
 	});
 }
@@ -207,9 +271,12 @@ export function pythonAposdFacts(
 		classes: [],
 		tries: [],
 		attributes: new Map(),
+		containers: new Map(),
 	};
 	visit(ctx, nodeFromCursor(tree.cursor()), [], []);
-	for (const cls of ctx.classes)
+	for (const cls of ctx.classes) {
 		cls.attributes = [...(ctx.attributes.get(cls.index) ?? [])].filter(isPublicName).sort();
+		cls.containerAttributes = [...(ctx.containers.get(cls.index) ?? [])].sort();
+	}
 	return { callables: ctx.callables, classes: ctx.classes, tries: ctx.tries };
 }

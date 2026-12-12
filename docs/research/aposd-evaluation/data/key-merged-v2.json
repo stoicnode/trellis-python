@@ -1,0 +1,2745 @@
+{
+	"version": 1,
+	"seed": "trellis-aposd-gold-2",
+	"holdoutRepositories": [
+		"click",
+		"numpy",
+		"requests",
+		"sniffio"
+	],
+	"items": [
+		{
+			"blindId": "cc053e3cd8b2773a",
+			"candidateId": "dateutil:src/dateutil/tz/tz.py:42:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "57171188b56a90b9",
+			"candidateId": "click:src/click/core.py:964:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "646ac09281af47c4",
+			"candidateId": "requests:src/requests/structures.py:96:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "f26b25bbaa047b2f",
+			"candidateId": "numpy:numpy/polynomial/legendre.py:323:aposd.pass-through-variable:c1",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "24552b3c0464bf3f",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/ext/asyncio/session.py:214:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "40c5488b728d134d",
+			"candidateId": "flask:src/flask/ctx.py:54:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "effecb7c2468f954",
+			"candidateId": "click:src/click/testing.py:477:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "e2e0a28373b0e52e",
+			"candidateId": "requests:src/requests/models.py:378:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "53297cdf05105a8c",
+			"candidateId": "pydantic:pydantic/type_adapter.py:69:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "2ce8638ac27a13de",
+			"candidateId": "click:src/click/_termui_impl.py:683:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "47bfb634946b289f",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/ext/asyncio/scoping.py:131:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "75bc44ad42af635c",
+			"candidateId": "flask:src/flask/json/tag.py:187:aposd.pass-through-variable:value",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "329dcaf185325cef",
+			"candidateId": "packaging:src/packaging/metadata.py:732:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "ff925caeec2317ed",
+			"candidateId": "packaging:src/packaging/pylock.py:590:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "e9fbc6c67e5b4d34",
+			"candidateId": "pydantic:pydantic/v1/mypy.py:108:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "ab585af6c5e46d7a",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/postgresql/asyncpg.py:617:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "a406b66098b3af47",
+			"candidateId": "dateutil:src/dateutil/rrule.py:1263:aposd.pass-through-variable:day",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "5c8b2989b0a05132",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/postgresql/base.py:3241:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "277c2611468da4cb",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/orm/session.py:4678:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "a0fedf305577d3fe",
+			"candidateId": "flask:src/flask/sessions.py:284:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "138931137b8182db",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/util/_immutabledict_cy.py:72:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "cda38bc83da14626",
+			"candidateId": "dateutil:src/dateutil/tz/tz.py:779:aposd.pass-through-variable:dt",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "e1a8a13e49ee2465",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/orm/sync.py:108:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "e348c2fb784a331d",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/ext/asyncio/engine.py:1019:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "fbd6dc9ed44aa8ea",
+			"candidateId": "numpy:numpy/_core/_methods.py:249:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "843b5fc90e7f9a42",
+			"candidateId": "packaging:src/packaging/pylock.py:163:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "b95ba06a49751dbf",
+			"candidateId": "rich:rich/syntax.py:429:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "ae72a0b8482b2ed3",
+			"candidateId": "pydantic:pydantic/v1/validators.py:520:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "a5846e0c0727ec96",
+			"candidateId": "requests:src/requests/utils.py:1087:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "e61354ef97a2966d",
+			"candidateId": "pydantic:pydantic/deprecated/config.py:21:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "6261cd02e14eed09",
+			"candidateId": "jinja:src/jinja2/visitor.py:16:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "f4f057834edf7e86",
+			"candidateId": "rich:rich/markdown.py:91:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "39a88860502ba046",
+			"candidateId": "packaging:src/packaging/ranges.py:902:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "a163da6108403dba",
+			"candidateId": "numpy:numpy/_core/code_generators/generate_umath.py:42:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "f356fa044530352e",
+			"candidateId": "dateutil:src/dateutil/tz/tz.py:133:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "a2c1547e339ada6b",
+			"candidateId": "jinja:src/jinja2/filters.py:733:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "f35a0a6ece4a3ff2",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/postgresql/base.py:3575:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "db020263d3a7d1fd",
+			"candidateId": "flask:src/flask/json/tag.py:187:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "e238d344bbfd688c",
+			"candidateId": "click:src/click/shell_completion.py:278:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "8acfe6589edb624c",
+			"candidateId": "dateutil:src/dateutil/parser/_parser.py:241:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "1b8cbba84f9e93e2",
+			"candidateId": "packaging:src/packaging/dependency_groups.py:36:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "a9a62d315ff7ca42",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/orm/session.py:258:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "fad2e11a5506047b",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/util/queue.py:271:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "9a750acd55d92c3b",
+			"candidateId": "pydantic:pydantic/json_schema.py:223:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "579e7e087b34b230",
+			"candidateId": "attrs:src/attr/filters.py:48:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "263d25eb858550f4",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/orm/session.py:1472:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "eef5639a83fe2511",
+			"candidateId": "dateutil:src/dateutil/tz/win.py:125:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "0b7148a48e0743af",
+			"candidateId": "numpy:numpy/_core/code_generators/genapi.py:362:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "4f88d825486502e0",
+			"candidateId": "pydantic:pydantic/experimental/pipeline.py:640:aposd.pass-through-variable:v",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "cb9cf1e850776c35",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/testing/pickleable.py:68:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "37590b981bbdc6ff",
+			"candidateId": "click:src/click/testing.py:231:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "b0a6b6ebd9f7d812",
+			"candidateId": "requests:src/requests/__init__.py:49:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "0e7d285b6858625d",
+			"candidateId": "click:src/click/testing.py:479:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "1bed3062a902fd05",
+			"candidateId": "pydantic:pydantic/_internal/_schema_generation_shared.py:66:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "ca5c36b14b7d7a0d",
+			"candidateId": "attrs:src/attr/_funcs.py:114:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "cd7c7f1ed5e3307f",
+			"candidateId": "packaging:src/packaging/pylock.py:386:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "c8ece8ee29ec4894",
+			"candidateId": "dateutil:src/dateutil/tz/tz.py:168:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "8c7e65be21e4e86a",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/sql/compiler.py:7703:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "8962778d8fa2f960",
+			"candidateId": "rich:rich/console.py:1947:aposd.pass-through-variable:markup",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "6dcb171035517f5a",
+			"candidateId": "requests:src/requests/adapters.py:490:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "55c779fde5b16af4",
+			"candidateId": "pydantic:pydantic/json_schema.py:1651:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "5c1d13dbc9213776",
+			"candidateId": "pydantic:pydantic/mypy.py:994:aposd.pass-through-variable:fields",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "02d4acacf2bff7bb",
+			"candidateId": "click:src/click/types.py:381:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "40ddee153d26b1c0",
+			"candidateId": "click:src/click/testing.py:133:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "425e09edf21f9319",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/engine/base.py:601:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "475e446543afd496",
+			"candidateId": "click:src/click/testing.py:596:aposd.pass-through-variable:input",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "301fa43abb8f28fb",
+			"candidateId": "jinja:src/jinja2/compiler.py:250:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "b5643b128db6fe4f",
+			"candidateId": "jinja:src/jinja2/loaders.py:547:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "cb755e511814a1c2",
+			"candidateId": "numpy:numpy/_core/records.py:428:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "439b40f582cce99f",
+			"candidateId": "packaging:src/packaging/tags.py:119:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "991ea172093a3f91",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/sql/coercions.py:776:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "86b3ff9a3b30335f",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/sql/sqltypes.py:2694:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "d7b4bb44965d0b82",
+			"candidateId": "packaging:src/packaging/_elffile.py:48:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "f9b8df606d386581",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/orm/session.py:3279:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "827ad5d8641fc5be",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/util/queue.py:248:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "6786a294a8bb981a",
+			"candidateId": "numpy:numpy/_utils/_pep440.py:44:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "6c35ccb814fa15e2",
+			"candidateId": "requests:src/requests/compat.py:25:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "2cd02160868903fe",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/sql/sqltypes.py:1842:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "9e87dcd32a815029",
+			"candidateId": "flask:src/flask/helpers.py:116:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "58c62d52fed950d7",
+			"candidateId": "rich:rich/console.py:1819:aposd.pass-through-variable:renderable",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "5a0cff8519f5135e",
+			"candidateId": "attrs:src/attr/validators.py:114:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "a5bd1fce7d4cb77b",
+			"candidateId": "attrs:src/attr/_make.py:2902:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "8e8dfe5bba213865",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/oracle/base.py:1127:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "ca27f3acd20506a2",
+			"candidateId": "flask:src/flask/json/__init__.py:138:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "4797811548c420a7",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/util/queue.py:291:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "e0ac2fae019f54c3",
+			"candidateId": "jinja:src/jinja2/nativetypes.py:111:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "0995197538cdc778",
+			"candidateId": "pydantic:pydantic/_internal/_docs_extraction.py:58:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "b125c8bd1d047006",
+			"candidateId": "requests:src/requests/sessions.py:211:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "b909f60eb8c77357",
+			"candidateId": "flask:src/flask/sessions.py:100:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "bec2b283869bcf21",
+			"candidateId": "numpy:numpy/_core/code_generators/genapi.py:362:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "5215b415700dda36",
+			"candidateId": "jinja:src/jinja2/compiler.py:298:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "815069d28dfb4de8",
+			"candidateId": "rich:rich/logging.py:24:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "fc472be50e3c55b0",
+			"candidateId": "jinja:src/jinja2/environment.py:378:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "a93e9a6159e155df",
+			"candidateId": "packaging:src/packaging/version.py:109:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "1c1c239ba905294b",
+			"candidateId": "jinja:src/jinja2/compiler.py:1945:aposd.pass-through-variable:node",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "20ba6652279bb3fc",
+			"candidateId": "pydantic:pydantic/main.py:1015:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "79ef68f08e920797",
+			"candidateId": "flask:src/flask/templating.py:64:aposd.pass-through-variable:template",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "db7f910248c405bd",
+			"candidateId": "jinja:src/jinja2/loaders.py:393:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "39336ae36922286a",
+			"candidateId": "numpy:numpy/testing/_private/utils.py:2586:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "97796bce762d624f",
+			"candidateId": "click:src/click/_compat.py:354:aposd.pass-through-variable:encoding",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "8ee6e8b55bd7e679",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/sql/type_api.py:1587:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "65d31b03eb1deb77",
+			"candidateId": "dateutil:src/dateutil/tz/tz.py:386:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "b94331aa9245b810",
+			"candidateId": "numpy:numpy/lib/_function_base_impl.py:3574:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "ca82b2e7d53ec715",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/engine/default.py:260:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "033e3c5f68edca2d",
+			"candidateId": "packaging:src/packaging/pylock.py:553:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "45615b4936ef0aec",
+			"candidateId": "numpy:numpy/ma/extras.py:67:aposd.pass-through-variable:arr",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "85d594f3938bb9d1",
+			"candidateId": "rich:rich/styled.py:11:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "7c0fdcae8e22247e",
+			"candidateId": "packaging:src/packaging/errors.py:89:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "a6ea91b2b8a9ea40",
+			"candidateId": "packaging:src/packaging/specifiers.py:859:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "73cf66b2fbd46962",
+			"candidateId": "jinja:src/jinja2/bccache.py:184:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "f366a3effb51e0d0",
+			"candidateId": "click:src/click/_termui_impl.py:411:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "e6277a715b0a9a99",
+			"candidateId": "pydantic:pydantic/_internal/_validators.py:69:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "5fe81d38f5d95401",
+			"candidateId": "packaging:src/packaging/pylock.py:553:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "47a4135b8c6f6685",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/sql/base.py:1258:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "58bf1dc0e43594fc",
+			"candidateId": "rich:rich/table.py:153:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "069a4f3b827ef5c7",
+			"candidateId": "requests:src/requests/models.py:378:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "d27c30b693718ba6",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/mssql/base.py:1677:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "e1604e03aea6363d",
+			"candidateId": "click:src/click/_compat.py:347:aposd.pass-through-variable:errors",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "24ecea2f87ed5fdf",
+			"candidateId": "numpy:numpy/lib/_nanfunctions_impl.py:1886:aposd.pass-through-variable:a",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "58911aed02a44957",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/postgresql/base.py:4139:aposd.pass-through-variable:schema",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "cffbf3c83391eb3f",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/util/queue.py:237:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "8add333b72890884",
+			"candidateId": "jinja:src/jinja2/nodes.py:511:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "a06068665cb3c6b8",
+			"candidateId": "dateutil:src/dateutil/tz/tz.py:201:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "896c0d8d0025fdfe",
+			"candidateId": "requests:src/requests/cookies.py:367:aposd.pass-through-variable:name",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "80e7ede7af49b954",
+			"candidateId": "attrs:src/attr/_make.py:2030:aposd.pass-through-variable:base_attr_map",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "29b1f90929307d5b",
+			"candidateId": "click:src/click/testing.py:317:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "130fb0e5f6cf9d4b",
+			"candidateId": "click:src/click/core.py:63:aposd.pass-through-variable:incomplete",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "c41301f839a296f3",
+			"candidateId": "pydantic:pydantic/v1/networks.py:171:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "43c62236f3c56d2f",
+			"candidateId": "numpy:numpy/lib/_iotools.py:528:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "513a1af7eacecf5c",
+			"candidateId": "flask:src/flask/config.py:20:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "7c43a2eedae805a0",
+			"candidateId": "pydantic:pydantic/v1/types.py:1114:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "4795f4590895c92b",
+			"candidateId": "requests:src/requests/sessions.py:714:aposd.pass-through-variable:url",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "23ee0e204c269105",
+			"candidateId": "packaging:src/packaging/pylock.py:161:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "60a6432535491c1e",
+			"candidateId": "attrs:src/attr/_next_gen.py:643:aposd.pass-through-variable:inst",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "a7a6698925809c62",
+			"candidateId": "jinja:src/jinja2/nodes.py:164:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "cb4bec7da6336b51",
+			"candidateId": "rich:rich/console.py:343:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "07f5ae33a03456fb",
+			"candidateId": "rich:rich/_stack.py:14:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "b0e3398fd51fcde8",
+			"candidateId": "pydantic:pydantic/v1/utils.py:629:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "2bf2aea0239ca933",
+			"candidateId": "pydantic:pydantic/_internal/_typing_extra.py:416:aposd.pass-through-variable:globalns",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "d5bd29b85f388ab4",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/oracle/oracledb.py:725:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "0fdbaec8eec138a0",
+			"candidateId": "pydantic:pydantic/_internal/_validators.py:269:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "6ba3ee29a92228c5",
+			"candidateId": "rich:rich/console.py:2156:aposd.pass-through-variable:emoji",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "58b88d0a19a4d738",
+			"candidateId": "packaging:src/packaging/_ranges.py:775:aposd.pass-through-variable:op",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "9f5176a2962fde6d",
+			"candidateId": "requests:src/requests/cookies.py:391:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "59715522ab568f09",
+			"candidateId": "numpy:numpy/_core/defchararray.py:405:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "824a6ba38c306058",
+			"candidateId": "numpy:numpy/_utils/_pep440.py:76:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "37469a8b2a61a1f9",
+			"candidateId": "rich:rich/_unicode_data/__init__.py:44:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "280e739b34ac1720",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/sql/schema.py:331:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "d803637a3a51a41e",
+			"candidateId": "packaging:src/packaging/pylock.py:194:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "e906ce25549e2a38",
+			"candidateId": "numpy:numpy/lib/_format_impl.py:511:aposd.pass-through-variable:fp",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "5093668f64c2d455",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/orm/scoping.py:158:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "db2b1c71d752b396",
+			"candidateId": "pydantic:pydantic/v1/schema.py:109:aposd.pass-through-variable:ref_prefix",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "04a3227a50f64754",
+			"candidateId": "rich:rich/color_triplet.py:15:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "7517b69c3a8e1a75",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/sqlite/aiosqlite.py:194:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "8772c1a28a603d61",
+			"candidateId": "numpy:numpy/ma/core.py:392:aposd.pass-through-variable:obj",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "8d9749682252e707",
+			"candidateId": "flask:src/flask/ctx.py:93:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "0bcc780823458ba7",
+			"candidateId": "jinja:src/jinja2/runtime.py:145:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "0d883ccef6896030",
+			"candidateId": "jinja:src/jinja2/filters.py:657:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "849a36d975c06fce",
+			"candidateId": "click:src/click/core.py:2905:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "b42f93c51d4699ae",
+			"candidateId": "numpy:numpy/linalg/lapack_lite/clapack_scrub.py:109:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "8d90bd33f124109b",
+			"candidateId": "jinja:src/jinja2/bccache.py:76:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "0d5977b0c9a5f9b5",
+			"candidateId": "jinja:src/jinja2/environment.py:614:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "4b0c62c797f2e05d",
+			"candidateId": "dateutil:src/dateutil/utils.py:13:aposd.pass-through-variable:tzinfo",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "1f504ba486acacd4",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/testing/entities.py:28:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "f08573a75c4df4ec",
+			"candidateId": "jinja:src/jinja2/idtracking.py:117:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "7290b4ec45ac0a56",
+			"candidateId": "pydantic:pydantic/v1/version.py:5:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "4262dbdc6cfc2d7b",
+			"candidateId": "rich:rich/progress.py:239:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "25be0d64a24c8985",
+			"candidateId": "rich:rich/_windows.py:15:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "2139ca19a3942626",
+			"candidateId": "pydantic:pydantic/type_adapter.py:523:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "dce359bae7a6c935",
+			"candidateId": "attrs:src/attr/validators.py:570:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "16bb22bd34d0d629",
+			"candidateId": "rich:rich/_loop.py:9:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "e8acea0562669ea5",
+			"candidateId": "dateutil:src/dateutil/relativedelta.py:496:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "8f44b1cc4967a93d",
+			"candidateId": "click:src/click/types.py:915:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "998b568c63f19fd5",
+			"candidateId": "flask:src/flask/ctx.py:56:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "f7fd0ba017bf9c4f",
+			"candidateId": "sniffio:sniffio/_impl.py:77:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "4f5b9c9afc86bd4c",
+			"candidateId": "numpy:numpy/_core/arrayprint.py:123:aposd.pass-through-variable:floatmode",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "dbc2d3593c07775a",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/engine/cursor.py:1288:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "cd0bae3f2acbc2de",
+			"candidateId": "jinja:src/jinja2/environment.py:1344:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "1202b10997d7656c",
+			"candidateId": "packaging:src/packaging/metadata.py:635:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "0665b7a02a11b172",
+			"candidateId": "pydantic:pydantic/v1/validators.py:248:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "50f957f6ed07be8b",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/ext/instrumentation.py:223:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "c302f66338396daa",
+			"candidateId": "requests:src/requests/models.py:732:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "3e5bf6a933a9c6d7",
+			"candidateId": "requests:src/requests/utils.py:726:aposd.pass-through-variable:ip",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "ddcbd6b7ddd2d6df",
+			"candidateId": "numpy:numpy/linalg/lapack_lite/fortran.py:74:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "6123dd00b1981b0a",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/ext/hybrid.py:1389:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "4536ed90285a5df8",
+			"candidateId": "attrs:src/attr/_make.py:3084:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "c7f688e4929d1ec8",
+			"candidateId": "requests:src/requests/utils.py:100:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "72d486be14a08f74",
+			"candidateId": "jinja:src/jinja2/filters.py:1612:aposd.pass-through-variable:context",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "fb0a6b12cc72232e",
+			"candidateId": "packaging:src/packaging/_tokenizer.py:21:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "83698824cf5bfa3f",
+			"candidateId": "requests:src/requests/sessions.py:186:aposd.pass-through-variable:verify",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "5789fe027ba45cad",
+			"candidateId": "jinja:src/jinja2/parser.py:170:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "e3c22ce5577d2fe7",
+			"candidateId": "numpy:numpy/f2py/diagnose.py:24:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "4e30b091d35d5362",
+			"candidateId": "jinja:src/jinja2/lexer.py:319:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "af4c71d7dc8a8d33",
+			"candidateId": "requests:src/requests/adapters.py:158:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "2d116a53f49dfdf2",
+			"candidateId": "click:src/click/shell_completion.py:67:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "96dda652e28ad044",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/log.py:99:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "31f05c6c94a10ab4",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/orm/sync.py:35:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "467368d7222e5f36",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/orm/strategies.py:584:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "cb775b99ba6c74b1",
+			"candidateId": "numpy:numpy/lib/_utils_impl.py:85:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "62969748f600125d",
+			"candidateId": "pydantic:pydantic/functional_validators.py:216:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "93888712addef283",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/testing/assertions.py:440:aposd.pass-through-variable:msg",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "b16d21e589cd75c7",
+			"candidateId": "attrs:src/attr/_next_gen.py:434:aposd.pass-through-variable:converter",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "5b7726cce229aef7",
+			"candidateId": "numpy:numpy/f2py/symbolic.py:157:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "e9f7e394f51abf79",
+			"candidateId": "flask:src/flask/app.py:995:aposd.pass-through-variable:ctx",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "1be7075aa21f4fed",
+			"candidateId": "numpy:numpy/lib/_polynomial_impl.py:1096:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "c234bb31bf1f2cf2",
+			"candidateId": "numpy:numpy/ma/core.py:2982:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "02b652bdae8d648f",
+			"candidateId": "jinja:src/jinja2/utils.py:408:aposd.pass-through-variable:charset",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "d3a9ac057c46a3fe",
+			"candidateId": "click:src/click/_compat.py:45:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "1bc2c52282f6091b",
+			"candidateId": "dateutil:src/dateutil/parser/_parser.py:1585:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "2c82688579ec1a33",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/connectors/asyncio.py:186:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "d6a06c77baf303f1",
+			"candidateId": "rich:rich/theme.py:60:aposd.pass-through-variable:encoding",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "cab21615eb6d4d08",
+			"candidateId": "numpy:numpy/_core/code_generators/genapi.py:172:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "f4de53f75ca820da",
+			"candidateId": "packaging:src/packaging/pylock.py:467:aposd.pass-through-variable:d",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "71ab6ad9f1a91640",
+			"candidateId": "pydantic:pydantic/_internal/_generate_schema.py:857:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "3076d993b987d5cb",
+			"candidateId": "jinja:src/jinja2/environment.py:1072:aposd.pass-through-variable:globals",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "365bf467cbdafd6b",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/postgresql/ranges.py:665:aposd.pass-through-variable:other",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "229c31b84c4bcebf",
+			"candidateId": "requests:src/requests/help.py:14:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "8826fe4ddc8eab1b",
+			"candidateId": "click:src/click/core.py:2176:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "225e154977b4b5e1",
+			"candidateId": "packaging:src/packaging/pylock.py:395:aposd.pass-through-variable:d",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "acf79b46fd9259ee",
+			"candidateId": "jinja:src/jinja2/idtracking.py:230:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "9809720f65d68fa7",
+			"candidateId": "flask:src/flask/json/tag.py:219:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "773829107807cf31",
+			"candidateId": "numpy:numpy/lib/_ufunclike_impl.py:137:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "9575113e5c17e223",
+			"candidateId": "dateutil:src/dateutil/zoneinfo/rebuild.py:21:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "a809d8856b8c057f",
+			"candidateId": "dateutil:src/dateutil/relativedelta.py:596:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "fb84ec8dab312390",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/sqlite/base.py:2442:aposd.pass-through-variable:schema",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "00103bbd09d50997",
+			"candidateId": "flask:src/flask/sansio/scaffold.py:296:aposd.pass-through-variable:rule",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "83aa0e66ff0a865d",
+			"candidateId": "pydantic:pydantic/fields.py:530:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "a6d0b4ef3650c2e1",
+			"candidateId": "click:src/click/_compat.py:354:aposd.pass-through-variable:errors",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "0690a9db22b259d2",
+			"candidateId": "numpy:numpy/ma/mrecords.py:189:aposd.repeated-handler:",
+			"kind": "aposd.repeated-handler",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "a426bad290f41c29",
+			"candidateId": "click:src/click/core.py:213:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "9081add770db2e53",
+			"candidateId": "numpy:numpy/polynomial/legendre.py:323:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "0cf06492492e8b3f",
+			"candidateId": "requests:src/requests/structures.py:129:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "2af7701da74cca3b",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/testing/util.py:82:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "71979be145452e5b",
+			"candidateId": "numpy:numpy/lib/_datasource.py:105:aposd.exception-density:",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "34403a90f11869e2",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/postgresql/base.py:2137:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "891de16f2132c726",
+			"candidateId": "packaging:src/packaging/direct_url.py:164:aposd.pass-through-variable:d",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "e3624763acc0efbb",
+			"candidateId": "click:src/click/core.py:945:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "11ba855406f9e0e6",
+			"candidateId": "rich:rich/containers.py:111:aposd.pass-through-variable:overflow",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "43c8a974b61e7e1f",
+			"candidateId": "pydantic:pydantic/_internal/_generate_schema.py:324:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "820cf7b6b36cc906",
+			"candidateId": "click:src/click/testing.py:317:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": true
+		},
+		{
+			"blindId": "d61d56eecdc67701",
+			"candidateId": "rich:rich/containers.py:59:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "bc9eb32227788024",
+			"candidateId": "jinja:src/jinja2/runtime.py:595:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "0f67089cdd8f7b09",
+			"candidateId": "dateutil:src/dateutil/zoneinfo/__init__.py:54:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "6371978c9eff0ffa",
+			"candidateId": "numpy:numpy/ma/extras.py:1818:aposd.pass-through-variable:y",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "33df84aaa104cb78",
+			"candidateId": "pydantic:pydantic/_internal/_config.py:62:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "d97bb4e649a8cb45",
+			"candidateId": "flask:src/flask/testing.py:185:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "04960fcf0bf5c44c",
+			"candidateId": "flask:src/flask/json/provider.py:19:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "28756fa6390a0d9f",
+			"candidateId": "pydantic:pydantic/v1/schema.py:162:aposd.pass-through-variable:ref_prefix",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "a08d6b61ce9254d9",
+			"candidateId": "rich:rich/markdown.py:372:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "86ed500fe1b41850",
+			"candidateId": "pydantic:pydantic/type_adapter.py:599:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "b0b45c471d7cf82c",
+			"candidateId": "requests:src/requests/cookies.py:131:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "daebb6d36632478b",
+			"candidateId": "jinja:src/jinja2/filters.py:1369:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "90372de30bbbf6ab",
+			"candidateId": "rich:rich/containers.py:66:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "6298289fec45799f",
+			"candidateId": "flask:src/flask/sansio/scaffold.py:312:aposd.pass-through-variable:rule",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "d347ac0e3b2379a3",
+			"candidateId": "numpy:numpy/_build_utils/tempita/_tempita.py:98:aposd.pass-through-variable:line_offset",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "7b1551833b71de49",
+			"candidateId": "pydantic:pydantic/v1/validators.py:638:aposd.shallow-module:",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "fc5932859bd44884",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/postgresql/base.py:3079:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "958899923abc2bc5",
+			"candidateId": "click:src/click/_winconsole.py:215:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "eea7b98470b185e8",
+			"candidateId": "flask:src/flask/ctx.py:260:aposd.pass-through-class:",
+			"kind": "aposd.pass-through-class",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "a5e02369f64d8d9d",
+			"candidateId": "numpy:numpy/polynomial/chebyshev.py:182:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": true
+		},
+		{
+			"blindId": "43585f35aaa61458",
+			"candidateId": "pydantic:pydantic/mypy.py:345:aposd.pass-through-variable:force_typevars_invariant",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "19502c1845e62714",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/ext/asyncio/scoping.py:617:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "cd83b64076618751",
+			"candidateId": "pydantic:pydantic/json_schema.py:1197:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "82c18f414a65ce29",
+			"candidateId": "jinja:src/jinja2/runtime.py:780:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "9e38f546c74a67b3",
+			"candidateId": "jinja:src/jinja2/filters.py:1282:aposd.pass-through-variable:attribute",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "5ec3cc3570bc16aa",
+			"candidateId": "flask:src/flask/blueprints.py:19:aposd.pass-through-variable:static_url_path",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "0d4cc9122ab795ca",
+			"candidateId": "jinja:src/jinja2/nodes.py:86:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "d6e13475c822c2ee",
+			"candidateId": "rich:rich/console.py:1096:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "d787c536bb8fd5d6",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/postgresql/base.py:4110:aposd.pass-through-variable:schema",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "ed2dbb7e8c833cc3",
+			"candidateId": "jinja:src/jinja2/compiler.py:755:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "23332d07e073e623",
+			"candidateId": "dateutil:src/dateutil/tz/_common.py:245:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "b40fada80ee28138",
+			"candidateId": "jinja:src/jinja2/bccache.py:179:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "3ce09ed3c2fe01ee",
+			"candidateId": "flask:src/flask/ctx.py:68:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "2fae9a1f44aa598c",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/ext/asyncio/session.py:1730:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "3c472ccec6bbc62d",
+			"candidateId": "packaging:src/packaging/pylock.py:567:aposd.pass-through-variable:d",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "c25307e7e6cf579b",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/postgresql/psycopg.py:677:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "0db88ce54a64aed6",
+			"candidateId": "jinja:src/jinja2/lexer.py:461:aposd.pass-through-variable:members",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "fabec95c6a521905",
+			"candidateId": "jinja:src/jinja2/compiler.py:387:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "43be858c4ff8334b",
+			"candidateId": "pydantic:pydantic/_internal/_generics.py:484:aposd.pass-through-variable:parent",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "4aa5790ceb20335f",
+			"candidateId": "rich:rich/markdown.py:149:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "a39056332a6cab22",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/ext/associationproxy.py:1708:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "99bf351354ff4b8a",
+			"candidateId": "pydantic:pydantic/types.py:2455:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "acd9821affa37a85",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/sql/selectable.py:4434:aposd.pass-through-variable:offset",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "7b71acfc5f412aec",
+			"candidateId": "flask:src/flask/testing.py:275:aposd.pass-through-variable:args",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "89255628d07d58d9",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/testing/assertions.py:86:aposd.pass-through-variable:messages",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "d0186ed3e2caf091",
+			"candidateId": "rich:rich/console.py:881:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "dafb1e597ffa7971",
+			"candidateId": "packaging:src/packaging/tags.py:976:aposd.pass-through-variable:warn",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "7885c4618a378c7c",
+			"candidateId": "flask:src/flask/app.py:1024:aposd.pass-through-variable:ctx",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "505ba5ef2b1a8156",
+			"candidateId": "flask:src/flask/json/provider.py:181:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "5bb8a1a791358484",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/engine/interfaces.py:2765:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "0be1f75590f32b49",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/orm/context.py:276:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "60d9a05d7a4a26e6",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/orm/writeonly.py:425:aposd.pass-through-variable:dict_",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "ef30aa870e5046e3",
+			"candidateId": "jinja:src/jinja2/compiler.py:432:aposd.pass-through-variable:node",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "fb5d528421948dc5",
+			"candidateId": "attrs:src/attr/validators.py:599:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "dfa21e814fe834b7",
+			"candidateId": "attrs:src/attr/validators.py:687:aposd.pass-through-variable:validator",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "3175114a48412665",
+			"candidateId": "jinja:src/jinja2/filters.py:1680:aposd.pass-through-variable:args",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "f80f0e756a296469",
+			"candidateId": "jinja:src/jinja2/filters.py:1642:aposd.pass-through-variable:kwargs",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "0488f77f0017c75f",
+			"candidateId": "attrs:src/attr/_next_gen.py:434:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "554ceaaeb574b32d",
+			"candidateId": "jinja:src/jinja2/runtime.py:93:aposd.pass-through-variable:template_name",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "22037e5bf76e54cd",
+			"candidateId": "rich:rich/layout.py:299:aposd.pass-through-variable:layouts",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "6792e31f9a24f69d",
+			"candidateId": "flask:src/flask/helpers.py:200:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "63329e465de10e80",
+			"candidateId": "pydantic:pydantic/_internal/_schema_generation_shared.py:96:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "04d321c9ac89ad5e",
+			"candidateId": "rich:rich/console.py:1947:aposd.pass-through-variable:emoji",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "f2e25ddaa95ee2fc",
+			"candidateId": "rich:rich/progress.py:222:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "be1dd516a938e5fd",
+			"candidateId": "rich:rich/containers.py:108:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "413e3f44358301f7",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/orm/bulk_persistence.py:2039:aposd.pass-through-variable:params",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "9f8fbc98c612e96b",
+			"candidateId": "pydantic:pydantic/v1/mypy.py:154:aposd.pass-through-variable:ctx",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "a2378011952ad2cd",
+			"candidateId": "packaging:src/packaging/pylock.py:167:aposd.pass-through-variable:expected_type",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "268548827d82ead2",
+			"candidateId": "flask:src/flask/testing.py:88:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "8e85f501664a3b35",
+			"candidateId": "rich:rich/live.py:31:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "99712b7c4758d8e8",
+			"candidateId": "pydantic:pydantic/v1/utils.py:697:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "139abbee9eaf2ef1",
+			"candidateId": "packaging:src/packaging/direct_url.py:277:aposd.pass-through-variable:safe_user_passwords",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "603145e74025201a",
+			"candidateId": "flask:src/flask/sansio/scaffold.py:336:aposd.pass-through-variable:rule",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "cc720922b764917b",
+			"candidateId": "attrs:src/attr/_make.py:1141:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "3803b59772ce736c",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/ext/asyncio/engine.py:1223:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "336fb4d580fc8ebc",
+			"candidateId": "dateutil:src/dateutil/tz/_common.py:302:aposd.pass-through-variable:dt",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "d3c8777ecdfc35b3",
+			"candidateId": "packaging:src/packaging/direct_url.py:273:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "bbb96bef63e3c28b",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/postgresql/base.py:4104:aposd.pass-through-variable:schema",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "d722d0b173a77969",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/oracle/base.py:3474:aposd.pass-through-variable:scope",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "76bd992fa28b8596",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/oracle/base.py:3319:aposd.pass-through-variable:scope",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "9efa39fd07d905e7",
+			"candidateId": "flask:src/flask/json/tag.py:215:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "2b64ddaac7399eae",
+			"candidateId": "jinja:src/jinja2/compiler.py:1937:aposd.pass-through-variable:frame",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "143c907a4f08e5ce",
+			"candidateId": "flask:src/flask/sansio/app.py:939:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "eb279156fc665737",
+			"candidateId": "pydantic:pydantic/_internal/_validators.py:188:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "d1d61780db349153",
+			"candidateId": "jinja:src/jinja2/compiler.py:741:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "af910d433af009f2",
+			"candidateId": "pydantic:pydantic/types.py:2506:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "942864ff93191557",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/testing/assertions.py:501:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "1dd2ca18a081b026",
+			"candidateId": "flask:src/flask/json/tag.py:201:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "d4de27155b3eb1fd",
+			"candidateId": "jinja:src/jinja2/filters.py:1612:aposd.pass-through-variable:args",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "50500c9185caa70a",
+			"candidateId": "pydantic:pydantic/_internal/_generate_schema.py:2791:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "db3419e8a4e7e54c",
+			"candidateId": "attrs:src/attr/converters.py:36:aposd.pass-through-variable:inst",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "c8ab39f73376261f",
+			"candidateId": "rich:rich/progress.py:275:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "ac517e19ad7e9a66",
+			"candidateId": "flask:src/flask/sansio/scaffold.py:304:aposd.pass-through-variable:rule",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "1e7fffad385879fe",
+			"candidateId": "attrs:src/attr/_make.py:3057:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "0054075424ef6777",
+			"candidateId": "attrs:src/attr/validators.py:633:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "276628ce1c6de0f9",
+			"candidateId": "dateutil:src/dateutil/tz/_factories.py:20:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "88d1f903a61c9c49",
+			"candidateId": "pydantic:pydantic/v1/schema.py:162:aposd.pass-through-variable:by_alias",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "b9a4a938d42de487",
+			"candidateId": "pydantic:pydantic/json_schema.py:1175:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "820ffeca7621a642",
+			"candidateId": "flask:src/flask/sansio/scaffold.py:320:aposd.pass-through-variable:rule",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "f3e6d395b8b9e696",
+			"candidateId": "pydantic:pydantic/v1/schema.py:109:aposd.pass-through-variable:ref_template",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "50723d2b365b0216",
+			"candidateId": "rich:rich/file_proxy.py:59:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "ae9cf09768a6236a",
+			"candidateId": "rich:rich/status.py:85:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "d832a9348625b843",
+			"candidateId": "packaging:src/packaging/_tokenizer.py:140:aposd.pass-through-variable:name",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "9481c8e5b8215aa4",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/oracle/base.py:1136:aposd.pass-through-variable:type_",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "f5b7d21dc1f13cc7",
+			"candidateId": "pydantic:pydantic/v1/schema.py:1093:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "b4517744d47f981b",
+			"candidateId": "pydantic:pydantic/_internal/_typing_extra.py:407:aposd.pass-through-variable:value",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "590dd77a662bcd5d",
+			"candidateId": "pydantic:pydantic/v1/schema.py:681:aposd.pass-through-variable:known_models",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "f54c1ca95d30eaa7",
+			"candidateId": "packaging:src/packaging/ranges.py:1137:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "2fa5de7c99efe0ab",
+			"candidateId": "rich:rich/progress_bar.py:126:aposd.pass-through-variable:ascii",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "819c273275b7ef19",
+			"candidateId": "dateutil:src/dateutil/rrule.py:1474:aposd.pass-through-variable:value",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "fddbcecaac0f86a8",
+			"candidateId": "jinja:src/jinja2/environment.py:1231:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "f1781748bfc2b406",
+			"candidateId": "jinja:src/jinja2/filters.py:1652:aposd.pass-through-variable:args",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "e650e01c84cda7be",
+			"candidateId": "flask:src/flask/json/tag.py:169:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "5213c585d791a4b0",
+			"candidateId": "rich:rich/progress.py:1114:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "5542e8734cead318",
+			"candidateId": "packaging:src/packaging/_manylinux.py:57:aposd.pass-through-variable:executable",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "b5148abc66acf0f8",
+			"candidateId": "pydantic:pydantic/v1/schema.py:162:aposd.pass-through-variable:ref_template",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "76b9e3734655fd3c",
+			"candidateId": "pydantic:pydantic/v1/schema.py:551:aposd.pass-through-variable:model_name_map",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "e1078ee10835d8c8",
+			"candidateId": "dateutil:src/dateutil/tz/tz.py:743:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "100763e853defbdb",
+			"candidateId": "packaging:src/packaging/dependency_groups.py:133:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "7c7798a95ee402ae",
+			"candidateId": "pydantic:pydantic/main.py:1411:aposd.pass-through-variable:exclude_none",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "5083702a2c4ae817",
+			"candidateId": "flask:src/flask/app.py:86:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "0d200ae6cf7600bc",
+			"candidateId": "rich:rich/__init__.py:77:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "03b674478a87398c",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/testing/config.py:365:aposd.pass-through-variable:options",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "13adfc57b51022eb",
+			"candidateId": "pydantic:pydantic/json_schema.py:1133:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "e58dcb09b460ed26",
+			"candidateId": "pydantic:pydantic/v1/tools.py:41:aposd.pass-through-variable:type_",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "4c488d745e404361",
+			"candidateId": "pydantic:pydantic/v1/tools.py:63:aposd.pass-through-variable:type_",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "09fa91c70d877ba2",
+			"candidateId": "flask:src/flask/sansio/scaffold.py:328:aposd.pass-through-variable:rule",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "01d708580d5b87e2",
+			"candidateId": "jinja:src/jinja2/filters.py:647:aposd.pass-through-variable:value",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "b132321e4db479c9",
+			"candidateId": "jinja:src/jinja2/filters.py:1652:aposd.pass-through-variable:kwargs",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "7fb431a681fbe49d",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/sql/_selectable_constructors.py:259:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "aec2e1f74c86d36f",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/sql/type_api.py:1938:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "5ac9b3e3017edefb",
+			"candidateId": "jinja:src/jinja2/parser.py:469:aposd.pass-through-variable:extra_end_rules",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "30358d3ab34ef466",
+			"candidateId": "jinja:src/jinja2/filters.py:1680:aposd.pass-through-variable:context",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "b54bc4f5b9e8668c",
+			"candidateId": "jinja:src/jinja2/lexer.py:350:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "ed809f859345262f",
+			"candidateId": "rich:rich/text.py:1201:aposd.pass-through-variable:tab_size",
+			"kind": "aposd.pass-through-variable",
+			"flagged": false,
+			"holdout": false
+		},
+		{
+			"blindId": "b2282844a6b0e711",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/oracle/base.py:1266:aposd.pass-through-variable:type_",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "5667c818201e1d0a",
+			"candidateId": "jinja:src/jinja2/compiler.py:752:aposd.pass-through-method:",
+			"kind": "aposd.pass-through-method",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "2661480e5dc33f80",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/testing/assertions.py:440:aposd.pass-through-variable:except_cls",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "8df15baf089bf3f8",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/testing/assertions.py:98:aposd.pass-through-variable:messages",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		},
+		{
+			"blindId": "c9bbb0f400f2f89c",
+			"candidateId": "jinja:src/jinja2/filters.py:1576:aposd.pass-through-variable:context",
+			"kind": "aposd.pass-through-variable",
+			"flagged": true,
+			"holdout": false
+		}
+	],
+	"pools": [
+		{
+			"kind": "aposd.pass-through-method",
+			"stratum": "flagged",
+			"size": 514
+		},
+		{
+			"kind": "aposd.pass-through-method",
+			"stratum": "unflagged",
+			"size": 9232
+		},
+		{
+			"kind": "aposd.pass-through-class",
+			"stratum": "flagged",
+			"size": 23
+		},
+		{
+			"kind": "aposd.pass-through-class",
+			"stratum": "unflagged",
+			"size": 480
+		},
+		{
+			"kind": "aposd.trivial-accessors",
+			"stratum": "flagged",
+			"size": 0
+		},
+		{
+			"kind": "aposd.trivial-accessors",
+			"stratum": "unflagged",
+			"size": 77
+		},
+		{
+			"kind": "aposd.shallow-module",
+			"stratum": "flagged",
+			"size": 73
+		},
+		{
+			"kind": "aposd.shallow-module",
+			"stratum": "unflagged",
+			"size": 480
+		},
+		{
+			"kind": "aposd.exception-density",
+			"stratum": "flagged",
+			"size": 14
+		},
+		{
+			"kind": "aposd.exception-density",
+			"stratum": "unflagged",
+			"size": 246
+		},
+		{
+			"kind": "aposd.repeated-handler",
+			"stratum": "flagged",
+			"size": 13
+		},
+		{
+			"kind": "aposd.repeated-handler",
+			"stratum": "unflagged",
+			"size": 35
+		},
+		{
+			"kind": "aposd.pass-through-variable",
+			"stratum": "flagged",
+			"size": 229
+		},
+		{
+			"kind": "aposd.pass-through-variable",
+			"stratum": "unflagged",
+			"size": 9714
+		}
+	],
+	"shortfalls": []
+}

@@ -2,6 +2,7 @@
 import type { Finding } from "../contract/index.ts";
 import type { CallableFact, ClassFact } from "../python/aposd-facts.ts";
 import { ancestorDefines, type ClassIndex } from "./aposd-bases.ts";
+import { FORWARD_ROLES, forwardRole } from "./aposd-forward-roles.ts";
 import {
 	APOSD_THRESHOLDS,
 	type AposdFile,
@@ -63,7 +64,7 @@ function methodFinding(
 			overridesWorkspaceBase: cls !== undefined && ancestorDefines(index, { file, cls }, fn.name),
 			externalBases: cls === undefined ? [] : index.ancestry({ file, cls }).external,
 			targetIsLocalClass: file.facts.classes.some((c) => c.name === forward?.target),
-			exemptions: "dunder methods, decorated callables and bare zero-parameter calls are skipped",
+			exemptions: `dunder methods, decorated callables, bare zero-parameter calls and role exemptions (${FORWARD_ROLES.join(", ")}) are skipped`,
 		},
 	};
 }
@@ -73,23 +74,29 @@ function classFinding(
 	cls: ClassFact,
 	forwarders: readonly CallableFact[],
 	methods: number,
-	dominant: { delegate: string; count: number } | null,
+	dominant: { delegate: string; count: number },
 	counts: ReadonlyMap<string, number>,
 ): Finding {
 	return {
 		kind: "aposd.pass-through-class",
 		path: file.file.path,
 		range: cls.range,
-		summary: `${cls.name} has ${forwarders.length} of ${methods} public methods forwarding unchanged${dominant === null ? "" : ` (${dominant.count} to ${dominant.delegate})`}`,
+		summary: `${cls.name} forwards ${dominant.count} of ${methods} public methods unchanged to ${dominant.delegate}`,
 		facts: {
 			...baseFacts(file),
 			...ownerFacts(cls.ownerKey, counts),
 			forwarders: forwarders.map((fn) => fn.name),
 			publicMethods: methods,
-			dominantDelegate: dominant?.delegate ?? null,
-			dominantDelegateCount: dominant?.count ?? 0,
-			minForwarders: APOSD_THRESHOLDS.classForwarders,
-			delegateShare: APOSD_THRESHOLDS.delegateShare,
+			dominantDelegate: dominant.delegate,
+			dominantDelegateCount: dominant.count,
+			delegateForwarders: forwarders
+				.filter(
+					(fn) =>
+						fn.forward?.delegateKind === "self-attribute" &&
+						fn.forward.delegate === dominant.delegate,
+				)
+				.map((fn) => fn.name),
+			minDelegateForwarders: APOSD_THRESHOLDS.classDelegateForwarders,
 		},
 	};
 }
@@ -132,11 +139,7 @@ function classLevelFindings(
 	const methods = publicMethods(file, cls);
 	const forwarders = methods.filter((fn) => fn.forward !== null);
 	const dominant = dominantDelegate(forwarders);
-	const sharedDelegate =
-		dominant !== null &&
-		dominant.count >= 2 &&
-		dominant.count >= methods.length * APOSD_THRESHOLDS.delegateShare;
-	if (forwarders.length >= APOSD_THRESHOLDS.classForwarders || sharedDelegate)
+	if (dominant !== null && dominant.count >= APOSD_THRESHOLDS.classDelegateForwarders)
 		findings.push(classFinding(file, cls, forwarders, methods.length, dominant, counts));
 	const pairs = accessorPairs(file.facts.callables.filter((fn) => fn.classIndex === cls.index));
 	if (pairs.length >= APOSD_THRESHOLDS.accessorPairs)
@@ -161,7 +164,7 @@ export function forwardingFindings(file: AposdFile, index: ClassIndex): Finding[
 	const counts = ownerCounts(file);
 	return [
 		...file.facts.callables
-			.filter((fn) => fn.forward !== null)
+			.filter((fn) => fn.forward !== null && forwardRole(file, fn, index) === null)
 			.map((fn) => methodFinding(file, fn, counts, index)),
 		...file.facts.classes.flatMap((cls) => classLevelFindings(file, cls, counts)),
 	];
