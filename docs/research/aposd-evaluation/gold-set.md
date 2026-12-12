@@ -37,3 +37,7 @@ whether Trellis flagged the item. `key.json` holds that, and which items are hel
 - `key.json` records pool sizes per kind and stratum. Recall in `gold-metrics.ts` is an estimate weighted by those pool sizes (flagged pool x precision against unflagged pool x missed rate), not the raw sample ratio.
 - The held-out gate fails below 5 held-out flagged items, counts "unsure" as not correct, and fails while any held-out flagged item is unlabelled.
 - Not fixed: repeated-handler unflagged groups have exactly 2 parts (threshold is 3), so that kind is not fully blind. Module-level shallow findings are not sampled. `thresholdSweep` needs per-item scores, which the key does not store yet.
+
+## Model jury (replaces human labels; "model-labelled", never gold)
+
+`scripts/aposd-gold-jury.ts` merges per-juror label maps (`<name>-<chunk>.json`, blinded: jurors see `labels.json` chunks, never `key.json`) into a label file by strict majority; any split is "unsure". It reports Fleiss and pairwise Cohen kappa, per-kind precision, estimated recall and the scaled held-out gate. A rule may block only if jury precision clears the gate and the history test points the same way; otherwise advisory. The first run used Opus, Fable and Sonnet. A non-Anthropic juror (not Liquid or GLM) still needs a live OpenRouter key, which lives on the maintainer's machine.
