@@ -29,6 +29,7 @@ const manifest = JSON.parse(
 const flaggedNow = new Set<string>();
 const candidateIds = new Set<string>();
 let unlabelledFlags = 0;
+const flagsByKind: Record<string, { total: number; unlabelled: number }> = {};
 const labelled = new Set(key.items.map((i) => i.candidateId));
 for (const repo of manifest.repositories)
 	for (const scope of repo.scopes)
@@ -39,6 +40,10 @@ for (const repo of manifest.repositories)
 		)) {
 			candidateIds.add(c.id);
 			if (!c.flagged) continue;
+			const tally = flagsByKind[c.kind] ?? { total: 0, unlabelled: 0 };
+			flagsByKind[c.kind] = tally;
+			tally.total += 1;
+			if (!labelled.has(c.id)) tally.unlabelled += 1;
 			flaggedNow.add(c.id);
 			if (!labelled.has(c.id)) unlabelledFlags += 1;
 		}
@@ -64,6 +69,7 @@ const report = {
 	tuneItems,
 	run: argument(args, "--name", "run"),
 	unlabelledFlagsNow: unlabelledFlags,
+	flagsByKind,
 	...result,
 };
 writeFileSync(argument(args, "--out"), `${JSON.stringify(report, null, "\t")}\n`);

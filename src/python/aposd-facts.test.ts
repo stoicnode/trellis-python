@@ -130,6 +130,9 @@ describe("python aposd facts", () => {
 		expect(handlerOf("        return await handle(e)")).toBe(true);
 		expect(handlerOf("        handle_error(e)")).toBe(true);
 		expect(handlerOf("        self._handle(e)")).toBe(true);
+		expect(handlerOf("        self._conn._handle_exception(e)")).toBe(true);
+		expect(handlerOf("        return self.environment.handle_exception(e)")).toBe(true);
+		expect(handlerOf("        self.owner.handle(context=e)")).toBe(true);
 	});
 
 	test("does not treat logging calls or constructors as delegation", () => {
@@ -139,5 +142,44 @@ describe("python aposd facts", () => {
 		expect(handlerOf("        logger.warning('x', e)")).toBe(false);
 		expect(handlerOf("        return Result(e)")).toBe(false);
 		expect(handlerOf("        return self._log.error(e)")).toBe(false);
+		expect(handlerOf("        self.pool.Result(e)")).toBe(false);
+		expect(handlerOf("        other.owner.handle(e)")).toBe(false);
+	});
+
+	test("treats a logger-named receiver as logging, not delegation", () => {
+		const handlerOf = (body: string) =>
+			facts(`def f():\n    try:\n        x()\n    except E as e:\n${body}\n`).tries[0]?.handlers[0]
+				?.delegates;
+		expect(handlerOf("        self.app_logger.record(e)")).toBe(false);
+		expect(handlerOf("        self._LOG.emit(e)")).toBe(false);
+	});
+
+	test("requires the bound exception to be passed for self.x.method delegation", () => {
+		const handlerOf = (body: string) =>
+			facts(`def f():\n    try:\n        x()\n    except E as e:\n${body}\n`).tries[0]?.handlers[0]
+				?.delegates;
+		expect(handlerOf("        self.conn.close()")).toBe(false);
+		expect(handlerOf("        self.errors.append(other)")).toBe(false);
+		expect(handlerOf("        self.errors.append(e)")).toBe(true);
+	});
+
+	test("counts handler calls in its own scope only", () => {
+		const callsOf = (body: string) =>
+			facts(`def f():\n    try:\n        x()\n    except E as e:\n${body}\n`).tries[0]?.handlers[0]
+				?.calls;
+		expect(callsOf("        a()\n        b()")).toBe(2);
+		expect(callsOf("        def later():\n            a()\n            b()")).toBe(0);
+		expect(callsOf("        g = lambda: a()\n        c()")).toBe(1);
+	});
+
+	test("records whether a handler raises in its own scope", () => {
+		const raises = (body: string) =>
+			facts(`def f():\n    try:\n        x()\n    except E as e:\n${body}\n`).tries[0]?.handlers[0]
+				?.reraises;
+		expect(raises("        raise X() from e")).toBe(true);
+		expect(raises("        if c:\n            raise")).toBe(true);
+		expect(raises("        pass")).toBe(false);
+		expect(raises("        return None")).toBe(false);
+		expect(raises("        def later():\n            raise X()")).toBe(false);
 	});
 });

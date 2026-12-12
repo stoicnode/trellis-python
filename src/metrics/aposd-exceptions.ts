@@ -1,50 +1,11 @@
 /** Exception-handling density, repeated handlers and the exception-class census. */
 import { createHash } from "node:crypto";
 import type { Finding } from "../contract/index.ts";
+import type { HandlerFact } from "../python/aposd-fact-types.ts";
 import { APOSD_THRESHOLDS, type AposdFile, baseFacts } from "./aposd-types.ts";
 
 function digest(value: string): string {
 	return createHash("sha256").update(value).digest("hex").slice(0, 12);
-}
-
-export function densityFinding(file: AposdFile): Finding | null {
-	const tries = file.facts.tries;
-	const sloc = file.file.executableLines.code;
-	const first = tries[0];
-	const last = tries.at(-1);
-	if (first === undefined || last === undefined || sloc === 0) return null;
-	const rate = (tries.length / sloc) * 100;
-	if (tries.length < APOSD_THRESHOLDS.tryMinCount || rate < APOSD_THRESHOLDS.triesPer100Sloc)
-		return null;
-	return {
-		kind: "aposd.exception-density",
-		path: file.file.path,
-		range: {
-			start: first.range.start,
-			end: tries.reduce(
-				(end, t) => (t.range.end.line > end.line ? t.range.end : end),
-				last.range.end,
-			),
-		},
-		summary: `${tries.length} try blocks in ${sloc} executable lines (${rate.toFixed(1)} per 100); consider defining the errors out of existence`,
-		facts: {
-			...baseFacts(file),
-			ownerKey: "module",
-			identityState: "identified",
-			identityReason: null,
-			tryBlocks: tries.length,
-			executableSloc: sloc,
-			triesPer100Sloc: Math.round(rate * 100) / 100,
-			minTries: APOSD_THRESHOLDS.tryMinCount,
-			minTriesPer100Sloc: APOSD_THRESHOLDS.triesPer100Sloc,
-		},
-	};
-}
-
-interface HandlerMember {
-	range: Finding["range"];
-	callable: number;
-	exceptionType: string | null;
 }
 
 /** Caught-type group key: whitespace and parentheses removed, members sorted, so tuple order is irrelevant. */
@@ -56,6 +17,70 @@ function typeKey(exceptionType: string | null): string {
 		.filter((part) => part !== "")
 		.sort()
 		.join(",");
+}
+
+const CATCH_ALL = new Set(["Exception", "BaseException"]);
+
+/** A bare `except:` or any member of the caught type being `Exception` / `BaseException`. */
+function isBroad(type: string | null): boolean {
+	if (type === null) return true;
+	return typeKey(type)
+		.split(",")
+		.some((part) => CATCH_ALL.has(part.split(".").at(-1) ?? part));
+}
+
+/** Broad handler that neither raises, calls anything nor uses the bound exception. */
+function isSilentBroad(handler: HandlerFact): boolean {
+	return (
+		isBroad(handler.exceptionType) &&
+		!handler.reraises &&
+		handler.calls === 0 &&
+		!handler.bodyKey.split(" ").includes("$e")
+	);
+}
+
+export function densityFinding(file: AposdFile): Finding | null {
+	const tries = file.facts.tries;
+	const sloc = file.file.executableLines.code;
+	const first = tries[0];
+	const last = tries.at(-1);
+	if (first === undefined || last === undefined || sloc === 0) return null;
+	const silent = tries.flatMap((attempt) => attempt.handlers).filter(isSilentBroad);
+	if (silent.length < APOSD_THRESHOLDS.silentBroadHandlers) return null;
+	const rate = (tries.length / sloc) * 100;
+	return {
+		kind: "aposd.exception-density",
+		path: file.file.path,
+		range: {
+			start: first.range.start,
+			end: tries.reduce(
+				(end, t) => (t.range.end.line > end.line ? t.range.end : end),
+				last.range.end,
+			),
+		},
+		summary: `${silent.length} broad except handlers swallow errors silently (no raise, no call) among ${tries.length} try blocks; handle them, narrow the type or define the error out of existence`,
+		facts: {
+			...baseFacts(file),
+			ownerKey: "module",
+			identityState: "identified",
+			identityReason: null,
+			tryBlocks: tries.length,
+			executableSloc: sloc,
+			triesPer100Sloc: Math.round(rate * 100) / 100,
+			silentBroadHandlers: silent.length,
+			minSilentBroadHandlers: APOSD_THRESHOLDS.silentBroadHandlers,
+			members: silent.map((handler) => ({
+				startLine: handler.range.start.line,
+				endLine: handler.range.end.line,
+			})),
+		},
+	};
+}
+
+interface HandlerMember {
+	range: Finding["range"];
+	callable: number;
+	exceptionType: string | null;
 }
 
 /** Handlers grouped by caught type and body; helper-only and trivial handlers are skipped. */

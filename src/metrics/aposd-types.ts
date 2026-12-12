@@ -10,10 +10,10 @@ export const APOSD_THRESHOLDS = {
 	depthMinInterface: 8,
 	depthMaxRatio: 1.25,
 	depthMinMethods: 3,
-	tryMinCount: 3,
-	triesPer100Sloc: 4,
+	silentBroadHandlers: 3,
 	repeatedHandlerFunctions: 3,
 	passThroughIntermediates: 2,
+	passThroughDeepIntermediates: 4,
 } as const;
 
 export interface AposdFile {

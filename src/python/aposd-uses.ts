@@ -96,18 +96,81 @@ function normalizedKey(node: Node, text: string, bound: string | null): string {
 	return tokens.join(" ");
 }
 
-function countCalls(node: Node): number {
-	return (
-		(node.name === "CallExpression" ? 1 : 0) + node.children.reduce((n, c) => n + countCalls(c), 0)
+/** Calls made in the handler's own scope; nested defs and lambdas are not entered. */
+function countCalls(body: Node): number {
+	let calls = 0;
+	walkOwn(body, (node) => {
+		if (node.name === "CallExpression") calls += 1;
+	});
+	return calls;
+}
+
+const LOG_METHODS = new Set([
+	"debug",
+	"info",
+	"warning",
+	"warn",
+	"error",
+	"exception",
+	"critical",
+	"fatal",
+	"log",
+]);
+
+/** Receiver chain of `self.a.b(...)`: the method name and the attribute names between `self` and it. */
+function selfRootedCall(
+	target: Node | undefined,
+	text: string,
+): { method: string; holders: string[] } | null {
+	if (target?.name !== "MemberExpression" || target.children.length !== 3) return null;
+	const property = target.children[2];
+	if (property?.name !== "PropertyName") return null;
+	const holders: string[] = [];
+	let object = target.children[0];
+	while (object?.name === "MemberExpression" && object.children.length === 3) {
+		const step = object.children[2];
+		if (step?.name !== "PropertyName") return null;
+		holders.unshift(slice(text, step));
+		object = object.children[0];
+	}
+	if (object?.name !== "VariableName" || slice(text, object) !== "self" || holders.length < 1)
+		return null;
+	return { method: slice(text, property), holders };
+}
+
+function passesName(call: Node, bound: string | null, text: string): boolean {
+	if (bound === null) return false;
+	const args = call.children.find((c) => c.name === "ArgList");
+	if (args === undefined) return false;
+	return parseArgs(args, text).some(
+		(entry) => entry.value?.name === "VariableName" && slice(text, entry.value) === bound,
 	);
 }
 
-/** A bare or `return` call to a plain name or `self.` method; constructors and `obj.attr(...)` do not count. */
-function delegatesToHelper(statement: Node | undefined, text: string): boolean {
+/**
+ * A bare or `return` call to a plain name, a `self.` method or a method on something `self` holds
+ * (`self.x.handle(e)`); logging, constructors, other `obj.attr(...)` calls and `self.x.m(...)` that
+ * never receives the bound exception do not count.
+ */
+function delegatesToHelper(
+	statement: Node | undefined,
+	text: string,
+	bound: string | null,
+): boolean {
 	const call = singleCall(statement);
 	if (call === null) return false;
 	const callee = calleeOf(call, text, "self");
-	if (callee.kind === "other") return false;
+	if (callee.kind === "other") {
+		const rooted = selfRootedCall(call.children[0], text);
+		if (rooted === null) return false;
+		const { method, holders } = rooted;
+		return (
+			!/^[A-Z]/.test(method) &&
+			!LOG_METHODS.has(method) &&
+			!/log/i.test(holders.at(-1) ?? "") &&
+			passesName(call, bound, text)
+		);
+	}
 	return !/^[A-Z]/.test(callee.name);
 }
 
@@ -137,14 +200,19 @@ function handlerAt(
 	const last = typeNodes.at(-1);
 	const span: Range = range(starts, head.from, body.to);
 	const statements = statementsOf(body);
+	let reraises = false;
+	walkOwn(body, (node) => {
+		if (node.name === "RaiseStatement") reraises = true;
+	});
 	return {
 		range: span,
 		exceptionType:
 			first === undefined || last === undefined ? null : text.slice(first.from, last.to),
 		bodyKey: normalizedKey(body, text, bound),
 		statements: statements.length,
-		delegates: statements.length === 1 && delegatesToHelper(statements[0], text),
+		delegates: statements.length === 1 && delegatesToHelper(statements[0], text, bound),
 		calls: countCalls(body),
+		reraises,
 		callable,
 	};
 }

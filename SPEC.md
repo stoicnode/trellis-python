@@ -806,6 +806,7 @@ Git or network, and while it is off the report carries no `aposd` analysis,
 metric or finding. Thresholds are uncalibrated starting values recorded in the
 analysis identity; changing them, or toggling the analysis, makes `aposd.*`
 deltas noncomparable without invalidating the scored index comparison.
+`aposd.exception-density` counts broad handlers that swallow silently, not `try` blocks per line.
 `aposd.shallow-module` is an absolute depth ratio on standalone, unsubclassed
 classes with at least three behaviour methods (no rank within the audited set),
 and stays advisory: it is rejected in `policy.failOnNew`. The public surface is name-based (leading

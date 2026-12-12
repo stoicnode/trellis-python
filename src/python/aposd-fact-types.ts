@@ -55,6 +55,8 @@ export interface HandlerFact {
 	/** The body is a single call: handling already lives in one helper. */
 	delegates: boolean;
 	calls: number;
+	/** The body contains a raise statement in its own scope. */
+	reraises: boolean;
 	callable: number | null;
 }
 

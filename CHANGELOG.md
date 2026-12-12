@@ -9,6 +9,18 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 
 ## [Unreleased]
 
+### Changed
+
+- APOSD exception-density (kind id `aposd.exception-density` unchanged) now
+  means silent broad handlers. Removed facts/thresholds `minTries` and
+  `minTriesPer100Sloc`; added `silentBroadHandlers`, `minSilentBroadHandlers`
+  and `members`. Pass-through variables keep reporting the shortest chain but
+  also flag a root whose deepest single pass site needs at least
+  `passThroughDeepIntermediates: 4` intermediates (fact `chainSelection`:
+  `shortest` or `deepest-site`). Handler facts gained `HandlerFact.reraises`;
+  repeated-handler delegation ignores logger-named receivers and requires the
+  bound exception as an argument, and handler call counts ignore nested scopes.
+
 ### Added
 
 - Added the opt-in `trellis.aposd` native analysis (`aposd: {enabled: true}` in
@@ -159,6 +171,15 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
   and records runtime, RSS, completeness, unresolved-edge reasons, and
   source-located hotspot/clone evidence. The 2026-09-22 record leaves
   provisional scoring weights unchanged (trellis-stage6).
+- Changed three more `aposd.*` detectors against the labelled evaluation set:
+  `aposd.exception-density` now counts broad handlers (bare, `Exception`,
+  `BaseException`) that swallow silently (no raise, no call, bound exception
+  unused) and flags 3 or more per module instead of a try-rate;
+  `aposd.pass-through-variable` measures the shortest resolved chain to a read,
+  not the longest; `aposd.repeated-handler` treats a single call on an object
+  `self` holds (`self.x.handle(...)`, not logging) as delegation. Thresholds
+  changed (`tryMinCount` and `triesPer100Sloc` removed, `silentBroadHandlers`
+  added), so `aposd.*` deltas against older reports are noncomparable.
 
 ## [0.3.0] — 2026-09-19
 

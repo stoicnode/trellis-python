@@ -182,6 +182,88 @@ describe("aposd pass-through variables", () => {
 	});
 });
 
+describe("aposd pass-through variable chain selection", () => {
+	const names = (found: Found[]) => found.map((f) => f.facts?.parameter);
+
+	test("does not confirm a parameter the root also hands straight to a reader", async () => {
+		const source = [
+			"def top(ctx, x):",
+			"    probe(ctx)",
+			"    return mid(ctx, x)",
+			"def probe(ctx):",
+			"    return ctx.ready",
+			"def mid(ctx, x):",
+			"    return low(x, ctx=ctx)",
+			"def low(x, ctx=None):",
+			"    return ctx.use(x)",
+			"",
+		].join("\n");
+		const found = kind(await findings({ "c.py": source }), "aposd.pass-through-variable");
+		expect(names(found)).not.toContain("ctx");
+	});
+
+	test("reports the shortest chain to a read", async () => {
+		const source = [
+			"def top(ctx):",
+			"    return a(ctx)",
+			"def a(ctx):",
+			"    b(ctx)",
+			"    return far(ctx)",
+			"def b(ctx):",
+			"    return ctx.v",
+			"def far(ctx):",
+			"    return farther(ctx)",
+			"def farther(ctx):",
+			"    return ctx.w",
+			"",
+		].join("\n");
+		const found = kind(await findings({ "c.py": source }), "aposd.pass-through-variable");
+		expect(found).toHaveLength(1);
+		expect(found[0]?.facts).toMatchObject({ intermediates: 2, chainSelection: "shortest" });
+		expect((found[0]?.facts?.chain as { function: string }[]).map((h) => h.function)).toEqual([
+			"top",
+			"a",
+			"b",
+		]);
+	});
+
+	const layers = (n: number) => {
+		const lines = ["def top(ctx):", "    ctx_ok(ctx)", "    return l1(ctx)"];
+		for (let i = 1; i <= n; i += 1)
+			lines.push(`def l${i}(ctx):`, i === n ? "    return ctx.v" : `    return l${i + 1}(ctx)`);
+		lines.push("def ctx_ok(ctx):", "    return ctx.ok", "");
+		return lines.join("\n");
+	};
+
+	test("flags a root whose deepest site is a long thread despite a 1-hop direct use", async () => {
+		const found = kind(await findings({ "c.py": layers(6) }), "aposd.pass-through-variable");
+		expect(found).toHaveLength(1);
+		expect(found[0]?.facts).toMatchObject({ chainSelection: "deepest-site", intermediates: 6 });
+	});
+
+	test("does not flag a root whose deepest site has only 3 layers", async () => {
+		const found = kind(await findings({ "c.py": layers(3) }), "aposd.pass-through-variable");
+		expect(names(found)).not.toContain("ctx");
+	});
+
+	test("still confirms when every branch only forwards", async () => {
+		const source = [
+			"def top(ctx, k):",
+			"    return left(ctx) if k else right(ctx)",
+			"def left(ctx):",
+			"    return low(ctx)",
+			"def right(ctx):",
+			"    return low(ctx)",
+			"def low(ctx):",
+			"    return ctx.v",
+			"",
+		].join("\n");
+		const found = kind(await findings({ "c.py": source }), "aposd.pass-through-variable");
+		expect(found).toHaveLength(1);
+		expect(found[0]?.facts).toMatchObject({ intermediates: 2 });
+	});
+});
+
 describe("aposd exception density", () => {
 	const guarded = (name: string, body = "log(e)\n        return None", type = "OSError") =>
 		[
@@ -192,14 +274,71 @@ describe("aposd exception density", () => {
 			`        ${body}`,
 		].join("\n");
 
-	test("flags dense try blocks and the same handler repeated across functions", async () => {
+	const join = (parts: string[]) => `${parts.join("\n")}\n`;
+
+	test("flags the same handler repeated across functions", async () => {
 		const source = `${["a", "b", "c"].map((n) => guarded(n)).join("\n")}\n`;
 		const all = await findings({ "e.py": source });
-		expect(kind(all, "aposd.exception-density")[0]?.facts).toMatchObject({ tryBlocks: 3 });
+		expect(kind(all, "aposd.exception-density")).toEqual([]);
 		expect(kind(all, "aposd.repeated-handler")[0]?.facts).toMatchObject({
 			functions: 3,
 			exceptionType: "OSError",
 		});
+	});
+
+	test("flags a module with three silent catch-all handlers", async () => {
+		const bare = [
+			"def c(x):",
+			"    try:",
+			"        return load(x)",
+			"    except:",
+			"        return None",
+		];
+		const source = join([
+			guarded("a", "pass", "Exception"),
+			guarded("b", "pass", "Exception"),
+			bare.join("\n"),
+		]);
+		const found = kind(await findings({ "e.py": source }), "aposd.exception-density");
+		expect(found).toHaveLength(1);
+		expect(found[0]?.facts).toMatchObject({
+			silentBroadHandlers: 3,
+			minSilentBroadHandlers: 3,
+			tryBlocks: 3,
+		});
+		expect((found[0]?.facts?.members as unknown[]).length).toBe(3);
+		expect(found[0]?.range.start.line).toBe(2);
+	});
+
+	test("does not flag narrow, re-raising, acting or two silent handlers", async () => {
+		const three = (body: string, type: string) =>
+			join(["a", "b", "c"].map((n) => guarded(n, body, type)));
+		const cases = [
+			three("pass", "KeyError"),
+			three("raise Missing(x) from e", "Exception"),
+			three("cleanup()\n        raise", "BaseException"),
+			three("log(e)", "Exception"),
+			three("last = e", "Exception"),
+			join([
+				guarded("a", "pass", "Exception"),
+				guarded("b", "pass", "Exception"),
+				guarded("c", "pass", "KeyError"),
+			]),
+		];
+		for (const source of cases)
+			expect(kind(await findings({ "e.py": source }), "aposd.exception-density")).toEqual([]);
+	});
+
+	test("treats a tuple containing Exception as broad", async () => {
+		const source = join(
+			["a", "b", "c"].map((n) => guarded(n, "continue_ = False", "(KeyError, Exception)")),
+		);
+		expect(kind(await findings({ "e.py": source }), "aposd.exception-density")).toHaveLength(1);
+	});
+
+	test("does not flag handlers that delegate to a collaborator's helper", async () => {
+		const source = join(["a", "b", "c"].map((n) => guarded(n, "self.conn.handle(e)")));
+		expect(kind(await findings({ "e.py": source }), "aposd.repeated-handler")).toEqual([]);
 	});
 
 	test("does not flag handlers that already delegate to one helper", async () => {
