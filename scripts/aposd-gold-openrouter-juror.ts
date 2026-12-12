@@ -2,7 +2,9 @@
 /**
  * One more juror for the APOSD gold set, run through OpenRouter (opt-in network use; needs
  * OPENROUTER_API_KEY). Sends only blinded code excerpts, never the key file. Research only.
- * usage: aposd-gold-openrouter-juror.ts --labels <json> --out-dir <dir> --name <juror> --model <slug> [--max-usd 1]
+ * usage: aposd-gold-openrouter-juror.ts --labels <json> --out-dir <dir> --name <juror> --model <slug> [--mode chat|decisions] [--max-usd 1]
+ * decisions mode is the Liquid Decisions API (alpha endpoint): P(true) >= 0.65 is yes, <= 0.35 is no, else unsure,
+ * and a low evidence answer (< 0.5) is unsure.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -59,6 +61,76 @@ async function ask(
 	throw new Error("juror call failed after 3 attempts");
 }
 
+const noul = z.object({ noul: z.number().min(0).max(1) });
+const decisionsSchema = z.object({
+	answers: z.record(z.string(), z.unknown()),
+	usage: z.object({ cost: z.number().optional() }).optional(),
+});
+
+type Item = { blindId: string; question: string; focus: string; excerpt: string; path: string };
+
+function decisionBody(model: string, items: readonly Item[]): unknown {
+	const questions: Record<string, unknown> = {};
+	for (const item of items) {
+		const lead = `For the record with id ${JSON.stringify(item.blindId)}: `;
+		const focus = item.focus === "" ? "" : ` (focus: ${item.focus})`;
+		questions[`${item.blindId}__problem`] = {
+			type: "noul",
+			instructions: `${lead}${item.question}${focus}`,
+			criteria: {
+				true: "Yes, clearly, for the code shown",
+				false: "No, the code is fine as it is",
+			},
+		};
+		questions[`${item.blindId}__evidence`] = {
+			type: "noul",
+			instructions: `${lead}Does the excerpt contain enough context to judge this question reliably?`,
+			criteria: { true: "The relevant code is visible", false: "It depends on code not shown" },
+		};
+	}
+	return {
+		model,
+		state: {
+			description: "Python code excerpts to judge",
+			records: items.map((i) => ({ id: i.blindId, path: i.path, excerpt: i.excerpt })),
+		},
+		questions,
+		provider: { data_collection: "deny" },
+	};
+}
+
+function decide(problem: unknown, evidence: unknown): string {
+	const p = noul.safeParse(problem);
+	const e = noul.safeParse(evidence);
+	if (!p.success || !e.success || e.data.noul < 0.5) return "unsure";
+	if (p.data.noul >= 0.65) return "yes";
+	return p.data.noul <= 0.35 ? "no" : "unsure";
+}
+
+async function askDecisions(
+	apiKey: string,
+	model: string,
+	items: readonly Item[],
+): Promise<{ labels: Record<string, string>; cost: number }> {
+	for (let attempt = 1; attempt <= 3; attempt++) {
+		const res = await fetch("https://openrouter.ai/api/alpha/decisions", {
+			method: "POST",
+			headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+			body: JSON.stringify(decisionBody(model, items)),
+		});
+		if (!res.ok) continue;
+		const body = decisionsSchema.parse(await res.json());
+		const labels = Object.fromEntries(
+			items.map((i) => [
+				i.blindId,
+				decide(body.answers[`${i.blindId}__problem`], body.answers[`${i.blindId}__evidence`]),
+			]),
+		);
+		return { labels, cost: body.usage?.cost ?? 0 };
+	}
+	throw new Error("decisions call failed after 3 attempts");
+}
+
 async function main(): Promise<void> {
 	const args = process.argv.slice(2);
 	const apiKey = process.env.OPENROUTER_API_KEY;
@@ -69,6 +141,7 @@ async function main(): Promise<void> {
 	const outDir = resolve(argument(args, "--out-dir"));
 	const name = argument(args, "--name");
 	const model = argument(args, "--model");
+	const mode = argument(args, "--mode", "chat");
 	const cap = Number(argument(args, "--max-usd", "1"));
 	const items = file.items.map((i) => ({
 		blindId: i.blindId,
@@ -83,7 +156,10 @@ async function main(): Promise<void> {
 	for (let start = 0, n = 0; start < items.length; start += CHUNK, n++) {
 		if (spent >= cap) throw new Error(`spend cap $${cap} reached after ${n} chunks`);
 		const chunk = items.slice(start, start + CHUNK);
-		const { labels, cost } = await ask(apiKey, model, chunk);
+		const { labels, cost } =
+			mode === "decisions"
+				? await askDecisions(apiKey, model, chunk)
+				: await ask(apiKey, model, chunk);
 		spent += cost;
 		const out = Object.fromEntries(chunk.map((i) => [i.blindId, labels[i.blindId] ?? "unsure"]));
 		writeFileSync(join(outDir, `${name}-${n}.json`), JSON.stringify(out));
