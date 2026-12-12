@@ -30,6 +30,12 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 
 ### Added
 
+- Research-only APOSD violation injectors (`src/research/violation-injectors.ts`) and
+  `scripts/aposd-injection-recall.ts`: per-kind detector self-check pass rate (by construction at
+  thresholds, not recall) over distinct injected sites with Wilson intervals; symlink-safe copies,
+  canary-verified tests, and a non-zero exit on missed, invalid or baseline-failed trials.
+  Synthetic data is never for precision or thresholds
+  (`docs/research/aposd-evaluation/injection.md`).
 - Added the opt-in `trellis.aposd` native analysis (`aposd: {enabled: true}` in
   `trellis.yaml`): deterministic, unscored Python findings for pass-through
   methods and classes, trivial accessors, shallow-module candidates, exception
