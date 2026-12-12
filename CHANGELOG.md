@@ -97,6 +97,15 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 
 ### Changed
 
+- Tightened three `aposd.*` detectors against the labelled evaluation set:
+  `aposd.pass-through-class` now requires 3 or more forwarders to one
+  `self.<attr>` delegate; `aposd.repeated-handler` skips handlers whose body is
+  one helper call and groups by caught exception type as well as body;
+  `aposd.shallow-module` is an absolute ratio (`B / I <= 1.25`) on standalone,
+  unsubclassed classes with 3 or more behaviour methods instead of the lowest
+  decile of every audited set. Thresholds changed (`classDelegateForwarders`,
+  `depthMaxRatio`, `depthMinMethods`), so `aposd.*` deltas against older
+  reports are noncomparable.
 - Python first-statement module/class/function docstrings are now excluded
   from executable function mass and clone tokens, covered-line unions and
   density denominators. Physical SLOC remains visible; new

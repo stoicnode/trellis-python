@@ -41,15 +41,43 @@ export function densityFinding(file: AposdFile): Finding | null {
 	};
 }
 
+interface HandlerMember {
+	range: Finding["range"];
+	callable: number;
+	exceptionType: string | null;
+}
+
+/** Caught-type group key: whitespace and parentheses removed, members sorted, so tuple order is irrelevant. */
+function typeKey(exceptionType: string | null): string {
+	if (exceptionType === null) return "";
+	return exceptionType
+		.replace(/[\s()]/g, "")
+		.split(",")
+		.filter((part) => part !== "")
+		.sort()
+		.join(",");
+}
+
+/** Handlers grouped by caught type and body; helper-only and trivial handlers are skipped. */
+function handlerGroups(file: AposdFile): Map<string, HandlerMember[]> {
+	const groups = new Map<string, HandlerMember[]>();
+	for (const handler of file.facts.tries.flatMap((attempt) => attempt.handlers)) {
+		const trivial = handler.calls === 0 && handler.statements < 2;
+		if (handler.callable === null || handler.delegates || trivial) continue;
+		const key = `${typeKey(handler.exceptionType)}\0${handler.bodyKey}`;
+		const members = groups.get(key) ?? [];
+		members.push({
+			range: handler.range,
+			callable: handler.callable,
+			exceptionType: handler.exceptionType,
+		});
+		groups.set(key, members);
+	}
+	return groups;
+}
+
 export function repeatedHandlerFindings(file: AposdFile): Finding[] {
-	const groups = new Map<string, { range: Finding["range"]; callable: number }[]>();
-	for (const attempt of file.facts.tries)
-		for (const handler of attempt.handlers) {
-			if (handler.callable === null || (handler.calls === 0 && handler.statements < 2)) continue;
-			const members = groups.get(handler.bodyKey) ?? [];
-			members.push({ range: handler.range, callable: handler.callable });
-			groups.set(handler.bodyKey, members);
-		}
+	const groups = handlerGroups(file);
 	const findings: Finding[] = [];
 	for (const [key, members] of groups) {
 		const functions = new Set(members.map((member) => member.callable));
@@ -59,12 +87,13 @@ export function repeatedHandlerFindings(file: AposdFile): Finding[] {
 			kind: "aposd.repeated-handler",
 			path: file.file.path,
 			range: first.range,
-			summary: `the same except body appears in ${functions.size} functions; aggregate the handling in one place`,
+			summary: `the same except ${first.exceptionType === null ? "" : `${first.exceptionType} `}body appears in ${functions.size} functions; aggregate the handling in one place`,
 			facts: {
 				...baseFacts(file),
 				ownerKey: `handler:${digest(key)}`,
 				identityState: "identified",
 				identityReason: null,
+				exceptionType: first.exceptionType,
 				functions: functions.size,
 				members: members.map((member) => ({
 					startLine: member.range.start.line,

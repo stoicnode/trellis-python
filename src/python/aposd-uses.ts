@@ -1,7 +1,7 @@
 /** Parameter-use classification, raised exceptions and except handlers from the Lezer tree. */
 import type { Range } from "../contract/index.ts";
 import type { HandlerFact, ParamFact, ParamUse } from "./aposd-fact-types.ts";
-import { calleeOf } from "./aposd-forward.ts";
+import { calleeOf, singleCall } from "./aposd-forward.ts";
 import { parseArgs, slice, statementsOf, walkOwn } from "./aposd-syntax.ts";
 import { type Node, range } from "./tree.ts";
 
@@ -102,6 +102,15 @@ function countCalls(node: Node): number {
 	);
 }
 
+/** A bare or `return` call to a plain name or `self.` method; constructors and `obj.attr(...)` do not count. */
+function delegatesToHelper(statement: Node | undefined, text: string): boolean {
+	const call = singleCall(statement);
+	if (call === null) return false;
+	const callee = calleeOf(call, text, "self");
+	if (callee.kind === "other") return false;
+	return !/^[A-Z]/.test(callee.name);
+}
+
 function handlerAt(
 	kids: readonly Node[],
 	at: number,
@@ -127,12 +136,14 @@ function handlerAt(
 	const first = typeNodes[0];
 	const last = typeNodes.at(-1);
 	const span: Range = range(starts, head.from, body.to);
+	const statements = statementsOf(body);
 	return {
 		range: span,
 		exceptionType:
 			first === undefined || last === undefined ? null : text.slice(first.from, last.to),
 		bodyKey: normalizedKey(body, text, bound),
-		statements: statementsOf(body).length,
+		statements: statements.length,
+		delegates: statements.length === 1 && delegatesToHelper(statements[0], text),
 		calls: countCalls(body),
 		callable,
 	};

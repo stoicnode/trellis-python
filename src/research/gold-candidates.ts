@@ -4,7 +4,7 @@
  */
 import { effectiveAposdConfig } from "../contract/index.ts";
 import { discoverSourceInventory } from "../discovery/index.ts";
-import { APOSD_THRESHOLDS, analyzeAposd } from "../metrics/aposd.ts";
+import { analyzeAposd } from "../metrics/aposd.ts";
 import { type CallableFact, pythonAposdFacts } from "../python/aposd-facts.ts";
 import { buildSyntaxInventory } from "../syntax/index.ts";
 import type { FileSyntax } from "../syntax/types.ts";
@@ -87,6 +87,8 @@ interface FileContext {
 	text: string;
 	facts: ReturnType<typeof pythonAposdFacts>;
 	flagged: (kind: GoldKind, line: number, focus?: string) => boolean;
+	/** Whether the detector reports a repeated-handler member starting at this line. */
+	handlerFlagged: (line: number) => boolean;
 }
 
 function make(
@@ -217,11 +219,12 @@ function tryCandidates(ctx: FileContext): Array<GoldCandidate | null> {
 				{ span: spanOf(h.range), callable: h.callable },
 			]);
 		}
+	// A candidate is the whole body group; it is flagged if any same-type subgroup of 3 is flagged.
 	for (const members of groups.values()) {
 		const functions = new Set(members.map((m) => m.callable)).size;
 		const head = members[0];
 		if (head === undefined || functions < 2) continue;
-		const isFlagged = functions >= APOSD_THRESHOLDS.repeatedHandlerFunctions;
+		const isFlagged = members.some((m) => ctx.handlerFlagged(m.span.start));
 		out.push(
 			make(
 				ctx,
@@ -232,6 +235,36 @@ function tryCandidates(ctx: FileContext): Array<GoldCandidate | null> {
 		);
 	}
 	return out;
+}
+
+type AposdFindings = ReturnType<typeof analyzeAposd>["findings"];
+
+/** Hop spans of every flagged pass-through-variable chain, plus the set of hop keys. */
+function chainIndex(findings: AposdFindings) {
+	const chains = new Map<string, Span[]>();
+	const chainHops = new Set<string>();
+	for (const f of findings) {
+		const hops = f.facts?.chain;
+		if (f.kind !== "aposd.pass-through-variable" || !Array.isArray(hops)) continue;
+		const spans: Span[] = [];
+		for (const hop of hops as Array<{ line: number; endLine: number; parameter: string }>) {
+			spans.push({ start: hop.line, end: hop.endLine });
+			chainHops.add(`${f.path}\0${hop.line}\0${hop.parameter}`);
+		}
+		chains.set(`${f.path}\0${f.range.start.line}\0${String(f.facts?.parameter)}`, spans);
+	}
+	return { chains, chainHops };
+}
+
+/** `path\0line` of every member of every repeated-handler finding. */
+function handlerLineSet(findings: AposdFindings): Set<string> {
+	const lines = new Set<string>();
+	for (const f of findings) {
+		const members = f.facts?.members;
+		if (f.kind !== "aposd.repeated-handler" || !Array.isArray(members)) continue;
+		for (const m of members as Array<{ startLine: number }>) lines.add(`${f.path}\0${m.startLine}`);
+	}
+	return lines;
 }
 
 export async function repositoryCandidates(
@@ -248,18 +281,8 @@ export async function repositoryCandidates(
 			return classOnly ? [] : [`${f.kind}\0${f.path}\0${f.range.start.line}\0${focus}`];
 		}),
 	);
-	const chains = new Map<string, Span[]>();
-	const chainHops = new Set<string>();
-	for (const f of findings) {
-		const hops = f.facts?.chain;
-		if (f.kind !== "aposd.pass-through-variable" || !Array.isArray(hops)) continue;
-		const spans: Span[] = [];
-		for (const hop of hops as Array<{ line: number; endLine: number; parameter: string }>) {
-			spans.push({ start: hop.line, end: hop.endLine });
-			chainHops.add(`${f.path}\0${hop.line}\0${hop.parameter}`);
-		}
-		chains.set(`${f.path}\0${f.range.start.line}\0${String(f.facts?.parameter)}`, spans);
-	}
+	const { chains, chainHops } = chainIndex(findings);
+	const handlerLines = handlerLineSet(findings);
 	const out: GoldCandidate[] = [];
 	for (const file of inventory.files.filter(isPython)) {
 		const text = file.text ?? "";
@@ -273,6 +296,7 @@ export async function repositoryCandidates(
 			facts: pythonAposdFacts(file.parserTree, text, file.executableLineKinds),
 			flagged: (kind, line, focus = "") =>
 				flaggedAt.has(`${kind}\0${file.path}\0${line}\0${focus}`),
+			handlerFlagged: (line) => handlerLines.has(`${file.path}\0${line}`),
 		};
 		for (const c of [...callableCandidates(ctx), ...classCandidates(ctx), ...tryCandidates(ctx)])
 			if (c !== null) out.push(c);

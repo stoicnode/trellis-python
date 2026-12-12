@@ -43,7 +43,25 @@ for (const repo of manifest.repositories)
 			if (!labelled.has(c.id)) unlabelledFlags += 1;
 		}
 const result = scoreAgainstFrozen(frozen, key, flaggedNow);
+const byBlind = new Map(frozen.items.map((i) => [i.blindId, i]));
+// Tuning repositories only: designers see these items; held-out items stay aggregate-only.
+const tuneItems = key.items.flatMap((k) => {
+	const item = byBlind.get(k.blindId);
+	if (k.holdout || item === undefined || (item.label !== "yes" && item.label !== "no")) return [];
+	return [
+		{
+			candidateId: k.candidateId,
+			kind: k.kind,
+			label: item.label,
+			flaggedNow: flaggedNow.has(k.candidateId),
+			path: item.path,
+			startLine: item.startLine,
+			excerpt: item.excerpt,
+		},
+	];
+});
 const report = {
+	tuneItems,
 	run: argument(args, "--name", "run"),
 	unlabelledFlagsNow: unlabelledFlags,
 	...result,

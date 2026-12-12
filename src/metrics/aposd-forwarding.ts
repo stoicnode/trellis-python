@@ -73,23 +73,29 @@ function classFinding(
 	cls: ClassFact,
 	forwarders: readonly CallableFact[],
 	methods: number,
-	dominant: { delegate: string; count: number } | null,
+	dominant: { delegate: string; count: number },
 	counts: ReadonlyMap<string, number>,
 ): Finding {
 	return {
 		kind: "aposd.pass-through-class",
 		path: file.file.path,
 		range: cls.range,
-		summary: `${cls.name} has ${forwarders.length} of ${methods} public methods forwarding unchanged${dominant === null ? "" : ` (${dominant.count} to ${dominant.delegate})`}`,
+		summary: `${cls.name} forwards ${dominant.count} of ${methods} public methods unchanged to ${dominant.delegate}`,
 		facts: {
 			...baseFacts(file),
 			...ownerFacts(cls.ownerKey, counts),
 			forwarders: forwarders.map((fn) => fn.name),
 			publicMethods: methods,
-			dominantDelegate: dominant?.delegate ?? null,
-			dominantDelegateCount: dominant?.count ?? 0,
-			minForwarders: APOSD_THRESHOLDS.classForwarders,
-			delegateShare: APOSD_THRESHOLDS.delegateShare,
+			dominantDelegate: dominant.delegate,
+			dominantDelegateCount: dominant.count,
+			delegateForwarders: forwarders
+				.filter(
+					(fn) =>
+						fn.forward?.delegateKind === "self-attribute" &&
+						fn.forward.delegate === dominant.delegate,
+				)
+				.map((fn) => fn.name),
+			minDelegateForwarders: APOSD_THRESHOLDS.classDelegateForwarders,
 		},
 	};
 }
@@ -132,11 +138,7 @@ function classLevelFindings(
 	const methods = publicMethods(file, cls);
 	const forwarders = methods.filter((fn) => fn.forward !== null);
 	const dominant = dominantDelegate(forwarders);
-	const sharedDelegate =
-		dominant !== null &&
-		dominant.count >= 2 &&
-		dominant.count >= methods.length * APOSD_THRESHOLDS.delegateShare;
-	if (forwarders.length >= APOSD_THRESHOLDS.classForwarders || sharedDelegate)
+	if (dominant !== null && dominant.count >= APOSD_THRESHOLDS.classDelegateForwarders)
 		findings.push(classFinding(file, cls, forwarders, methods.length, dominant, counts));
 	const pairs = accessorPairs(file.facts.callables.filter((fn) => fn.classIndex === cls.index));
 	if (pairs.length >= APOSD_THRESHOLDS.accessorPairs)

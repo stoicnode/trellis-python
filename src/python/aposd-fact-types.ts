@@ -52,6 +52,8 @@ export interface HandlerFact {
 	/** Normalized handler body: comments removed and the bound name masked. */
 	bodyKey: string;
 	statements: number;
+	/** The body is a single call: handling already lives in one helper. */
+	delegates: boolean;
 	calls: number;
 	callable: number | null;
 }

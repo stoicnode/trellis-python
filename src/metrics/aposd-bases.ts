@@ -9,6 +9,7 @@ export interface ClassRef {
 
 const INTERFACE_BASE = /(?:^|\.)(?:ABC|Protocol|ABCMeta)(?:\[|$)/;
 const ENUM_BASE = /(?:^|\.)(?:Enum|IntEnum|StrEnum|Flag|IntFlag|NamedTuple|TypedDict)(?:\[|$)/;
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const STUB_SHARE = 0.5;
 
 /** Last dotted segment of a base expression, without subscripts: `a.b.Base[T]` → `Base`. */
@@ -18,6 +19,7 @@ export function baseName(base: string): string {
 
 export class ClassIndex {
 	private readonly byName = new Map<string, ClassRef[]>();
+	private readonly subclassed = new Set<string>();
 
 	constructor(files: readonly AposdFile[]) {
 		for (const file of files)
@@ -25,7 +27,16 @@ export class ClassIndex {
 				const list = this.byName.get(cls.name) ?? [];
 				list.push({ file, cls });
 				this.byName.set(cls.name, list);
+				for (const base of cls.bases) {
+					const name = baseName(base);
+					if (IDENTIFIER.test(name)) this.subclassed.add(name);
+				}
 			}
+	}
+
+	/** Whether any workspace class names `name` as a base (name-based, so conservative). */
+	hasSubclass(name: string): boolean {
+		return this.subclassed.has(name);
 	}
 
 	/** The one class a base expression names in this workspace, or null when external or ambiguous. */

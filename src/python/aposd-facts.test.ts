@@ -116,6 +116,28 @@ describe("python aposd facts", () => {
 		const [attempt] = result.tries;
 		expect(attempt?.handlers.map((h) => h.exceptionType)).toEqual(["(A, B)", "Exception", null]);
 		expect(attempt?.handlers[0]?.bodyKey).toBe(attempt?.handlers[1]?.bodyKey ?? "");
-		expect(attempt?.handlers[0]).toMatchObject({ calls: 1, statements: 1 });
+		expect(attempt?.handlers[0]).toMatchObject({ calls: 1, statements: 1, delegates: true });
+		expect(attempt?.handlers[2]?.delegates).toBe(false);
+	});
+
+	test("marks only single-call handler bodies as delegating", () => {
+		const handlerOf = (body: string) =>
+			facts(`def f():\n    try:\n        x()\n    except E as e:\n${body}\n`).tries[0]?.handlers[0]
+				?.delegates;
+		expect(handlerOf("        raise X() from e")).toBe(false);
+		expect(handlerOf("        log(e)\n        return None")).toBe(false);
+		expect(handlerOf("        return handle(e)")).toBe(true);
+		expect(handlerOf("        return await handle(e)")).toBe(true);
+		expect(handlerOf("        handle_error(e)")).toBe(true);
+		expect(handlerOf("        self._handle(e)")).toBe(true);
+	});
+
+	test("does not treat logging calls or constructors as delegation", () => {
+		const handlerOf = (body: string) =>
+			facts(`def f():\n    try:\n        x()\n    except E as e:\n${body}\n`).tries[0]?.handlers[0]
+				?.delegates;
+		expect(handlerOf("        logger.warning('x', e)")).toBe(false);
+		expect(handlerOf("        return Result(e)")).toBe(false);
+		expect(handlerOf("        return self._log.error(e)")).toBe(false);
 	});
 });

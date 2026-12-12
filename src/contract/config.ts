@@ -242,8 +242,8 @@ export const providerSelectionSchema = z.strictObject({
 
 export type ProviderSelection = z.infer<typeof providerSelectionSchema>;
 
-/** A finding kind selected by rank within the audited set: one unit's appearance can follow another's change. */
-const RANK_RELATIVE_KIND = "aposd.shallow-module";
+/** An advisory, uncalibrated finding kind that also depends on other files (the subclass check), so it cannot gate a run. */
+const ADVISORY_KIND = "aposd.shallow-module";
 
 /**
  * Failure policy only — never mutates scoring weights (SPEC §6.5, §7).
@@ -259,8 +259,8 @@ export const policyConfigSchema = z.strictObject({
 	budgets: z.record(dottedIdSchema, metricBudgetSchema).default({}),
 	failOnNew: z
 		.array(dottedIdSchema)
-		.refine((kinds) => !kinds.includes(RANK_RELATIVE_KIND), {
-			message: `${RANK_RELATIVE_KIND} ranks units against each other, so it cannot gate a run; use it for review only`,
+		.refine((kinds) => !kinds.includes(ADVISORY_KIND), {
+			message: `${ADVISORY_KIND} is advisory and uncalibrated, and depends on other files through the subclass check, so it cannot gate a run; use it for review only`,
 		})
 		.default([]),
 	requireEvidence: z.array(requiredAnalysisIdSchema).default([]),

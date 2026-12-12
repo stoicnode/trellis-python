@@ -36,6 +36,47 @@ describe("aposd pass-through methods", () => {
 		});
 	});
 
+	const forwarders = (cls: string, targets: string[], extra = 0) =>
+		[
+			`class ${cls}:`,
+			...targets.flatMap((t, i) => [`    def m${i}(self, x):`, `        return ${t}(x)`]),
+			...Array.from(
+				{ length: extra },
+				(_, i) => `    def p${i}(self, x):\n        return x + ${i}`,
+			),
+			"",
+		].join("\n");
+
+	test("does not flag a class whose forwarders call its own methods", async () => {
+		const all = await findings({
+			"w.py": forwarders("V", ["self.visit_A", "self.visit_B", "self.visit_C", "self.visit_D"]),
+		});
+		expect(kind(all, "aposd.pass-through-class")).toEqual([]);
+		expect(kind(all, "aposd.pass-through-method")).toHaveLength(4);
+	});
+
+	test("does not flag two forwarders to one delegate or three spread over delegates", async () => {
+		const two = forwarders("A", ["self._a.go", "self._a.go", "self._b.go"], 1);
+		const three = forwarders("B", ["self._a.go", "self._a.go", "self._b.go", "self._c.go"]);
+		expect(
+			kind(await findings({ "a.py": two, "b.py": three }), "aposd.pass-through-class"),
+		).toEqual([]);
+	});
+
+	test("does not flag two of four forwarders to one delegate", async () => {
+		const source = forwarders("A", ["self._a.go", "self._a.go"], 2);
+		expect(kind(await findings({ "a.py": source }), "aposd.pass-through-class")).toEqual([]);
+	});
+
+	test("flags three forwarders to one delegate regardless of class size", async () => {
+		const source = forwarders("Q", ["self._q.a", "self._q.b", "self._q.c"], 7);
+		const found = kind(await findings({ "q.py": source }), "aposd.pass-through-class");
+		expect(found).toHaveLength(1);
+		const facts = found[0]?.facts;
+		expect(facts).toMatchObject({ dominantDelegateCount: 3, publicMethods: 10 });
+		expect(facts?.delegateForwarders).toHaveLength(3);
+	});
+
 	test("skips forwarders that add something or are exempt by rule", async () => {
 		const all = await findings({
 			"w.py": [
@@ -142,12 +183,12 @@ describe("aposd pass-through variables", () => {
 });
 
 describe("aposd exception density", () => {
-	const guarded = (name: string, body = "log(e)\n        return None") =>
+	const guarded = (name: string, body = "log(e)\n        return None", type = "OSError") =>
 		[
 			`def ${name}(x):`,
 			"    try:",
 			"        return load(x)",
-			"    except OSError as e:",
+			`    except ${type} as e:`,
 			`        ${body}`,
 		].join("\n");
 
@@ -155,7 +196,60 @@ describe("aposd exception density", () => {
 		const source = `${["a", "b", "c"].map((n) => guarded(n)).join("\n")}\n`;
 		const all = await findings({ "e.py": source });
 		expect(kind(all, "aposd.exception-density")[0]?.facts).toMatchObject({ tryBlocks: 3 });
-		expect(kind(all, "aposd.repeated-handler")[0]?.facts).toMatchObject({ functions: 3 });
+		expect(kind(all, "aposd.repeated-handler")[0]?.facts).toMatchObject({
+			functions: 3,
+			exceptionType: "OSError",
+		});
+	});
+
+	test("does not flag handlers that already delegate to one helper", async () => {
+		const source = `${["a", "b", "c"].map((n) => guarded(n, "handle(e)")).join("\n")}\n`;
+		expect(kind(await findings({ "e.py": source }), "aposd.repeated-handler")).toEqual([]);
+	});
+
+	test("does not group the same body behind different exception types", async () => {
+		const body = "raise Missing(x) from e";
+		const source = `${[
+			guarded("a", body, "OSError"),
+			guarded("b", body, "KeyError"),
+			guarded("c", body, "ValueError"),
+		].join("\n")}\n`;
+		expect(kind(await findings({ "e.py": source }), "aposd.repeated-handler")).toEqual([]);
+	});
+
+	test("flags the same inline re-raise for the same type in three functions", async () => {
+		const source = `${["a", "b", "c"].map((n) => guarded(n, "raise Missing(x) from e")).join("\n")}\n`;
+		const found = kind(await findings({ "e.py": source }), "aposd.repeated-handler");
+		expect(found).toHaveLength(1);
+		expect(found[0]?.facts).toMatchObject({ functions: 3 });
+	});
+
+	test("groups tuple handlers regardless of member order and spacing", async () => {
+		const body = "raise Missing(x) from e";
+		const source = `${[
+			guarded("a", body, "(KeyError, ValueError)"),
+			guarded("b", body, "(ValueError, KeyError)"),
+			guarded("c", body, "(KeyError,ValueError)"),
+		].join("\n")}\n`;
+		const found = kind(await findings({ "e.py": source }), "aposd.repeated-handler");
+		expect(found).toHaveLength(1);
+		expect(found[0]?.facts).toMatchObject({
+			functions: 3,
+			exceptionType: "(KeyError, ValueError)",
+		});
+	});
+
+	test("reports one finding with three members for a mixed repeated-handler group", async () => {
+		const body = "raise Missing(x) from e";
+		const source = `${[
+			guarded("a", body, "OSError"),
+			guarded("b", body, "OSError"),
+			guarded("c", body, "OSError"),
+			guarded("d", body, "KeyError"),
+		].join("\n")}\n`;
+		const found = kind(await findings({ "e.py": source }), "aposd.repeated-handler");
+		expect(found).toHaveLength(1);
+		expect((found[0]?.facts?.members as unknown[]).length).toBe(3);
 	});
 
 	test("does not repeat-flag different handlers or two functions", async () => {
@@ -181,27 +275,99 @@ describe("aposd exception density", () => {
 });
 
 describe("aposd shallow modules", () => {
-	function unit(name: string, params: number, body: number): string {
+	function methods(count: number, params: number, body: number): string[] {
 		const args = Array.from({ length: params }, (_, i) => `a${i}`).join(", ");
-		const lines = Array.from({ length: body }, (_, i) => `        x${i} = ${i}`);
-		return [`class ${name}:`, `    def run(self, ${args}):`, ...lines, ""].join("\n");
+		const lines = Array.from({ length: body - 1 }, (_, i) => `        x${i} = ${i}`);
+		return Array.from({ length: count }, (_, n) => [
+			`    def m${n}(self, ${args}):`,
+			...lines,
+			"        return a0",
+		]).flat();
 	}
+	const klass = (header: string, count = 4, params = 2, body = 1) =>
+		`${[header, ...methods(count, params, body)].join("\n")}\n`;
+	const shallow = async (files: Record<string, string>) =>
+		kind(await findings(files), "aposd.shallow-module");
 
-	test("ranks the lowest-ratio unit in the bottom decile once ten units qualify", async () => {
-		const files: Record<string, string> = {};
-		for (let i = 0; i < 10; i += 1) files[`m${i}.py`] = unit(`C${i}`, 8, 10 + i * 10);
-		const all = await findings(files);
-		const shallow = kind(all, "aposd.shallow-module");
-		expect(shallow.map((f) => f.path)).toEqual(["m0.py"]);
-		expect(shallow[0]?.facts).toMatchObject({
+	test("flags a standalone class of one-line public methods", async () => {
+		const found = await shallow({ "t.py": klass("class Thin:") });
+		expect(found).toHaveLength(1);
+		expect(found[0]?.facts).toMatchObject({
 			unitKind: "class",
-			publicCallables: 1,
+			publicCallables: 4,
 			requiredParams: 8,
+			behaviorMethods: 4,
 		});
+		expect(found[0]?.facts?.ratio as number).toBeLessThanOrEqual(1.25);
 	});
 
-	test("raises no finding below the population minimum", async () => {
-		expect(kind(await findings({ "m.py": unit("C", 8, 2) }), "aposd.shallow-module")).toEqual([]);
+	test("does not flag a deep class", async () => {
+		expect(await shallow({ "t.py": klass("class Deep:", 4, 2, 10) })).toEqual([]);
+	});
+
+	test("does not flag subclasses, subclassed classes, dunder-only classes or modules", async () => {
+		expect(await shallow({ "t.py": klass("class Thin(Base):") })).toEqual([]);
+		expect(
+			await shallow({
+				"t.py": klass("class Thin:"),
+				"c.py": "class Child(Thin):\n    pass\n",
+			}),
+		).toEqual([]);
+		const dunders = [
+			"class Value:",
+			`    def __init__(self, ${Array.from({ length: 8 }, (_, i) => `a${i}`).join(", ")}):`,
+			"        self.a0 = a0",
+			"    def __eq__(self, other):",
+			"        return self.a0 == other.a0",
+			"    def __repr__(self):",
+			"        return 'Value'",
+			"    @property",
+			"    def first(self):",
+			"        return self.a0",
+			"    @property",
+			"    def second(self):",
+			"        return self.a0",
+			"",
+		].join("\n");
+		expect(await shallow({ "t.py": dunders })).toEqual([]);
+		const functions = Array.from({ length: 6 }, (_, i) => `def f${i}(a, b):\n    return a\n`).join(
+			"",
+		);
+		expect(await shallow({ "t.py": functions })).toEqual([]);
+	});
+
+	test("ignores metaclass keyword arguments when judging bases", async () => {
+		expect(await shallow({ "t.py": klass("class Thin(metaclass=Meta):") })).toEqual([]);
+		expect(
+			await shallow({
+				"t.py": klass("class Thin:"),
+				"c.py": "class Child(Base, metaclass=Meta):\n    pass\n",
+			}),
+		).toHaveLength(1);
+	});
+
+	test("does not count a cached_property as a behaviour method", async () => {
+		const source = `${klass("class Thin:", 2)}    @cached_property\n    def lazy(self, a0, a1):\n        return a0\n`;
+		expect(await shallow({ "t.py": source })).toEqual([]);
+	});
+
+	test("needs three behaviour methods, so exactly two do not qualify", async () => {
+		expect(await shallow({ "t.py": klass("class Thin:", 2, 4) })).toEqual([]);
+		expect(await shallow({ "t.py": klass("class Thin:", 3, 3) })).toHaveLength(1);
+	});
+
+	test("does not flag a ratio just above the cut", async () => {
+		// interface cost 9; body 12 lines gives ratio 1.33 > 1.25, 9 lines gives 1.0
+		expect(await shallow({ "t.py": klass("class Edge:", 3, 2, 3) })).toEqual([]);
+		expect(await shallow({ "t.py": klass("class Edge:", 3, 2, 2) })).toHaveLength(1);
+	});
+
+	test("treats object and Generic bases as standalone", async () => {
+		const files = {
+			"o.py": klass("class ThinObject(object):"),
+			"g.py": `from typing import Generic, TypeVar\nT = TypeVar("T")\n${klass("class ThinGeneric(Generic[T]):")}`,
+		};
+		expect((await shallow(files)).map((f) => f.path).sort()).toEqual(["g.py", "o.py"]);
 	});
 });
 
