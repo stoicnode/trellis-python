@@ -34,7 +34,7 @@ export const GOLD_QUESTIONS: Record<GoldKind, string> = {
 	"aposd.repeated-handler":
 		"Are the repeated exception handlers here the same logic that should be defined once?",
 	"aposd.pass-through-variable":
-		"Is the parameter named in `focus` threaded through this function only to hand it to another call, never used here?",
+		"Is the parameter named in `focus` handed down through two or more functions that never use it, before something finally reads it? (Functions shown: the one that receives it, then where it goes.)",
 };
 
 export interface GoldCandidate {
@@ -87,6 +87,14 @@ export const keyFileSchema = z.strictObject({
 			kind: z.enum(GOLD_KINDS),
 			flagged: z.boolean(),
 			holdout: z.boolean(),
+		}),
+	),
+	/** Candidate pool size per kind and stratum, for turning sample rates into corpus estimates. */
+	pools: z.array(
+		z.strictObject({
+			kind: z.enum(GOLD_KINDS),
+			stratum: z.enum(["flagged", "unflagged"]),
+			size: z.number().int().nonnegative(),
 		}),
 	),
 	shortfalls: z.array(
@@ -232,8 +240,15 @@ export function sampleGoldSet(
 	const share = holdout.size / new Set(options.repositories).size;
 	const chosen: Array<{ c: GoldCandidate; held: boolean }> = [];
 	const shortfalls: KeyFile["shortfalls"] = [];
+	const pools: KeyFile["pools"] = [];
 	for (const kind of GOLD_KINDS) {
 		const kindPool = candidates.filter((c) => c.kind === kind);
+		for (const stratum of ["flagged", "unflagged"] as const)
+			pools.push({
+				kind,
+				stratum,
+				size: kindPool.filter((c) => c.flagged === (stratum === "flagged")).length,
+			});
 		for (const flagged of [true, false]) {
 			const drawn = drawKind(kindPool, flagged, {
 				holdout,
@@ -281,6 +296,7 @@ export function sampleGoldSet(
 				flagged: c.flagged,
 				holdout: held,
 			})),
+			pools,
 			shortfalls,
 		},
 	};

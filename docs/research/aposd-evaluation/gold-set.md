@@ -29,3 +29,11 @@ whether Trellis flagged the item. `key.json` holds that, and which items are hel
 - A kind with no flagged items (trivial-accessors in this corpus) is skipped entirely.
 - `scope.source` classification from the manifest is not applied.
 - The held-out slice quota is proportional to repository share; a slice that cannot fill it is backfilled from the other, and `key.json` records shortfalls.
+
+## Second review changes (seed `trellis-aposd-gold-2`)
+
+- Pass-through-variable items show the whole chain for flagged items and the receiving function plus its callees for unflagged ones; chain hops of flagged findings are excluded from the unflagged pool.
+- Class kinds draw unflagged items from top-level public classes with at least 3 public non-dunder methods, excluding Protocol, ABC and enum-like bases. Multi-line decorators are included in excerpts.
+- `key.json` records pool sizes per kind and stratum. Recall in `gold-metrics.ts` is an estimate weighted by those pool sizes (flagged pool x precision against unflagged pool x missed rate), not the raw sample ratio.
+- The held-out gate fails below 5 held-out flagged items, counts "unsure" as not correct, and fails while any held-out flagged item is unlabelled.
+- Not fixed: repeated-handler unflagged groups have exactly 2 parts (threshold is 3), so that kind is not fully blind. Module-level shallow findings are not sampled. `thresholdSweep` needs per-item scores, which the key does not store yet.

@@ -15,6 +15,7 @@ const item = (over: Partial<LabelledItem>): LabelledItem => ({
 	kind: "k",
 	flagged: true,
 	holdout: false,
+	labelled: true,
 	correct: true,
 	...over,
 });
@@ -42,10 +43,16 @@ describe("kindStats", () => {
 			item({ correct: null }),
 			item({ kind: "other" }),
 		];
-		const s = kindStats(items, "k");
+		const s = kindStats(items, "k", { flagged: 10, unflagged: 10 });
 		expect(s.precision.value).toBe(0.5);
-		expect(s.recall.value).toBe(0.5);
+		expect(s.unflaggedYes.value).toBe(0.5);
+		expect(s.recall?.value).toBe(0.5);
 		expect(s.unsure).toBe(1);
+	});
+	test("weights recall by pool sizes, not the sample quota", () => {
+		const items = [item({ correct: true }), item({ flagged: false, correct: true })];
+		expect(kindStats(items, "k", { flagged: 30, unflagged: 10 }).recall?.value).toBe(0.75);
+		expect(kindStats(items, "k").recall).toBeNull();
 	});
 	test("reports null values with no data", () => {
 		expect(kindStats([], "k").precision.value).toBeNull();
@@ -64,6 +71,20 @@ describe("heldOutGate", () => {
 		expect(heldOutGate(held(10, 9), "k").passes).toBe(true);
 		expect(heldOutGate(held(10, 8), "k").passes).toBe(false);
 		expect(heldOutGate([], "k").passes).toBe(false);
+	});
+	test("cannot be passed with tiny slices, unsure or unlabelled items", () => {
+		expect(heldOutGate([item({ holdout: true })], "k").passes).toBe(false);
+		const unsure = [
+			item({ holdout: true }),
+			...Array.from({ length: 9 }, () => item({ holdout: true, correct: null })),
+		];
+		expect(heldOutGate(unsure, "k").passes).toBe(false);
+		const skipped = Array.from({ length: 10 }, (_, i) =>
+			item({ holdout: true, labelled: i < 9, correct: i < 9 ? true : null }),
+		);
+		const result = heldOutGate(skipped, "k");
+		expect(result.unlabelled).toBe(1);
+		expect(result.passes).toBe(false);
 	});
 });
 
@@ -108,6 +129,7 @@ describe("joinLabels", () => {
 			seed: "s",
 			holdoutRepositories: [],
 			shortfalls: [],
+			pools: [],
 			items: ["a", "b", "c"].map((c) => ({
 				blindId: c.repeat(16),
 				candidateId: c,
@@ -117,5 +139,6 @@ describe("joinLabels", () => {
 			})),
 		} as KeyFile;
 		expect(joinLabels(labels, key).map((i) => i.correct)).toEqual([true, false, null]);
+		expect(() => joinLabels({ ...labels, items: labels.items.slice(1) }, key)).toThrow();
 	});
 });

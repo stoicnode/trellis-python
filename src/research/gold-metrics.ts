@@ -27,6 +27,8 @@ export interface LabelledItem {
 	kind: string;
 	flagged: boolean;
 	holdout: boolean;
+	/** False until the labeller has answered (including "unsure"). */
+	labelled: boolean;
 	/** True when the labeller said the finding is correct; null for "unsure" or unlabelled. */
 	correct: boolean | null;
 }
@@ -34,6 +36,8 @@ export interface LabelledItem {
 /** Join the filled label file to the key; unlabelled and "unsure" items carry `correct: null`. */
 export function joinLabels(labels: LabelFile, key: KeyFile): LabelledItem[] {
 	const byId = new Map(labels.items.map((item) => [item.blindId, item]));
+	if (byId.size !== key.items.length || key.items.some((e) => !byId.has(e.blindId)))
+		throw new Error("label file and key file do not describe the same items");
 	return key.items.map((entry) => {
 		const label = byId.get(entry.blindId)?.label ?? null;
 		return {
@@ -41,6 +45,7 @@ export function joinLabels(labels: LabelFile, key: KeyFile): LabelledItem[] {
 			kind: entry.kind,
 			flagged: entry.flagged,
 			holdout: entry.holdout,
+			labelled: label !== null,
 			correct: label === "yes" ? true : label === "no" ? false : null,
 		};
 	});
@@ -48,13 +53,15 @@ export function joinLabels(labels: LabelFile, key: KeyFile): LabelledItem[] {
 
 export interface KindStats {
 	kind: string;
-	/** Of flagged items that were labelled, the share that were correct. */
+	/** Of flagged items that were labelled yes or no, the share that were correct. */
 	precision: { value: number | null; interval: Interval; n: number };
+	/** Of unflagged items labelled yes or no, the share that were actually correct (missed cases). */
+	unflaggedYes: { value: number | null; interval: Interval; n: number };
 	/**
-	 * Of items labelled correct (flagged or not), the share Trellis flagged. Unflagged items
-	 * are a matched sample, so this is a sample recall, not a corpus recall.
+	 * Estimated recall over the candidate pools: flagged pool x precision against the missed
+	 * cases in the unflagged pool x unflaggedYes. The interval combines both Wilson bounds.
 	 */
-	recall: { value: number | null; interval: Interval; n: number };
+	recall: { value: number | null; interval: Interval } | null;
 	unsure: number;
 }
 
@@ -62,16 +69,56 @@ function ratio(successes: number, n: number) {
 	return { value: n === 0 ? null : successes / n, interval: wilson(successes, n), n };
 }
 
-export function kindStats(items: readonly LabelledItem[], kind: string): KindStats {
+function recallFrom(
+	flaggedPool: number,
+	unflaggedPool: number,
+	p: Interval,
+	q: Interval,
+	pv: number,
+	qv: number,
+) {
+	const f = (precision: number, missed: number) => {
+		const tp = flaggedPool * precision;
+		const fn = unflaggedPool * missed;
+		return tp + fn === 0 ? 0 : tp / (tp + fn);
+	};
+	return { value: f(pv, qv), interval: { low: f(p.low, q.high), high: f(p.high, q.low) } };
+}
+
+export interface PoolSizes {
+	flagged: number;
+	unflagged: number;
+}
+
+export function kindStats(
+	items: readonly LabelledItem[],
+	kind: string,
+	pools?: PoolSizes,
+): KindStats {
 	const mine = items.filter((i) => i.kind === kind);
-	const labelled = mine.filter((i) => i.correct !== null);
-	const flagged = labelled.filter((i) => i.flagged);
-	const positives = labelled.filter((i) => i.correct === true);
+	const answered = mine.filter((i) => i.correct !== null);
+	const flagged = answered.filter((i) => i.flagged);
+	const unflagged = answered.filter((i) => !i.flagged);
+	const precision = ratio(flagged.filter((i) => i.correct).length, flagged.length);
+	const unflaggedYes = ratio(unflagged.filter((i) => i.correct).length, unflagged.length);
+	const pv = precision.value;
+	const qv = unflaggedYes.value;
 	return {
 		kind,
-		precision: ratio(flagged.filter((i) => i.correct).length, flagged.length),
-		recall: ratio(positives.filter((i) => i.flagged).length, positives.length),
-		unsure: mine.length - labelled.length,
+		precision,
+		unflaggedYes,
+		recall:
+			pools !== undefined && pv !== null && qv !== null
+				? recallFrom(
+						pools.flagged,
+						pools.unflagged,
+						precision.interval,
+						unflaggedYes.interval,
+						pv,
+						qv,
+					)
+				: null,
+		unsure: mine.length - answered.length,
 	};
 }
 
@@ -85,20 +132,30 @@ export interface GateResult {
 	n: number;
 	correct: number;
 	required: number;
+	/** Held-out flagged items still without a label. */
+	unlabelled: number;
 	passes: boolean;
 }
 
-/** Held-out flagged items only: does the rule clear the proportional bar? */
+/** Smallest held-out flagged slice that can pass; below this the bar proves nothing. */
+export const GATE_MIN_ITEMS = 5;
+
+/**
+ * Held-out flagged items: does the rule clear the proportional bar? "Unsure" counts as not
+ * correct, and any unlabelled item fails the gate, so skipped items cannot help it pass.
+ */
 export function heldOutGate(items: readonly LabelledItem[], kind: string): GateResult {
-	const held = items.filter((i) => i.kind === kind && i.flagged && i.holdout && i.correct !== null);
-	const correct = held.filter((i) => i.correct).length;
+	const held = items.filter((i) => i.kind === kind && i.flagged && i.holdout);
+	const correct = held.filter((i) => i.correct === true).length;
+	const unlabelled = held.filter((i) => !i.labelled).length;
 	const required = gateRequired(held.length);
 	return {
 		kind,
 		n: held.length,
 		correct,
 		required,
-		passes: held.length > 0 && correct >= required,
+		unlabelled,
+		passes: held.length >= GATE_MIN_ITEMS && unlabelled === 0 && correct >= required,
 	};
 }
 
