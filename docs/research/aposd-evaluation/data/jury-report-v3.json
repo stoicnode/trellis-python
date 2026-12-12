@@ -1,0 +1,83 @@
+{
+	"provenance": "model-labelled, not human gold",
+	"unanimous": 90,
+	"items": 120,
+	"fleissKappa": 0.6861730547509906,
+	"pairwiseCohenKappa": {
+		"fable|opus": 0.7187268689859364,
+		"fable|sonnet": 0.6877439500390321,
+		"opus|sonnet": 0.6600147819660016
+	},
+	"kinds": [
+		{
+			"kind": "aposd.pass-through-method",
+			"precision": {
+				"value": 0.6578947368421053,
+				"interval": {
+					"low": 0.4989210342647263,
+					"high": 0.7878758490381226
+				},
+				"n": 38
+			},
+			"unflaggedYes": {
+				"value": 0.05555555555555555,
+				"interval": {
+					"low": 0.009875190868776959,
+					"high": 0.2575730099608091
+				},
+				"n": 18
+			},
+			"recall": {
+				"value": 0.418537584113258,
+				"interval": {
+					"low": 0.10533567411832184,
+					"high": 0.8290449641675975
+				}
+			},
+			"unsure": 4,
+			"heldOutGate": {
+				"kind": "aposd.pass-through-method",
+				"n": 0,
+				"correct": 0,
+				"required": 0,
+				"unlabelled": 0,
+				"passes": false
+			}
+		},
+		{
+			"kind": "aposd.pass-through-variable",
+			"precision": {
+				"value": 1,
+				"interval": {
+					"low": 0.9059421728185313,
+					"high": 1
+				},
+				"n": 37
+			},
+			"unflaggedYes": {
+				"value": 0.058823529411764705,
+				"interval": {
+					"low": 0.010460400868949865,
+					"high": 0.26982030858456973
+				},
+				"n": 17
+			},
+			"recall": {
+				"value": 0.2437841741462911,
+				"interval": {
+					"low": 0.05985902639583547,
+					"high": 0.6444890164277104
+				}
+			},
+			"unsure": 6,
+			"heldOutGate": {
+				"kind": "aposd.pass-through-variable",
+				"n": 0,
+				"correct": 0,
+				"required": 0,
+				"unlabelled": 0,
+				"passes": false
+			}
+		}
+	]
+}
