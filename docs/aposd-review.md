@@ -21,7 +21,7 @@ later, separate `trellis review` surface and never part of `trellis audit`.
 
 | Kind | Signal | Starting threshold |
 | --- | --- | --- |
-| `aposd.pass-through-method` | A function whose body is one call that forwards every parameter unchanged and in order. Skipped: dunders, `cls(...)` constructor calls, methods marked `@override` or `@abstractmethod`, closures (nested functions such as decorator wrappers), decorated callables (other than `staticmethod`, `classmethod`, `property`, `override`, `abstractmethod`), builtin targets, renamed or swapped keyword arguments, and zero-parameter calls other than to a `self.<attr>` delegate. | one call, all parameters forwarded once |
+| `aposd.pass-through-method` | A function whose body is one call that forwards every parameter unchanged and in order. Skipped: dunders, `cls(...)` constructor calls, methods marked `@override` or `@abstractmethod`, closures (nested functions such as decorator wrappers), decorated callables (other than `staticmethod`, `classmethod`, `property`, `override`, `abstractmethod`), builtin targets, renamed or swapped keyword arguments, and zero-parameter calls other than to a `self.<attr>` delegate; an override, by name and evidence, of a stub (abstract) method whose nearest workspace ancestor definer (any uniquely resolved transitive ancestor) declares only stubs, when the body calls a bare function or constructor (`@overload` signatures are ignored); a module-level factory for a top-level `_private` class of the same file; and a differently named method that calls a `list`/`dict`/`set`/`deque` method on one private `self._attr` the class assigns a list/dict/set literal, comprehension or container constructor (or on `self.__dict__`). | one call, all parameters forwarded once |
 | `aposd.pass-through-class` | A class that forwards public methods unchanged to one `self.<attr>` delegate. Forwarding to its own methods or to plain functions never counts. | 3 or more forwarders to the same `self.<attr>` delegate |
 | `aposd.trivial-accessors` | `@property` getters returning `self._x` paired with setters that only assign it. | 3 or more pairs |
 | `aposd.shallow-module` | Interface cost `I` (public callables + required parameters + half of optional parameters + public attributes + distinct raised exception types) against executable lines `B` behind it. An absolute test on standalone classes; never a verdict. | `I` at least 8 and `B / I` at most 1.25, for a class with at least 3 public behaviour methods (not dunders, stubs or property-like), whose bases are only `object`/`Generic[...]`, and that no workspace class names as a base. No ranking and no minimum population. Modules, data-only classes, abstract interfaces (`ABC`/`Protocol` bases, or a workspace base that is one), `Enum`/`NamedTuple`/`TypedDict` classes and units whose public callables are half or more stubs never qualify; it is advisory and rejected in `policy.failOnNew` |
@@ -36,6 +36,8 @@ and chains left unconfirmed. Comparison drops `aposd.*` deltas (and `new-finding
 findings.
 
 ## Limits
+
+- A protocol implementation that forwards to a bare function name is exempt, but one that calls `module.function(...)` stays flagged as a pass-through method, so the import style (`from m import f` versus `import m`) changes the result; the labelled evidence is split.
 
 - Every threshold is an uncalibrated starting value from the book, tool
   defaults or judgment (`APOSD_THRESHOLDS`), recorded in the analysis identity.

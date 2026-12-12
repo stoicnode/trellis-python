@@ -98,10 +98,14 @@ export interface ClassFact {
 	ownerKey: string;
 	range: Range;
 	bases: string[];
+	/** The `metaclass=` keyword, which is not a base. */
+	metaclass: string | null;
 	isPublic: boolean;
 	parentCallable: number | null;
 	/** Public data attributes: class-level names and `self.x` assignments. */
 	attributes: string[];
+	/** Attributes assigned a list/dict/set literal, comprehension or container constructor call. */
+	containerAttributes: string[];
 }
 
 export interface PythonAposdFacts {

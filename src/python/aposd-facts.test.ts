@@ -10,6 +10,33 @@ function facts(source: string) {
 }
 
 describe("python aposd facts", () => {
+	test("drops keyword and star arguments from class bases", () => {
+		const [cls] = facts("class A(B, Generic[T], metaclass=M, **kw):\n    pass\n").classes;
+		expect(cls?.bases).toEqual(["B", "Generic[T]"]);
+	});
+
+	test("records attributes assigned a container", () => {
+		const source = [
+			"class A:",
+			"    _slots = {}",
+			"    def __init__(self, c):",
+			"        self._a = []",
+			"        self._b: dict = dict()",
+			"        self._c = collections.deque()",
+			"        self._d = [i for i in c]",
+			"        self._e = c",
+			"        self._f = make()",
+			"",
+		].join("\n");
+		expect(facts(source).classes[0]?.containerAttributes).toEqual([
+			"_a",
+			"_b",
+			"_c",
+			"_d",
+			"_slots",
+		]);
+	});
+
 	test("reads parameter kinds, defaults and annotations", () => {
 		const [fn] = facts(
 			"def f(a, b: int = 1, /, c: 'str' = 'x', *args, k, m: float = 2.0, **kw) -> dict[str, int]:\n    pass\n",

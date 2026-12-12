@@ -134,7 +134,8 @@ export function depthUnits(file: AposdFile, index: ClassIndex): DepthUnit[] {
 					behaviorMethods: members.filter(
 						(fn) => fn.isPublic && !isDunder(fn.name) && !fn.stub && !propertyLike(fn),
 					).length,
-					standalone: cls.bases.every((base) => STANDALONE_BASE.test(base)),
+					standalone:
+						cls.metaclass === null && cls.bases.every((base) => STANDALONE_BASE.test(base)),
 					subclassed: index.hasSubclass(cls.name),
 				},
 			),

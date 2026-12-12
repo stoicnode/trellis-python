@@ -2,6 +2,7 @@
 import type { Finding } from "../contract/index.ts";
 import type { CallableFact, ClassFact } from "../python/aposd-facts.ts";
 import { ancestorDefines, type ClassIndex } from "./aposd-bases.ts";
+import { FORWARD_ROLES, forwardRole } from "./aposd-forward-roles.ts";
 import {
 	APOSD_THRESHOLDS,
 	type AposdFile,
@@ -63,7 +64,7 @@ function methodFinding(
 			overridesWorkspaceBase: cls !== undefined && ancestorDefines(index, { file, cls }, fn.name),
 			externalBases: cls === undefined ? [] : index.ancestry({ file, cls }).external,
 			targetIsLocalClass: file.facts.classes.some((c) => c.name === forward?.target),
-			exemptions: "dunder methods, decorated callables and bare zero-parameter calls are skipped",
+			exemptions: `dunder methods, decorated callables, bare zero-parameter calls and role exemptions (${FORWARD_ROLES.join(", ")}) are skipped`,
 		},
 	};
 }
@@ -163,7 +164,7 @@ export function forwardingFindings(file: AposdFile, index: ClassIndex): Finding[
 	const counts = ownerCounts(file);
 	return [
 		...file.facts.callables
-			.filter((fn) => fn.forward !== null)
+			.filter((fn) => fn.forward !== null && forwardRole(file, fn, index) === null)
 			.map((fn) => methodFinding(file, fn, counts, index)),
 		...file.facts.classes.flatMap((cls) => classLevelFindings(file, cls, counts)),
 	];

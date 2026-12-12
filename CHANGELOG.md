@@ -11,6 +11,13 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 
 ### Changed
 
+- APOSD pass-through methods no longer flag three forwarding roles
+  (`slot-implementation`, `private-class-factory`, `container-operation`);
+  `aposd.pass-through-class` still counts every forwarder. The finding
+  `exemptions` fact string now lists those roles. Class facts gained
+  `ClassFact.containerAttributes` and `ClassFact.metaclass`; `ClassFact.bases`
+  no longer contains keyword arguments. Measured on the calibration corpus:
+  production 514 to 494 flags (-20), test 16 to 13 (-3).
 - APOSD exception-density (kind id `aposd.exception-density` unchanged) now
   means silent broad handlers. Removed facts/thresholds `minTries` and
   `minTriesPer100Sloc`; added `silentBroadHandlers`, `minSilentBroadHandlers`
