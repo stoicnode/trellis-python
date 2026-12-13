@@ -1,0 +1,258 @@
+[
+ {
+  "id": "0214c9a59f946c83",
+  "kind": "exception-density",
+  "repo": "sqlalchemy",
+  "path": "lib/sqlalchemy/util/queue.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "032f9ce21fe677fa",
+  "kind": "exception-density",
+  "repo": "numpy",
+  "path": "numpy/_core/function_base.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "0648dca534b2c006",
+  "kind": "shallow-module",
+  "repo": "sqlalchemy",
+  "path": "lib/sqlalchemy/orm/attributes.py",
+  "line": 779,
+  "label": "no"
+ },
+ {
+  "id": "1ab4ae13f253fb3d",
+  "kind": "exception-density",
+  "repo": "numpy",
+  "path": "numpy/f2py/auxfuncs.py",
+  "line": 1,
+  "label": "yes"
+ },
+ {
+  "id": "1ae02930c9e3ffcf",
+  "kind": "shallow-module",
+  "repo": "rich",
+  "path": "rich/style.py",
+  "line": 765,
+  "label": "no"
+ },
+ {
+  "id": "1d35a7df079979d5",
+  "kind": "exception-density",
+  "repo": "rich",
+  "path": "rich/pretty.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "286fc82a2496a25d",
+  "kind": "exception-density",
+  "repo": "numpy",
+  "path": "numpy/_core/numeric.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "291ea7f2e99bfbcb",
+  "kind": "exception-density",
+  "repo": "sqlalchemy",
+  "path": "lib/sqlalchemy/dialects/oracle/base.py",
+  "line": 1,
+  "label": "yes"
+ },
+ {
+  "id": "30f504c6385c66a4",
+  "kind": "exception-density",
+  "repo": "pydantic",
+  "path": "pydantic/v1/_hypothesis_plugin.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "3a6b42b141bbe8fa",
+  "kind": "exception-density",
+  "repo": "dateutil",
+  "path": "src/dateutil/parser/_parser.py",
+  "line": 1,
+  "label": "yes"
+ },
+ {
+  "id": "3e3fe49fd54d9fce",
+  "kind": "exception-density",
+  "repo": "numpy",
+  "path": "numpy/lib/_utils_impl.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "465eba6ab21517bb",
+  "kind": "exception-density",
+  "repo": "rich",
+  "path": "rich/traceback.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "46e540a0ebf657f3",
+  "kind": "exception-density",
+  "repo": "numpy",
+  "path": "numpy/_core/numerictypes.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "4cc85144d19601d3",
+  "kind": "exception-density",
+  "repo": "numpy",
+  "path": "numpy/testing/_private/utils.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "6d67507fae5ea765",
+  "kind": "shallow-module",
+  "repo": "requests",
+  "path": "src/requests/cookies.py",
+  "line": 31,
+  "label": "no"
+ },
+ {
+  "id": "758a07d172cf3b07",
+  "kind": "exception-density",
+  "repo": "sqlalchemy",
+  "path": "lib/sqlalchemy/orm/loading.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "7ff4ea71c4ccc9fd",
+  "kind": "exception-density",
+  "repo": "sqlalchemy",
+  "path": "lib/sqlalchemy/testing/fixtures/base.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "82a023d60d483ccd",
+  "kind": "exception-density",
+  "repo": "numpy",
+  "path": "numpy/polynomial/_polybase.py",
+  "line": 1,
+  "label": "yes"
+ },
+ {
+  "id": "8913a2c6e4cc2a92",
+  "kind": "exception-density",
+  "repo": "sqlalchemy",
+  "path": "lib/sqlalchemy/orm/identity.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "92b36932f0fcd757",
+  "kind": "shallow-module",
+  "repo": "numpy",
+  "path": "numpy/_core/code_generators/genapi.py",
+  "line": 362,
+  "label": "no"
+ },
+ {
+  "id": "9564af3bc5274ca7",
+  "kind": "shallow-module",
+  "repo": "numpy",
+  "path": "numpy/_core/code_generators/genapi.py",
+  "line": 382,
+  "label": "no"
+ },
+ {
+  "id": "a427f212e17e8c46",
+  "kind": "exception-density",
+  "repo": "numpy",
+  "path": "numpy/f2py/crackfortran.py",
+  "line": 1,
+  "label": "yes"
+ },
+ {
+  "id": "a9046c0a979f27b6",
+  "kind": "shallow-module",
+  "repo": "sqlalchemy",
+  "path": "lib/sqlalchemy/orm/state.py",
+  "line": 1043,
+  "label": "no"
+ },
+ {
+  "id": "ab938303135f6c3d",
+  "kind": "shallow-module",
+  "repo": "sqlalchemy",
+  "path": "lib/sqlalchemy/engine/mock.py",
+  "line": 34,
+  "label": "no"
+ },
+ {
+  "id": "acb84f8618ff9041",
+  "kind": "shallow-module",
+  "repo": "sqlalchemy",
+  "path": "lib/sqlalchemy/ext/instrumentation.py",
+  "line": 223,
+  "label": "no"
+ },
+ {
+  "id": "b900163725bf798b",
+  "kind": "exception-density",
+  "repo": "packaging",
+  "path": "src/packaging/utils.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "bf1ae2aec19813b7",
+  "kind": "shallow-module",
+  "repo": "sqlalchemy",
+  "path": "lib/sqlalchemy/dialects/postgresql/pg8000.py",
+  "line": 332,
+  "label": "no"
+ },
+ {
+  "id": "d619a87bd9c5f910",
+  "kind": "exception-density",
+  "repo": "numpy",
+  "path": "numpy/ma/core.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "dbc93aa7b6ecd390",
+  "kind": "exception-density",
+  "repo": "sqlalchemy",
+  "path": "lib/sqlalchemy/sql/type_api.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "e3ffd49bb6741be4",
+  "kind": "exception-density",
+  "repo": "sqlalchemy",
+  "path": "lib/sqlalchemy/util/langhelpers.py",
+  "line": 1,
+  "label": "no"
+ },
+ {
+  "id": "f779658d5a1ee682",
+  "kind": "exception-density",
+  "repo": "click",
+  "path": "src/click/testing.py",
+  "line": 1,
+  "label": "yes"
+ },
+ {
+  "id": "f7c41ee53f61e3bb",
+  "kind": "exception-density",
+  "repo": "dateutil",
+  "path": "src/dateutil/tz/tz.py",
+  "line": 1,
+  "label": "yes"
+ }
+]
