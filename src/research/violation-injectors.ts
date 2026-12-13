@@ -34,7 +34,7 @@ export interface Injection {
 	endLine: number;
 }
 
-interface Parsed {
+export interface Parsed {
 	lines: string[];
 	tree: Tree;
 	callables: CallableFact[];
@@ -49,13 +49,12 @@ export function compareText(a: string, b: string): number {
 }
 
 const MIN_METHOD_SLOC = 3;
-const MIN_FACADE_METHODS = 3;
 const MAX_FACADE_METHODS = 5;
 const MAIN_GUARD = /^if\s+__name__\s*==\s*["']__main__["']\s*:/;
 const DUNDER = /^__.*__$/;
 
 /** Parse once; null when the file does not parse cleanly (no safe site can be located). */
-function parse(source: string): Parsed | null {
+export function parse(source: string): Parsed | null {
 	const parsed = parsePython("injected.py", source);
 	if (parsed.diagnostics.length > 0) return null;
 	const docstrings = pythonDocstrings(parsed.tree, source);
@@ -75,7 +74,7 @@ function parse(source: string): Parsed | null {
 }
 
 /** Seeded integer in [min, max], stable per (seed, domain). */
-function seededInt(seed: string, domain: string, min: number, max: number): number {
+export function seededInt(seed: string, domain: string, min: number, max: number): number {
 	const hex = createHash("sha256").update(`${seed}\0${domain}`).digest("hex").slice(0, 8);
 	return min + (Number.parseInt(hex, 16) % (max - min + 1));
 }
@@ -95,7 +94,7 @@ function confirmed(
 }
 
 /** Items in seeded-hash order: stable per seed, independent of input order given the ids. */
-function seededOrder<T>(
+export function seededOrder<T>(
 	items: readonly T[],
 	seed: string,
 	domain: string,
@@ -108,12 +107,12 @@ function seededOrder<T>(
 	return [...items].sort((a, b) => compareText(digest(a), digest(b)) || compareText(id(a), id(b)));
 }
 
-function indentOf(line: string): string {
+export function indentOf(line: string): string {
 	return /^[ \t]*/.exec(line)?.[0] ?? "";
 }
 
 /** Names that make a plain instance method safe to rename or wrap. */
-function isPlainMethod(fn: CallableFact, cls: ClassFact | undefined): boolean {
+export function isPlainMethod(fn: CallableFact, cls: ClassFact | undefined): boolean {
 	return (
 		cls !== undefined &&
 		cls.parentCallable === null &&
@@ -127,7 +126,7 @@ function isPlainMethod(fn: CallableFact, cls: ClassFact | undefined): boolean {
 	);
 }
 
-function callArguments(fn: CallableFact): string {
+export function callArguments(fn: CallableFact): string {
 	return fn.params
 		.slice(1)
 		.map((p) => {
@@ -139,7 +138,7 @@ function callArguments(fn: CallableFact): string {
 }
 
 /** A plain signature (no annotations; defaults become None) so appended code cannot fail at import. */
-function plainParameters(fn: CallableFact): string {
+export function plainParameters(fn: CallableFact): string {
 	const out: string[] = ["self"];
 	let barred = fn.params.some((p) => p.kind === "var-positional");
 	for (const p of fn.params.slice(1)) {
@@ -173,7 +172,7 @@ function appendPoint(parsed: Parsed, source: string): number {
 	return end;
 }
 
-function appendBlock(
+export function appendBlock(
 	parsed: Parsed,
 	kind: string,
 	block: readonly string[],
@@ -260,9 +259,19 @@ export function injectPassThroughMethod(source: string, seed: string): Injection
  * class. Seeded variant: the wrapped object is stored as `self._inner` or as public `self.inner`.
  */
 export function injectPassThroughClass(source: string, seed: string): Injection | null {
+	return injectFacade(source, seed, 3, MAX_FACADE_METHODS, "aposd.pass-through-class");
+}
+
+/** The facade injection with `min` to `max` forwarded methods (research harness: 2 is mid-band). */
+export function injectFacade(
+	source: string,
+	seed: string,
+	min: number,
+	max: number,
+	kind: string,
+): Injection | null {
 	const parsed = parse(source);
 	if (parsed === null) return null;
-	const kind = "aposd.pass-through-class";
 	const candidates = parsed.classes
 		.filter((cls) => cls.parentCallable === null && !source.includes(`${cls.name}Facade`))
 		.map((cls) => ({
@@ -271,15 +280,10 @@ export function injectPassThroughClass(source: string, seed: string): Injection 
 				(fn) => fn.classIndex === cls.index && isPlainMethod(fn, cls) && !fn.stub,
 			),
 		}))
-		.filter((c) => c.methods.length >= MIN_FACADE_METHODS);
+		.filter((c) => c.methods.length >= min);
 	const pick = seededOrder(candidates, seed, kind, (c) => c.cls.ownerKey)[0];
 	if (pick === undefined) return null;
-	const size = seededInt(
-		seed,
-		`${kind}:size`,
-		MIN_FACADE_METHODS,
-		Math.min(MAX_FACADE_METHODS, pick.methods.length),
-	);
+	const size = seededInt(seed, `${kind}:size`, min, Math.min(max, pick.methods.length));
 	const chosen = seededOrder(pick.methods, seed, `${kind}:methods`, (f) => f.ownerKey)
 		.slice(0, size)
 		.sort((a, b) => a.index - b.index);
