@@ -242,8 +242,11 @@ export const providerSelectionSchema = z.strictObject({
 
 export type ProviderSelection = z.infer<typeof providerSelectionSchema>;
 
-/** An advisory, uncalibrated finding kind that also depends on other files (the subclass check), so it cannot gate a run. */
-const ADVISORY_KIND = "aposd.shallow-module";
+/**
+ * Advisory, uncalibrated finding kinds that cannot gate a run. Shallow-module also depends on other
+ * files (the subclass check); exception-density had 2 of 9 flags judged real on production code.
+ */
+const ADVISORY_KINDS = ["aposd.shallow-module", "aposd.exception-density"] as const;
 
 /**
  * Failure policy only — never mutates scoring weights (SPEC §6.5, §7).
@@ -259,9 +262,12 @@ export const policyConfigSchema = z.strictObject({
 	budgets: z.record(dottedIdSchema, metricBudgetSchema).default({}),
 	failOnNew: z
 		.array(dottedIdSchema)
-		.refine((kinds) => !kinds.includes(ADVISORY_KIND), {
-			message: `${ADVISORY_KIND} is advisory and uncalibrated, and depends on other files through the subclass check, so it cannot gate a run; use it for review only`,
-		})
+		.refine(
+			(kinds) => !kinds.some((kind) => ADVISORY_KINDS.some((advisory) => advisory === kind)),
+			{
+				message: `${ADVISORY_KINDS.join(" and ")} are advisory and uncalibrated, so they cannot gate a run; use them for review only`,
+			},
+		)
 		.default([]),
 	requireEvidence: z.array(requiredAnalysisIdSchema).default([]),
 });

@@ -200,13 +200,13 @@ describe("aposd Fable review fixes", () => {
 		});
 	});
 
-	test("rejects the advisory shallow-module kind in failOnNew", async () => {
+	test.each([
+		"aposd.shallow-module",
+		"aposd.exception-density",
+	])("rejects the advisory %s kind in failOnNew", async (advisory) => {
 		const root = await mkdtemp(join(tmpdir(), "trellis-aposd-"));
 		roots.push(root);
-		await writeFile(
-			join(root, "trellis.yaml"),
-			"policy:\n  failOnNew:\n    - aposd.shallow-module\n",
-		);
+		await writeFile(join(root, "trellis.yaml"), `policy:\n  failOnNew:\n    - ${advisory}\n`);
 		await expect(auditWorkspace(root)).rejects.toThrow(/cannot gate/);
 	});
 });

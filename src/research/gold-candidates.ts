@@ -4,8 +4,10 @@
  */
 import { effectiveAposdConfig } from "../contract/index.ts";
 import { discoverSourceInventory } from "../discovery/index.ts";
-import { analyzeAposd } from "../metrics/aposd.ts";
+import { APOSD_THRESHOLDS, analyzeAposd } from "../metrics/aposd.ts";
+import { interfaceOf, isNamespace, isOpaque } from "../metrics/aposd-pass-through.ts";
 import { type CallableFact, pythonAposdFacts } from "../python/aposd-facts.ts";
+import { isPropertyAccessor } from "../python/aposd-forward.ts";
 import { buildSyntaxInventory } from "../syntax/index.ts";
 import type { FileSyntax } from "../syntax/types.ts";
 import type { GoldCandidate, GoldKind } from "./gold-sampling.ts";
@@ -170,6 +172,7 @@ function classCandidates(ctx: FileContext): Array<GoldCandidate | null> {
 	const out: Array<GoldCandidate | null> = [];
 	for (const cls of ctx.facts.classes) {
 		const methods = ctx.facts.callables.filter((c) => c.classIndex === cls.index);
+		const direct = methods.filter((c) => c.parentCallable === null);
 		// A skeleton (class line, then each method's decorators and head) keeps size from giving status away.
 		const spans = [
 			{ start: cls.range.start.line, end: cls.range.start.line },
@@ -186,8 +189,13 @@ function classCandidates(ctx: FileContext): Array<GoldCandidate | null> {
 		).length;
 		const eligible: Record<(typeof CLASS_KINDS)[number], boolean> = {
 			"aposd.pass-through-class": topLevelPublic && publicCount >= 3,
-			"aposd.shallow-module": topLevelPublic && publicCount >= 3,
-			"aposd.trivial-accessors": methods.some((m) => m.accessor !== null),
+			"aposd.shallow-module":
+				topLevelPublic &&
+				!cls.ownerKey.includes("/") &&
+				!isOpaque(cls, direct) &&
+				!isNamespace(direct) &&
+				interfaceOf(direct).length >= APOSD_THRESHOLDS.shallowMinMethods,
+			"aposd.trivial-accessors": methods.some((m) => isPropertyAccessor(m.accessor)),
 		};
 		for (const kind of CLASS_KINDS) {
 			const isFlagged = ctx.flagged(kind, cls.range.start.line);

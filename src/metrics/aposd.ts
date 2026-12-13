@@ -9,11 +9,13 @@ import type { EffectiveAposdConfig, Finding, MetricValue, SourceSet } from "../c
 import { pythonAposdFacts } from "../python/aposd-facts.ts";
 import type { SyntaxInventory } from "../syntax/index.ts";
 import { ClassIndex } from "./aposd-bases.ts";
-import { depthUnits, shallowFindings } from "./aposd-depth.ts";
-import { densityFinding, exceptionCensus, repeatedHandlerFindings } from "./aposd-exceptions.ts";
+import { depthUnits } from "./aposd-depth.ts";
+import { exceptionalNames, exceptionCensus, repeatedHandlerFindings } from "./aposd-exceptions.ts";
 import { forwardingFindings } from "./aposd-forwarding.ts";
+import { densityFindings } from "./aposd-handlers.ts";
 import { analyzeHistory, HISTORY_METRICS } from "./aposd-history.ts";
 import type { AposdHistory } from "./aposd-history-types.ts";
+import { shallowFindings } from "./aposd-shallow.ts";
 import { APOSD_THRESHOLDS, type AposdFile } from "./aposd-types.ts";
 import { passThroughVariables } from "./aposd-variables.ts";
 import type { CloneGroup } from "./duplication.ts";
@@ -128,13 +130,13 @@ export function analyzeAposd(
 	const metrics: MetricValue[] = [...evidence.metrics];
 	for (const set of ["production", "test"] as const) {
 		const files = all.filter((entry) => entry.sourceSet === set);
-		const units = files.flatMap((entry) => depthUnits(entry, index));
-		const mine: Finding[] = [...shallowFindings(units)];
+		const units = files.flatMap((entry) => depthUnits(entry));
+		const exceptions = exceptionalNames(files);
+		const mine: Finding[] = [...shallowFindings(files, index, exceptions)];
 		let unconfirmed = 0;
 		for (const entry of files) {
 			mine.push(...forwardingFindings(entry, index), ...repeatedHandlerFindings(entry));
-			const density = densityFinding(entry);
-			if (density !== null) mine.push(density);
+			mine.push(...densityFindings(entry, exceptions));
 			const variables = passThroughVariables(entry);
 			mine.push(...variables.findings);
 			unconfirmed += variables.unconfirmed;

@@ -26,54 +26,234 @@ describe("aposd exception density", () => {
 		});
 	});
 
-	test("flags a module with three silent catch-all handlers", async () => {
-		const bare = [
-			"def c(x):",
-			"    try:",
-			"        return load(x)",
-			"    except:",
-			"        return None",
-		];
-		const source = join([
-			guarded("a", "pass", "Exception"),
-			guarded("b", "pass", "Exception"),
-			bare.join("\n"),
+	const density = async (source: string) =>
+		kind(await findings({ "e.py": source }), "aposd.exception-density");
+
+	/** One function holding `count` handlers of `type` that each do `body`. */
+	const ladder = (count: number, type: string, body = "value = None") =>
+		join([
+			"def read(x):",
+			"    value = 0",
+			...Array.from({ length: count }, () => [
+				"    try:",
+				"        value = load(x)",
+				`    except ${type}:`,
+				`        ${body}`,
+			]).flat(),
+			"    return value",
 		]);
-		const found = kind(await findings({ "e.py": source }), "aposd.exception-density");
+
+	test("flags four default handlers sharing one outcome in a function, advisory only", async () => {
+		const found = await density(ladder(5, "OSError"));
 		expect(found).toHaveLength(1);
 		expect(found[0]?.facts).toMatchObject({
-			silentBroadHandlers: 3,
-			minSilentBroadHandlers: 3,
-			tryBlocks: 3,
+			confidence: "advisory",
+			rules: ["R2"],
+			handlers: 5,
+			avoidableW1a: 4,
 		});
-		expect((found[0]?.facts?.members as unknown[]).length).toBe(3);
-		expect(found[0]?.range.start.line).toBe(2);
+		const witnesses = found[0]?.facts?.witnesses as { members: { subRules: string[] }[] }[];
+		expect(witnesses[0]?.members.every((m) => m.subRules.includes("W1a"))).toBe(true);
 	});
 
-	test("does not flag narrow, re-raising, acting or two silent handlers", async () => {
-		const three = (body: string, type: string) =>
-			join(["a", "b", "c"].map((n) => guarded(n, body, type)));
-		const cases = [
-			three("pass", "KeyError"),
-			three("raise Missing(x) from e", "Exception"),
-			three("cleanup()\n        raise", "BaseException"),
-			three("log(e)", "Exception"),
-			three("last = e", "Exception"),
-			join([
-				guarded("a", "pass", "Exception"),
-				guarded("b", "pass", "Exception"),
-				guarded("c", "pass", "KeyError"),
-			]),
+	test("ignores logging and pass when comparing outcomes", async () => {
+		const body = ["    try:", "        value = load(x)", "    except OSError:"];
+		const source = join([
+			"def read(x):",
+			"    value = 0",
+			...[...body, "        log.warning('a')", "        value = None"],
+			...[...body, "        value = None"],
+			...[...body, "        pass", "        value = None"],
+			...[...body, "        logger.error('c')", "        value = None"],
+			...[...body, "        value = None"],
+			"    return value",
+		]);
+		expect((await density(source))[0]?.facts?.rules).toEqual(["R2"]);
+	});
+
+	test("needs four repeated default handlers in one function for the W1a sub-rule", async () => {
+		expect(await density(ladder(3, "OSError"))).toEqual([]);
+		const fallbacks = join([
+			"def parse(x):",
+			"    try:",
+			"        return int(x)",
+			"    except ValueError:",
+			"        pass",
+			"    try:",
+			"        return float(x)",
+			"    except ValueError:",
+			"        pass",
+			"    return None",
+		]);
+		expect(await density(fallbacks)).toEqual([]);
+	});
+
+	test("does not flag handlers that act on the exception or are a small share", async () => {
+		expect(
+			await density(ladder(5, "OSError", "value = str(e)").replace("OSError", "OSError as e")),
+		).toEqual([]);
+		expect(await density(ladder(5, "OSError", "raise Missing()"))).toEqual([]);
+		const quiet = Array.from({ length: 24 }, (_, i) => `def f${i}(x):\n    return x`);
+		expect(await density(join([ladder(5, "OSError"), ...quiet]))).toHaveLength(1);
+		const others = Array.from({ length: 13 }, (_, i) => guarded(`g${i}`, "log(e)\n        raise"));
+		expect(await density(join([ladder(5, "OSError"), ...others]))).toEqual([]);
+	});
+
+	test("counts default handlers of module-defined exceptions the function does not raise", async () => {
+		const handler = (n: number) => [
+			`def f${n}(x):`,
+			"    try:",
+			"        return load(x)",
+			"    except AppError:",
+			`        return ${n}`,
 		];
-		for (const source of cases)
-			expect(kind(await findings({ "e.py": source }), "aposd.exception-density")).toEqual([]);
+		const source = join([
+			"class AppError(Exception):",
+			"    pass",
+			...[0, 1, 2, 3].flatMap(handler),
+		]);
+		const found = await density(source);
+		expect(found[0]?.facts).toMatchObject({
+			confidence: "advisory",
+			rules: ["R2"],
+			avoidableW2: 4,
+			avoidableW1a: 0,
+		});
 	});
 
-	test("treats a tuple containing Exception as broad", async () => {
-		const source = join(
-			["a", "b", "c"].map((n) => guarded(n, "continue_ = False", "(KeyError, Exception)")),
+	test("reports narrow lookup defaults as advisory only", async () => {
+		const handler = (n: number) => [
+			`def f${n}(x):`,
+			"    try:",
+			"        return load(x)",
+			"    except KeyError:",
+			`        return ${n}`,
+		];
+		const found = await density(join([0, 1, 2, 3].flatMap(handler)));
+		expect(found[0]?.facts).toMatchObject({ confidence: "advisory", rules: ["R2w"] });
+	});
+
+	test("flags translation into more module-defined exception types than types caught, advisory only", async () => {
+		const handler = (type: string, to: string) => [
+			`def to_${to}(x):`,
+			"    try:",
+			"        return load(x)",
+			`    except ${type}:`,
+			`        raise ${to}()`,
+		];
+		const classes = ["A", "B", "C"].map((n) => `class ${n}Error(Exception):\n    pass`);
+		const calls: [string, string][] = [
+			["OSError", "AError"],
+			["OSError", "BError"],
+			["KeyError", "CError"],
+		];
+		const source = join([...classes, ...calls.flatMap(([t, to]) => handler(t, to))]);
+		expect((await density(source))[0]?.facts).toMatchObject({
+			confidence: "advisory",
+			rules: ["R3"],
+		});
+		const oneToOne = source.replace(
+			"except OSError:\n        raise BError",
+			"except ValueError:\n        raise BError",
 		);
-		expect(kind(await findings({ "e.py": source }), "aposd.exception-density")).toHaveLength(1);
+		expect(await density(oneToOne)).toEqual([]);
+		const collapsed = source.replace(/BError\(\)/, "AError()").replace(/CError\(\)/, "AError()");
+		expect(await density(collapsed)).toEqual([]);
+	});
+
+	test("flags log-and-rethrow in three calling layers, advisory only", async () => {
+		const layer = (name: string, callee: string) => [
+			`def ${name}(x):`,
+			"    try:",
+			`        return ${callee}(x)`,
+			"    except OSError:",
+			"        log.exception('failed')",
+			"        raise",
+		];
+		const source = join([
+			...layer("top", "middle"),
+			...layer("middle", "bottom"),
+			...layer("bottom", "load"),
+		]);
+		expect((await density(source))[0]?.facts).toMatchObject({
+			confidence: "advisory",
+			rules: ["R4"],
+		});
+		const apart = source.replace("middle(x)", "other(x)").replace("bottom(x)", "other(x)");
+		expect(await density(apart)).toEqual([]);
+		const shadowed = source.replace("def top(x):", "def top(x, middle=None):");
+		expect(await density(shadowed)).toEqual([]);
+		const oneLink = source.replace("bottom(x)", "other(x)");
+		expect(await density(oneLink)).toEqual([]);
+	});
+
+	test("follows self-method calls between layers of one class", async () => {
+		const layer = (name: string, callee: string) => [
+			`    def ${name}(self, x):`,
+			"        try:",
+			`            return self.${callee}(x)`,
+			"        except OSError:",
+			"            log.exception('failed')",
+			"            raise",
+		];
+		const source = join([
+			"class Service:",
+			...layer("top", "middle"),
+			...layer("middle", "bottom"),
+			...layer("bottom", "load"),
+		]);
+		expect((await density(source))[0]?.facts?.rules).toEqual(["R4"]);
+	});
+
+	test("matches a logger as a word of the receiver, not a substring", async () => {
+		const layer = (name: string, callee: string, receiver: string) => [
+			`def ${name}(x):`,
+			"    try:",
+			`        return ${callee}(x)`,
+			"    except OSError:",
+			`        ${receiver}.exception('failed')`,
+			"        raise",
+		];
+		const make = (receiver: string) =>
+			join([
+				...layer("top", "middle", receiver),
+				...layer("middle", "bottom", receiver),
+				...layer("bottom", "load", receiver),
+			]);
+		expect((await density(make("self._logger")))[0]?.facts?.rules).toEqual(["R4"]);
+		expect(await density(make("catalog"))).toEqual([]);
+	});
+
+	test("flags whole-function blanket handlers and suppress as advisory", async () => {
+		const blanket = (name: string) => [
+			`def ${name}(x):`,
+			"    try:",
+			"        return load(x)",
+			"    except Exception:",
+			"        return None",
+		];
+		const suppressed = [
+			"def clean(x):",
+			"    with contextlib.suppress(Exception):",
+			"        remove(x)",
+		];
+		const found = await density(join([...blanket("a"), ...suppressed]));
+		expect(found[0]?.facts).toMatchObject({ confidence: "advisory", rules: ["R1"] });
+		expect(found[0]?.facts?.members as unknown[]).toHaveLength(2);
+		expect(await density(join(blanket("a")))).toEqual([]);
+		expect(
+			await density(
+				join([
+					...blanket("a"),
+					...suppressed.map((l) => l.replace("Exception", "FileNotFoundError")),
+				]),
+			),
+		).toEqual([]);
+	});
+
+	test("ignores handlers that run at import time", async () => {
+		const source = `${ladder(5, "OSError").replace("def read(x):", "if True:")}`;
+		expect(await density(source)).toEqual([]);
 	});
 
 	test("does not flag handlers that delegate to a collaborator's helper", async () => {

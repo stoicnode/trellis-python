@@ -1,6 +1,6 @@
 /** Workspace-wide class lookup by name: base classes resolved across files, honestly partial. */
 import type { CallableFact, ClassFact } from "../python/aposd-facts.ts";
-import type { AposdFile } from "./aposd-types.ts";
+import { type AposdFile, methodsOf } from "./aposd-types.ts";
 
 export interface ClassRef {
 	file: AposdFile;
@@ -66,17 +66,13 @@ export class ClassIndex {
 	}
 }
 
-function methodsOf(ref: ClassRef): CallableFact[] {
-	return ref.file.facts.callables.filter(
-		(fn) => fn.classIndex === ref.cls.index && fn.parentCallable === null,
-	);
-}
+const membersOf = (ref: ClassRef): CallableFact[] => methodsOf(ref.file, ref.cls);
 
 /** Whether a class is an interface by declaration (ABC/Protocol) or by body (mostly stubs). */
 export function isInterfaceClass(ref: ClassRef): boolean {
 	if (ref.cls.bases.some((base) => INTERFACE_BASE.test(base))) return true;
 	if (ref.cls.metaclass !== null && INTERFACE_BASE.test(ref.cls.metaclass)) return true;
-	const publicMethods = methodsOf(ref).filter((fn) => fn.isPublic);
+	const publicMethods = membersOf(ref).filter((fn) => fn.isPublic);
 	return (
 		publicMethods.length > 0 &&
 		publicMethods.filter((fn) => fn.stub).length / publicMethods.length >= STUB_SHARE
@@ -97,7 +93,7 @@ export function inheritsInterface(index: ClassIndex, ref: ClassRef): boolean {
 export function ancestorDefines(index: ClassIndex, ref: ClassRef, name: string): boolean {
 	return index
 		.ancestry(ref)
-		.resolved.some((ancestor) => methodsOf(ancestor).some((fn) => fn.name === name));
+		.resolved.some((ancestor) => membersOf(ancestor).some((fn) => fn.name === name));
 }
 
 const OVERLOAD = /^(?:typing\.)?overload$/;
@@ -109,7 +105,7 @@ const OVERLOAD = /^(?:typing\.)?overload$/;
  */
 export function ancestorDeclaresStub(index: ClassIndex, ref: ClassRef, name: string): boolean {
 	for (const ancestor of index.ancestry(ref).resolved) {
-		const defs = methodsOf(ancestor).filter(
+		const defs = membersOf(ancestor).filter(
 			(fn) => fn.name === name && !fn.decorators.some((d) => OVERLOAD.test(d)),
 		);
 		if (defs.length > 0) return defs.every((fn) => fn.stub);

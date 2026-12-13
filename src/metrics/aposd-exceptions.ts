@@ -9,7 +9,7 @@ function digest(value: string): string {
 }
 
 /** Caught-type group key: whitespace and parentheses removed, members sorted, so tuple order is irrelevant. */
-function typeKey(exceptionType: string | null): string {
+export function typeKey(exceptionType: string | null): string {
 	if (exceptionType === null) return "";
 	return exceptionType
 		.replace(/[\s()]/g, "")
@@ -30,51 +30,13 @@ function isBroad(type: string | null): boolean {
 }
 
 /** Broad handler that neither raises, calls anything nor uses the bound exception. */
-function isSilentBroad(handler: HandlerFact): boolean {
+export function isSilentBroad(handler: HandlerFact): boolean {
 	return (
 		isBroad(handler.exceptionType) &&
 		!handler.reraises &&
 		handler.calls === 0 &&
 		!handler.bodyKey.split(" ").includes("$e")
 	);
-}
-
-export function densityFinding(file: AposdFile): Finding | null {
-	const tries = file.facts.tries;
-	const sloc = file.file.executableLines.code;
-	const first = tries[0];
-	const last = tries.at(-1);
-	if (first === undefined || last === undefined || sloc === 0) return null;
-	const silent = tries.flatMap((attempt) => attempt.handlers).filter(isSilentBroad);
-	if (silent.length < APOSD_THRESHOLDS.silentBroadHandlers) return null;
-	const rate = (tries.length / sloc) * 100;
-	return {
-		kind: "aposd.exception-density",
-		path: file.file.path,
-		range: {
-			start: first.range.start,
-			end: tries.reduce(
-				(end, t) => (t.range.end.line > end.line ? t.range.end : end),
-				last.range.end,
-			),
-		},
-		summary: `${silent.length} broad except handlers swallow errors silently (no raise, no call) among ${tries.length} try blocks; handle them, narrow the type or define the error out of existence`,
-		facts: {
-			...baseFacts(file),
-			ownerKey: "module",
-			identityState: "identified",
-			identityReason: null,
-			tryBlocks: tries.length,
-			executableSloc: sloc,
-			triesPer100Sloc: Math.round(rate * 100) / 100,
-			silentBroadHandlers: silent.length,
-			minSilentBroadHandlers: APOSD_THRESHOLDS.silentBroadHandlers,
-			members: silent.map((handler) => ({
-				startLine: handler.range.start.line,
-				endLine: handler.range.end.line,
-			})),
-		},
-	};
 }
 
 interface HandlerMember {
@@ -138,7 +100,7 @@ export interface ExceptionCensus {
 	uncaught: number;
 }
 
-function exceptionalNames(files: readonly AposdFile[]): Set<string> {
+export function exceptionalNames(files: readonly AposdFile[]): Set<string> {
 	const classes = files.flatMap((file) => file.facts.classes);
 	const names = new Set<string>();
 	for (let changed = true; changed; ) {
