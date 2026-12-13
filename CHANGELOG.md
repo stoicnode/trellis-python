@@ -9,8 +9,25 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 
 ## [Unreleased]
 
+### Added
+
+- `trellis review --design-review-cache <dir>` (alias `--haiku-cache`): caches finished,
+  quote-verified design-review requests by a hash of provider, model, rubric and masked request;
+  refusals and failures are never stored. `--jev-cache` and `--haiku-cache` now reject a path that
+  is a file.
+- `trellis review --design-review-provider openrouter|claude-cli` (alias `--haiku-provider`):
+  `claude-cli` runs the design review through `claude -p --model haiku` on your Claude Code login
+  (no key; source goes to Anthropic; a Console/API-billed login is billed and the $0.05 cap
+  applies to the reported `total_cost_usd`). Runs with `--safe-mode --no-session-persistence`,
+  an env allow-list, envelope-based error classification, usage-limit and login failures fatal for
+  the stage, and a 20-minute stage budget (`--design-review-time-budget`). The isolated CLI runner
+  moved to `src/review/claude-cli.ts`; the research harness and the gold CLI juror share it.
+
 ### Changed
 
+- The Jev `aposd.pass-through-variable` question now names the parameter being judged (only when it
+  occurs as a word in the first excerpt; not yet re-evaluated against Liquid); the Jev
+  rubric is `trellis-aposd-jev-v5` (all v4 cache entries miss).
 - APOSD `aposd.shallow-module` and `aposd.exception-density` now triage
   deterministically before any model: a unit is exempt (no finding), a strict
   `flag`, or `needs-model` (a narrow ambiguous band routed to `ask-jev`).

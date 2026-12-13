@@ -223,7 +223,17 @@ describe("harness cli", () => {
 	});
 
 	test("aborts on repeated auth failures after writing what it has", async () => {
-		const io = env({ runProcess: () => ({ status: 1, stdout: "Invalid API key", stderr: "" }) });
+		const io = env({
+			runProcess: () => ({
+				status: 1,
+				stdout: JSON.stringify({
+					result: "Invalid API key",
+					is_error: true,
+					api_error_status: 401,
+				}),
+				stderr: "",
+			}),
+		});
 		const record = join(dir, "abort.json");
 		await expect(
 			main(["--juror", "claude-cli", "--source", "devised", "--runs", "1", "--record", record], io),

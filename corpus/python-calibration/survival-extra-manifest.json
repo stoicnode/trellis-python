@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "purpose": "Survival-only repositories for the commit-history survival test (docs/research/aposd-evaluation/survival.md). Read in place from the default branch for analysis only; never part of the gold benchmark tune or held-out sets and never a scoring input.",
+  "repositories": [
+    { "id": "httpx", "url": "https://github.com/encode/httpx.git", "license": "BSD-3-Clause", "scopes": [{ "path": "httpx" }] },
+    { "id": "httpcore", "url": "https://github.com/encode/httpcore.git", "license": "BSD-3-Clause", "scopes": [{ "path": "httpcore" }] },
+    { "id": "starlette", "url": "https://github.com/encode/starlette.git", "license": "BSD-3-Clause", "scopes": [{ "path": "starlette" }] },
+    { "id": "uvicorn", "url": "https://github.com/encode/uvicorn.git", "license": "BSD-3-Clause", "scopes": [{ "path": "uvicorn" }] },
+    { "id": "black", "url": "https://github.com/psf/black.git", "license": "MIT", "scopes": [{ "path": "src" }] },
+    { "id": "fastapi", "url": "https://github.com/tiangolo/fastapi.git", "license": "MIT", "scopes": [{ "path": "fastapi" }] },
+    { "id": "pytest", "url": "https://github.com/pytest-dev/pytest.git", "license": "MIT", "scopes": [{ "path": "src/_pytest" }] },
+    { "id": "werkzeug", "url": "https://github.com/pallets/werkzeug.git", "license": "BSD-3-Clause", "scopes": [{ "path": "src/werkzeug" }] },
+    { "id": "urllib3", "url": "https://github.com/urllib3/urllib3.git", "license": "MIT", "scopes": [{ "path": "src/urllib3" }] },
+    { "id": "tornado", "url": "https://github.com/tornadoweb/tornado.git", "license": "Apache-2.0", "scopes": [{ "path": "tornado" }] },
+    { "id": "pyyaml", "url": "https://github.com/yaml/pyyaml.git", "license": "MIT", "scopes": [{ "path": "yaml" }] },
+    { "id": "anyio", "url": "https://github.com/agronholm/anyio.git", "license": "MIT", "scopes": [{ "path": "src/anyio" }] },
+    { "id": "tenacity", "url": "https://github.com/jd/tenacity.git", "license": "Apache-2.0", "scopes": [{ "path": "tenacity" }] },
+    { "id": "more-itertools", "url": "https://github.com/more-itertools/more-itertools.git", "license": "MIT", "scopes": [{ "path": "more_itertools" }] }
+  ]
+}

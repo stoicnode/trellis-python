@@ -1,13 +1,35 @@
 /** One repository's survival run: units, matching, outcomes and the optional history arm. */
 
+import { readdir } from "node:fs/promises";
+import { join, relative } from "node:path";
 import type { TriageScan } from "./aposd-triage.ts";
 import { type Matching, matchControls, type Unit, unitId, unitsOf } from "./survival.ts";
 import type { UnitOutcome } from "./survival-analysis.ts";
 import { actRefHits, type DeepenFn, renameMap } from "./survival-history.ts";
 import { classifyUnit, goneOrChanged, type Tree } from "./survival-text.ts";
 
+/** Which corpus a run belongs to and which window it measures; defaults keep the single-window shape. */
+export interface RunMeta {
+	/** Repository name without the window suffix. */
+	repo: string;
+	/** Window label (`24m`, `12m`, `3m`); `pin` for a single pin-to-latest run. */
+	window: string;
+	/** `manifest` (the calibration pins) or `extra` (survival-only repositories). */
+	cohort: string;
+	latestDate: string | null;
+}
+
+export const DEFAULT_META = (id: string): RunMeta => ({
+	repo: id,
+	window: "pin",
+	cohort: "manifest",
+	latestDate: null,
+});
+
 export interface RepoInput {
+	/** Unique run key; with several windows it is `<repo>@<window>` so unit ids never collide. */
 	id: string;
+	meta?: RunMeta;
 	/** Scope path inside the repository (`src/click`). */
 	scope: string;
 	remote: string;
@@ -21,6 +43,8 @@ export interface RepoInput {
 
 export interface RepoRun {
 	id: string;
+	meta: RunMeta;
+	input: Pick<RepoInput, "remote" | "pin" | "pinDate" | "latestSha" | "scope">;
 	/** Why the repository is excluded (pin equals latest), else null. */
 	excluded: string | null;
 	units: Unit[];
@@ -36,9 +60,14 @@ export async function evaluateRepo(
 	options: { seed: string; deepen: DeepenFn | null; workDir: string },
 ): Promise<RepoRun> {
 	const empty = { matched: [], unmatched: [] };
+	const meta = input.meta ?? DEFAULT_META(input.id);
+	const { remote, pin, pinDate, latestSha, scope } = input;
+	const echo = { remote, pin, pinDate, latestSha, scope };
 	if (input.pin === input.latestSha)
 		return {
 			id: input.id,
+			meta,
+			input: echo,
 			excluded: "pin equals latest: no elapsed window",
 			units: [],
 			matching: empty,
@@ -80,6 +109,8 @@ export async function evaluateRepo(
 	}
 	return {
 		id: input.id,
+		meta,
+		input: echo,
 		excluded: null,
 		units,
 		matching,
@@ -92,10 +123,20 @@ export async function evaluateRepo(
 	};
 }
 
-/** Every `.py` file under `root` keyed by its path relative to `root`. */
+/**
+ * Every regular `.py` file under `root` keyed by its path relative to `root`. A symbolic link
+ * (to a file or a directory) is never followed or read: an exported tree is untrusted data.
+ */
 export async function readPyTree(root: string): Promise<Map<string, string>> {
 	const tree = new Map<string, string>();
-	for await (const path of new Bun.Glob("**/*.py").scan({ cwd: root, onlyFiles: true }))
-		tree.set(path, await Bun.file(`${root}/${path}`).text());
+	const walk = async (dir: string): Promise<void> => {
+		for (const entry of await readdir(dir, { withFileTypes: true })) {
+			const full = join(dir, entry.name);
+			if (entry.isDirectory()) await walk(full);
+			else if (entry.isFile() && entry.name.endsWith(".py"))
+				tree.set(relative(root, full), await Bun.file(full).text());
+		}
+	};
+	await walk(root);
 	return tree;
 }

@@ -7,7 +7,7 @@
  */
 export const JEV_MODEL = "liquid/d1.3-ultra";
 export const JEV_ENDPOINT = "https://openrouter.ai/api/alpha/decisions";
-export const JEV_RUBRIC_VERSION = "trellis-aposd-jev-v4";
+export const JEV_RUBRIC_VERSION = "trellis-aposd-jev-v5";
 
 /** The most decision packets one review run asks a model about unless `review.maxDecisionPackets` says otherwise. */
 export const DEFAULT_MAX_DECISION_PACKETS = 12;
@@ -171,14 +171,36 @@ function triagedQuestion(
 	return { type: "noul", instructions: head.join(" "), criteria: question.criteria };
 }
 
+const PASS_THROUGH_VARIABLE = "aposd.pass-through-variable";
+
+/** A Python identifier; anything else is never put into a question (it could carry instructions). */
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+
+/**
+ * Names the parameter being judged. The name is source text the excerpts already contain; a value
+ * that is not a plain identifier is left out and the generic question is asked.
+ */
+function named(question: NoulQuestion, subject: string | null): NoulQuestion {
+	if (subject === null || !IDENTIFIER.test(subject)) return question;
+	return {
+		...question,
+		instructions: `Judge only the parameter named \`${subject}\` of the first function. ${question.instructions}`,
+	};
+}
+
 export function jevQuestionsFor(
 	kind: string,
 	counts: PreambleCounts | null = null,
 	partial: PartialShown | null = null,
+	subject: string | null = null,
 ): { problem: NoulQuestion; evidence: NoulQuestion } | null {
 	const triaged = TRIAGED[kind];
 	if (triaged !== undefined)
 		return { problem: triagedQuestion(triaged, counts, partial), evidence: EVIDENCE };
 	const problem = PROBLEM[kind];
-	return problem === undefined ? null : { problem, evidence: EVIDENCE };
+	if (problem === undefined) return null;
+	return {
+		problem: kind === PASS_THROUGH_VARIABLE ? named(problem, subject) : problem,
+		evidence: EVIDENCE,
+	};
 }

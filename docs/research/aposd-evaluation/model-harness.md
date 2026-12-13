@@ -114,7 +114,7 @@ the `all` rollups or of the ship gate.
 | `--juror` | what it is |
 | --- | --- |
 | `jev` (default) | the real packet builder, `createHttpJevClient` (at most 3 requests per ask: the first and two retries, each counted) and `verdictOf`, no cache. Needs `OPENROUTER_API_KEY`. |
-| `claude-cli` | `claude -p --output-format json --model haiku` (change with `--model`), one item per call, with the isolation flags of `scripts/aposd-gold-cli-juror.ts` (no tools, no MCP, no slash commands, no project settings, an empty temp directory). The child sees only `PATH`, `HOME`, `LANG`, `TERM` and `TMPDIR`: no `OPENROUTER_API_KEY`, no `ANTHROPIC_*`. It uses the Claude Code subscription login. Cost is recorded as 0. Retries twice with backoff (1s, 2s) on a failed call, never on a missing binary or a rejected login. The reported model and token usage are read from the JSON envelope and recorded per answer. The rubric id includes a hash of the system prompt and every question text, so a changed question breaks `--replay` rather than mixing. |
+| `claude-cli` | `claude -p --output-format json --model haiku` (change with `--model`), one item per call, through the shared runner `src/review/claude-cli.ts` (no tools, no MCP, no slash commands, `--safe-mode`, `--no-session-persistence`, an empty temp directory). The child sees an allow-list (`PATH HOME LANG TERM TMPDIR`, proxy and certificate variables, `CLAUDE_CONFIG_DIR`): no `OPENROUTER_API_KEY`, no `ANTHROPIC_*`. It uses the Claude Code login. Cost is the envelope's `total_cost_usd` when reported, else 0; a subscription login has no per-call charge but an API-billed login does. A usage limit or login failure ends the item at once. Retries twice with backoff (1s, 2s) on a failed call, never on a missing binary or a rejected login. The reported model and token usage are read from the JSON envelope and recorded per answer. The rubric id includes a hash of the system prompt and every question text, so a changed question breaks `--replay` rather than mixing. |
 
 A packet whose unit did not fit is answered `uncertain` without a request, as the stage does, and
 the answer is marked `truncated`. The optional `sweep` juror (Haiku sweep stage) is not built.
@@ -204,7 +204,7 @@ comparison line when two records are replayed together; it is not part of the ve
 # Plan only: item counts per band, packets, requests and worst-case cost. No client, no key.
 bun scripts/aposd-model-harness.ts --dry-run [--source devised,injected] [--seeds h1,h2] [--show-packets]
 
-# Haiku through the Claude Code CLI (subscription, no API spend)
+# Haiku through the Claude Code CLI (your login; billed if it is API-billed)
 bun scripts/aposd-model-harness.ts --juror claude-cli --model haiku --arm force-all \
   --record /tmp/haiku-on.json --json /tmp/haiku-on.metrics.json
 

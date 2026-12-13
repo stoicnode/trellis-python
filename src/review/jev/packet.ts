@@ -4,7 +4,11 @@
  * variable; each clone member at the clone's lines; the spans triage chose). Packets
  * carry no detector summary and no real paths (files are named `file-1`, `file-2`).
  * Triaged kinds may add a neutral preamble of computed counts to the question (switchable;
- * the counts are part of the packet identity), never a verdict. An excerpt that had to be
+ * the counts are part of the packet identity), never a verdict. A pass-through-variable question
+ * also names the flagged parameter: that is a deliberate departure from "no detector text" (the
+ * name is a detector fact, kept only when it occurs as a word in the first excerpt, else the
+ * generic question is asked); the v5 wording has not been re-evaluated against Liquid yet and
+ * is to be measured in the live pass. An excerpt that had to be
  * cut marks the packet truncated, and the stage answers `uncertain` for it without asking
  * the model. The decision cap applies to sendable triaged packets only ({@link withinCap}).
  */
@@ -46,6 +50,8 @@ export interface JevPacket {
 	record: JevRecord;
 	/** Computed counts stated in the question's preamble, or null when none is sent. */
 	preamble: PreambleCounts | null;
+	/** The parameter a pass-through-variable question names (an identifier); null for other kinds. */
+	subject: string | null;
 	/** How much of the unit the excerpts show, stated in the question; null when all of it. */
 	partial: PartialShown | null;
 	/** Ask order within its kind when the cap applies: higher is asked first. */
@@ -59,6 +65,8 @@ export interface PacketOptions {
 	priorityOf?: (finding: ReviewedFinding) => number;
 	/** How much of the unit the finding's spans show. */
 	partialOf?: (finding: ReviewedFinding) => PartialShown | null;
+	/** The parameter under judgment for a pass-through-variable finding. */
+	subjectOf?: (finding: ReviewedFinding) => string | null;
 	/** Most triaged packets asked per run (default {@link DEFAULT_MAX_DECISION_PACKETS}). */
 	maxPackets?: number;
 }
@@ -102,13 +110,29 @@ export function packetId(
 	excerpts: JevRecord["excerpts"],
 	preamble: PreambleCounts | null = null,
 	partial: PartialShown | null = null,
+	subject: string | null = null,
 ): string {
 	const base = [JEV_MODEL, JEV_RUBRIC_VERSION, kind, excerpts];
 	const extra = partial === null ? [preamble] : [preamble, partial];
+	const tail = subject === null ? [] : [{ subject }];
 	return createHash("sha256")
-		.update(JSON.stringify(preamble === null && partial === null ? base : [...base, ...extra]))
+		.update(
+			JSON.stringify(
+				preamble === null && partial === null && subject === null
+					? base
+					: [...base, ...extra, ...tail],
+			),
+		)
 		.digest("hex")
 		.slice(0, 24);
+}
+
+/** The flagged parameter's name, kept only when it occurs as a whole word in the first excerpt. */
+function presentSubject(subject: string | null, parts: JevRecord["excerpts"]): string | null {
+	const first = parts[0]?.text;
+	if (subject === null || first === undefined) return null;
+	const escaped = subject.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	return new RegExp(`(?<![\\w$])${escaped}(?![\\w$])`).test(first) ? subject : null;
 }
 
 /** The masked excerpts of a finding's spans, marked truncated when anything was cut or dropped. */
@@ -150,7 +174,8 @@ export async function buildPackets(
 		}
 		const preamble = options.preambleOf?.(finding) ?? null;
 		const partial = options.partialOf?.(finding) ?? null;
-		const id = packetId(finding.kind, parts, preamble, partial);
+		const subject = presentSubject(options.subjectOf?.(finding) ?? null, parts);
+		const id = packetId(finding.kind, parts, preamble, partial, subject);
 		if (seen.has(id)) continue;
 		seen.add(id);
 		built.push({
@@ -161,6 +186,7 @@ export async function buildPackets(
 			truncated,
 			record: { id, excerpts: parts },
 			preamble,
+			subject,
 			partial,
 			priority: options.priorityOf?.(finding) ?? 0,
 		});

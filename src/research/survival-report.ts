@@ -5,15 +5,15 @@ import { analyseSlice, onePerFile, type SliceResult } from "./survival-analysis.
 import type { RepoRun } from "./survival-run.ts";
 import { OUTCOMES } from "./survival-text.ts";
 
-const pct = (x: number | null): string => (x === null ? "n/a" : `${(x * 100).toFixed(1)}%`);
+export const pct = (x: number | null): string => (x === null ? "n/a" : `${(x * 100).toFixed(1)}%`);
 const ci = (i: { low: number; high: number }): string => `[${pct(i.low)}, ${pct(i.high)}]`;
 const num = (x: number | null): string => (x === null ? "n/a" : x.toFixed(2));
 
-function armCell(a: SliceResult["cases"]): string {
+export function armCell(a: SliceResult["cases"]): string {
 	return `${a.k}/${a.n} = ${pct(a.rate)} ${ci(a.interval)}`;
 }
 
-function oddsCell(s: SliceResult): string {
+export function oddsCell(s: SliceResult): string {
 	const o = s.odds;
 	const high = o.interval?.high == null ? "inf" : num(o.interval.high);
 	const ratio = o.oddsRatio === null ? (o.caseOnly > 0 ? "inf" : "n/a") : num(o.oddsRatio);

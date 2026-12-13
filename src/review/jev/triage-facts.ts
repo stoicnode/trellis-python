@@ -64,3 +64,9 @@ export function triagePriority(finding: Finding): number {
 	const value = finding.facts?.triagePriority;
 	return typeof value === "number" ? value : 0;
 }
+
+/** The parameter a pass-through-variable finding is about; null for other kinds or when absent. */
+export function passThroughParameter(finding: Finding): string | null {
+	const name = finding.facts?.parameter;
+	return finding.kind === "aposd.pass-through-variable" && typeof name === "string" ? name : null;
+}

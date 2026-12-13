@@ -236,12 +236,19 @@ describe("claudeCliJuror", () => {
 			const juror = claudeCliJuror({ sleep: noSleep, run: () => result });
 			return ((await juror.ask(asked, 1).catch((e: unknown) => e)) as AskFailure).errorClass;
 		};
-		expect(await classOf({ status: 1, stdout: "", stderr: "429 rate limit" })).toBe("rate-limit");
+		expect(
+			await classOf({
+				status: 1,
+				stdout: JSON.stringify({ result: "limit", is_error: true, api_error_status: 429 }),
+				stderr: "",
+			}),
+		).toBe("usage-limit");
+		expect(await classOf({ status: 1, stdout: "", stderr: "429 rate limit" })).toBe("exit-1");
 		expect(await classOf({ status: null, stdout: "", stderr: "", error: "ETIMEDOUT" })).toBe(
 			"timeout",
 		);
 		expect(await classOf(ok(envelope("no json here")))).toBe("no-verdict");
-		expect(await classOf(ok("not an envelope"))).toBe("exit-0");
+		expect(await classOf(ok("not an envelope"))).toBe("bad-envelope");
 	});
 });
 
@@ -258,7 +265,8 @@ describe("claude process boundary", () => {
 			ANTHROPIC_AUTH_TOKEN: "k",
 			SECRET: "k",
 		});
-		expect(Object.keys(env).sort()).toEqual([...CLI_ENV_ALLOWLIST].sort());
+		expect(Object.keys(env).sort()).toEqual(["HOME", "LANG", "PATH", "TERM", "TMPDIR"]);
+		expect(CLI_ENV_ALLOWLIST).toContain("HTTPS_PROXY");
 		expect(cliEnv({})).toEqual({});
 	});
 
