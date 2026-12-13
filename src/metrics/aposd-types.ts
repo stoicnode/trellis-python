@@ -1,6 +1,6 @@
 /** Shared shapes for the deterministic APOSD design review (unscored, Python-first). */
 import type { Finding, SourceSet } from "../contract/index.ts";
-import type { PythonAposdFacts } from "../python/aposd-facts.ts";
+import type { CallableFact, ClassFact, PythonAposdFacts } from "../python/aposd-facts.ts";
 import type { PythonFileSyntax } from "../syntax/types.ts";
 
 /** Starting values from the book, tool defaults or judgment. None is calibrated. */
@@ -8,13 +8,43 @@ export const APOSD_THRESHOLDS = {
 	classDelegateForwarders: 3,
 	accessorPairs: 3,
 	depthMinInterface: 8,
-	depthMaxRatio: 1.25,
-	depthMinMethods: 3,
-	silentBroadHandlers: 3,
+	shallowMinMethods: 2,
+	shallowPassThroughMin: 3,
+	shallowPassThroughShare: 0.75,
+	shallowDecisionsPerMethod: 1 / 3,
+	/** Distinct attributes behind getter/setter pass-throughs before accessor pairs count. */
+	shallowAccessorAttributes: 3,
+	avoidableHandlers: 4,
+	/** Repeated default handlers inside one function before they count as avoidable (R2 sub-rule W1a). */
+	avoidableRepeatInFunction: 4,
+	avoidableShare: 1 / 4,
+	fanOutTypes: 3,
+	rethrowChain: 3,
+	blanketSites: 2,
 	repeatedHandlerFunctions: 3,
 	passThroughIntermediates: 2,
 	passThroughDeepIntermediates: 4,
 } as const;
+
+/**
+ * Every shallow-module and exception-density finding is advisory. A blind three-model jury found
+ * 0 of 8 shallow-module and 2 of 9 exception-density flags real on production code, and the
+ * "strong" rules were among the wrong ones, so no rule has earned the tier. PROMOTION_BAR: promote
+ * a rule to "strong" only at >=70% jury precision on >=30 real flags.
+ */
+export type Confidence = "strong" | "advisory";
+export const ADVISORY: Confidence = "advisory";
+export const PROMOTION_BAR = { precision: 0.7, flags: 30 } as const;
+
+/** Last dotted segment of a name: `a.b.C` becomes `C`. */
+export const lastSegment = (name: string): string => name.split(".").at(-1) ?? name;
+
+/** The methods defined directly in a class body (nested functions excluded). */
+export function methodsOf(file: AposdFile, cls: ClassFact): CallableFact[] {
+	return file.facts.callables.filter(
+		(fn) => fn.classIndex === cls.index && fn.parentCallable === null,
+	);
+}
 
 export interface AposdFile {
 	file: PythonFileSyntax;

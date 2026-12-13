@@ -5,7 +5,7 @@ import type { Node } from "./tree.ts";
 
 const TRANSPARENT_DECORATORS = new Set(["staticmethod", "classmethod", "property"]);
 
-const BUILTINS = new Set([
+export const BUILTINS = new Set([
 	"print",
 	"len",
 	"str",
@@ -150,20 +150,44 @@ export function forwardOf(
 	return { target: slice(text, target), ...described, addsDefaults: own.some((p) => p.hasDefault) };
 }
 
+/** `self.a` or `self.a.b` as (held, attribute): the attribute read directly or through one held object. */
+function readPath(
+	node: Node | undefined,
+	text: string,
+	receiver: string,
+): { held: string | null; attribute: string } | null {
+	const direct = selfAttribute(node, text, receiver);
+	if (direct !== null) return { held: null, attribute: direct };
+	if (node?.name !== "MemberExpression" || node.children.length !== 3) return null;
+	const property = node.children[2];
+	const held = selfAttribute(node.children[0], text, receiver);
+	return held !== null && property?.name === "PropertyName"
+		? { held, attribute: slice(text, property) }
+		: null;
+}
+
 function getterOf(
 	name: string,
 	params: readonly ParamFact[],
 	statement: Node,
 	text: string,
 	receiver: string,
+	viaProperty: boolean,
 ): AccessorFact | null {
 	if (params.length !== 1 || statement.name !== "ReturnStatement") return null;
-	const attribute = selfAttribute(
+	const path = readPath(
 		statement.children.find((c) => c.name !== "return"),
 		text,
 		receiver,
 	);
-	return attribute === null ? null : { kind: "getter", property: name, attribute };
+	if (path === null) return null;
+	return {
+		kind: path.held === null ? "getter" : "proxy",
+		property: name,
+		attribute: path.attribute,
+		viaProperty,
+		held: path.held,
+	};
 }
 
 function setterOf(
@@ -172,6 +196,7 @@ function setterOf(
 	statement: Node,
 	text: string,
 	receiver: string,
+	viaProperty: boolean,
 ): AccessorFact | null {
 	if (
 		params.length !== 2 ||
@@ -183,11 +208,14 @@ function setterOf(
 	const attribute = selfAttribute(target, text, receiver);
 	const assignsParam = value?.name === "VariableName" && slice(text, value) === params[1]?.name;
 	return attribute !== null && op?.name === "AssignOp" && assignsParam
-		? { kind: "setter", property: name, attribute }
+		? { kind: "setter", property: name, attribute, viaProperty, held: null }
 		: null;
 }
 
-/** `@property` returning one attribute, or `@name.setter` only assigning one. */
+/**
+ * A one-statement accessor: `@property` / `@x.setter` forms, or a plain method (`get_x`, `set_x`)
+ * that returns one attribute, reads it through one held object, or assigns a parameter to it.
+ */
 export function accessorOf(
 	name: string,
 	decorators: readonly string[],
@@ -198,8 +226,18 @@ export function accessorOf(
 ): AccessorFact | null {
 	const statement = body[0];
 	if (receiver === null || body.length !== 1 || statement === undefined) return null;
-	if (decorators.includes("property")) return getterOf(name, params, statement, text, receiver);
+	if (decorators.includes("property"))
+		return getterOf(name, params, statement, text, receiver, true);
 	if (decorators.includes(`${name}.setter`))
-		return setterOf(name, params, statement, text, receiver);
-	return null;
+		return setterOf(name, params, statement, text, receiver, true);
+	if (decorators.length > 0 || isDunder(name)) return null;
+	return (
+		getterOf(name, params, statement, text, receiver, false) ??
+		setterOf(name, params, statement, text, receiver, false)
+	);
+}
+
+/** A property getter or setter of one attribute: the only accessor form the pair rule counts. */
+export function isPropertyAccessor(accessor: AccessorFact | null): accessor is AccessorFact {
+	return accessor?.viaProperty === true && accessor.kind !== "proxy";
 }

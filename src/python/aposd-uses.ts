@@ -2,6 +2,7 @@
 import type { Range } from "../contract/index.ts";
 import type { HandlerFact, ParamFact, ParamUse } from "./aposd-fact-types.ts";
 import { calleeOf, singleCall } from "./aposd-forward.ts";
+import { countCalls, handlerExtras, LOG_METHODS, normalizedKey } from "./aposd-handler-facts.ts";
 import { parseArgs, slice, statementsOf, walkOwn } from "./aposd-syntax.ts";
 import { type Node, range } from "./tree.ts";
 
@@ -78,44 +79,6 @@ export function paramUses(
 	for (const part of body.children) go(part, body, null, false);
 	return [...uses.values()];
 }
-
-function normalizedKey(node: Node, text: string, bound: string | null): string {
-	const tokens: string[] = [];
-	const go = (current: Node): void => {
-		if (current.name === "Comment") return;
-		if (current.children.length > 0) {
-			for (const part of current.children) go(part);
-			return;
-		}
-		const value = slice(text, current);
-		tokens.push(
-			bound !== null && current.name === "VariableName" && value === bound ? "$e" : value,
-		);
-	};
-	go(node);
-	return tokens.join(" ");
-}
-
-/** Calls made in the handler's own scope; nested defs and lambdas are not entered. */
-function countCalls(body: Node): number {
-	let calls = 0;
-	walkOwn(body, (node) => {
-		if (node.name === "CallExpression") calls += 1;
-	});
-	return calls;
-}
-
-const LOG_METHODS = new Set([
-	"debug",
-	"info",
-	"warning",
-	"warn",
-	"error",
-	"exception",
-	"critical",
-	"fatal",
-	"log",
-]);
 
 /** Receiver chain of `self.a.b(...)`: the method name and the attribute names between `self` and it. */
 function selfRootedCall(
@@ -208,12 +171,13 @@ function handlerAt(
 		range: span,
 		exceptionType:
 			first === undefined || last === undefined ? null : text.slice(first.from, last.to),
-		bodyKey: normalizedKey(body, text, bound),
+		bodyKey: normalizedKey([body], text, bound),
 		statements: statements.length,
 		delegates: statements.length === 1 && delegatesToHelper(statements[0], text, bound),
 		calls: countCalls(body),
 		reraises,
 		callable,
+		...handlerExtras(body, statements, bound, text),
 	};
 }
 

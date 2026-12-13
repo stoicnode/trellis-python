@@ -68,7 +68,7 @@ const rules: Rule[] = [
 		outcome: "ask-agent",
 	},
 	{
-		id: "shallow-module-ranks",
+		id: "shallow-module-advisory",
 		kind: "aposd.shallow-module",
 		when: [],
 		unless: [],

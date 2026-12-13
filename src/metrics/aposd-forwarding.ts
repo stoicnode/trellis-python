@@ -1,6 +1,7 @@
 /** Pass-through methods, forwarding classes and trivial accessors (APOSD "pass-through method"). */
 import type { Finding } from "../contract/index.ts";
 import type { CallableFact, ClassFact } from "../python/aposd-facts.ts";
+import { isPropertyAccessor } from "../python/aposd-forward.ts";
 import { ancestorDefines, type ClassIndex } from "./aposd-bases.ts";
 import { FORWARD_ROLES, forwardRole } from "./aposd-forward-roles.ts";
 import {
@@ -151,9 +152,12 @@ function classLevelFindings(
 function accessorPairs(members: readonly CallableFact[]): string[] {
 	const getters = new Map<string, string>();
 	for (const fn of members)
-		if (fn.accessor?.kind === "getter") getters.set(fn.accessor.property, fn.accessor.attribute);
+		if (isPropertyAccessor(fn.accessor) && fn.accessor.kind === "getter")
+			getters.set(fn.accessor.property, fn.accessor.attribute);
 	const pairs = members.flatMap((fn) =>
-		fn.accessor?.kind === "setter" && getters.get(fn.accessor.property) === fn.accessor.attribute
+		isPropertyAccessor(fn.accessor) &&
+		fn.accessor.kind === "setter" &&
+		getters.get(fn.accessor.property) === fn.accessor.attribute
 			? [fn.accessor.property]
 			: [],
 	);

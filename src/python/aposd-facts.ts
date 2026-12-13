@@ -6,7 +6,13 @@
  */
 import type { Tree } from "@lezer/common";
 import type { LineKind } from "../syntax/types.ts";
-import type { CallableFact, ClassFact, PythonAposdFacts } from "./aposd-fact-types.ts";
+import type {
+	AttributeOrigin,
+	CallableFact,
+	ClassFact,
+	ParamFact,
+	PythonAposdFacts,
+} from "./aposd-fact-types.ts";
 import {
 	accessorOf,
 	forwardOf,
@@ -15,6 +21,14 @@ import {
 	selfAttribute,
 	singleCall,
 } from "./aposd-forward.ts";
+import { mirrorOf } from "./aposd-mirror.ts";
+import {
+	attributeOrigins,
+	calleesOf,
+	decisionsIn,
+	refsOf,
+	suppressOf,
+} from "./aposd-scope-facts.ts";
 import {
 	bodyAfterDocstring,
 	child,
@@ -42,6 +56,10 @@ interface Ctx {
 	callables: CallableFact[];
 	classes: ClassFact[];
 	tries: PythonAposdFacts["tries"];
+	suppresses: PythonAposdFacts["suppresses"];
+	/** Per callable: the statement that is its entire body (after a docstring), if there is one. */
+	sole: Map<number, Node>;
+	origins: Map<number, AttributeOrigin[]>;
 	attributes: Map<number, Set<string>>;
 	containers: Map<number, Set<string>>;
 }
@@ -137,7 +155,12 @@ function metaclassOf(args: Node | undefined, text: string): string | null {
 	return value === undefined ? null : slice(text, value);
 }
 
-function addClass(ctx: Ctx, node: Node, frames: readonly Frame[]): Frame {
+function addClass(
+	ctx: Ctx,
+	node: Node,
+	frames: readonly Frame[],
+	decorators: readonly string[],
+): Frame {
 	const name = nameOf(node, ctx.text);
 	const index = ctx.classes.length;
 	const insideFunction = frames.some((f) => f.kind === "function");
@@ -152,6 +175,8 @@ function addClass(ctx: Ctx, node: Node, frames: readonly Frame[]): Frame {
 		parentCallable: nearestCallable(frames),
 		attributes: [],
 		containerAttributes: [],
+		decorators: [...decorators],
+		attributeOrigins: [],
 	});
 	const names = new Set<string>();
 	const containers = new Set<string>();
@@ -220,13 +245,45 @@ function addFunction(
 		raised: raisedNames,
 		forward: forwarder ? forwardOf(call, params, receiver, text) : null,
 		accessor: accessorOf(name, decorators, params, own, text, receiver),
+		mirror: opaque || nested ? null : mirrorOf(body, name, receiver, params, text),
+		refs: refsOf(body, text),
+		calls: calleesOf(body, receiver, text),
+		decisions: decisionsIn(body, text),
 		paramUses: body === undefined ? [] : paramUses(body, params, receiver, text),
 		locals: localNames(body, params, text),
 		stub: isStubBody(own, decorators, raisedNames),
 	});
+	if (own.length === 1 && own[0] !== undefined) ctx.sole.set(index, own[0]);
 	if (classIndex !== null && receiver !== null && body !== undefined)
-		collectSelfAttributes(ctx, body, receiver, classIndex);
+		collectClassFacts(ctx, { body, params, receiver, classIndex, init: name === "__init__" });
 	return { kind: "function", name, index };
+}
+
+/** Self-attribute facts a method contributes to its class. */
+function collectClassFacts(
+	ctx: Ctx,
+	m: { body: Node; params: ParamFact[]; receiver: string; classIndex: number; init: boolean },
+): void {
+	collectSelfAttributes(ctx, m.body, m.receiver, m.classIndex);
+	if (m.init)
+		ctx.origins.set(m.classIndex, attributeOrigins(m.body, m.params, m.receiver, ctx.text));
+}
+
+/** Try and suppress statements, recorded against the function that holds them. */
+function recordStatement(ctx: Ctx, node: Node, frames: readonly Frame[]): void {
+	const callable = nearestCallable(frames);
+	const sole = callable === null ? undefined : ctx.sole.get(callable);
+	if (node.name === "TryStatement")
+		ctx.tries.push({
+			range: range(ctx.starts, node.from, node.to),
+			callable,
+			wholeFunction: sole !== undefined && sole.from === node.from,
+			handlers: handlersOf(node, ctx.text, ctx.starts, callable),
+		});
+	else {
+		const suppress = suppressOf(node, ctx.text, ctx.starts, callable, sole);
+		if (suppress !== null) ctx.suppresses.push(suppress);
+	}
 }
 
 function visit(
@@ -243,17 +300,11 @@ function visit(
 		return;
 	}
 	let inner = frames;
-	if (node.name === "ClassDefinition") inner = [...frames, addClass(ctx, node, frames)];
+	if (node.name === "ClassDefinition") inner = [...frames, addClass(ctx, node, frames, decorators)];
 	else if (node.name === "FunctionDefinition")
 		inner = [...frames, addFunction(ctx, node, frames, decorators)];
-	else if (node.name === "TryStatement") {
-		const callable = nearestCallable(frames);
-		ctx.tries.push({
-			range: range(ctx.starts, node.from, node.to),
-			callable,
-			handlers: handlersOf(node, ctx.text, ctx.starts, callable),
-		});
-	}
+	else if (node.name === "TryStatement" || node.name === "WithStatement")
+		recordStatement(ctx, node, frames);
 	for (const part of node.children) visit(ctx, part, inner, []);
 }
 
@@ -270,6 +321,9 @@ export function pythonAposdFacts(
 		callables: [],
 		classes: [],
 		tries: [],
+		suppresses: [],
+		sole: new Map(),
+		origins: new Map(),
 		attributes: new Map(),
 		containers: new Map(),
 	};
@@ -277,6 +331,12 @@ export function pythonAposdFacts(
 	for (const cls of ctx.classes) {
 		cls.attributes = [...(ctx.attributes.get(cls.index) ?? [])].filter(isPublicName).sort();
 		cls.containerAttributes = [...(ctx.containers.get(cls.index) ?? [])].sort();
+		cls.attributeOrigins = ctx.origins.get(cls.index) ?? [];
 	}
-	return { callables: ctx.callables, classes: ctx.classes, tries: ctx.tries };
+	return {
+		callables: ctx.callables,
+		classes: ctx.classes,
+		tries: ctx.tries,
+		suppresses: ctx.suppresses,
+	};
 }

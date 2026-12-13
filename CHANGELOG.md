@@ -11,6 +11,37 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 
 ### Changed
 
+- APOSD `aposd.shallow-module` replaces the SLOC-over-interface ratio with one
+  rule, S1 pass-through class: at least 3 pass-through methods, 75% of the
+  public methods, hidden decisions at most 1/3 per method. Every finding is
+  advisory: `facts.confidence` is always `advisory` and `rules`/`witnesses` stay
+  as data. On real production code a blind three-model jury judged 0 of 8
+  shallow-module flags and 2 of 9 exception-density flags real (wrong flags
+  included sqlalchemy `scoped_session` proxies, click `_termui_impl` and
+  dateutil `tz.py`), so no rule ships as strong; `PROMOTION_BAR` records the
+  bar (at least 70% jury precision on at least 30 real flags). Mirrors are now
+  argument defaulting plus one same-named call (no other call, `with`, `raise`
+  or attribute write; `super()` mirrors are the call alone) and their defaulting
+  branches count as hidden decisions; a property counts once in the interface;
+  accessor pairs need 3 distinct attributes; test sources, class-decorated
+  classes, `__getattr__` classes, static-method namespaces and delegates that
+  are properties or methods are skipped. Removed `depthMaxRatio`,
+  `depthMinMethods` and the draft S2 rule. `aposd.exception-density` applies
+  R1 blanket concealment, R2/R2w avoidable handlers (sub-rules W1a at least 4
+  repeated defaults in one function, W1b, W2, counted separately in facts), R3
+  translation fan-out (strictly more raised classes than caught types) and R4
+  log-and-rethrow chain (two calls among the functions, resolved from call
+  expressions); logging is matched by a `log`/`logger`/`logging` word of the
+  receiver. `aposd.exception-density` joins `aposd.shallow-module` in the kinds
+  `policy.failOnNew` rejects. New facts: `ClassFact.decorators`/
+  `attributeOrigins`, `CallableFact.refs`/`calls`/`decisions`/`mirror`,
+  `AccessorFact.viaProperty`/`held` and kind `proxy`, handler
+  `logStatements`/`nonLogCalls`/`usesBound`/`outcomeKey`/`maskedKey`/
+  `raisedName`/`bareReraise`, `TryFact.wholeFunction` and `SuppressFact`;
+  removed `silentBroadHandlers`. On the devised corpus: shallow-module 6/17
+  positives flagged (S1; was 17/17 with the draft S2 and looser mirrors),
+  exception density 11/15 (unchanged), no false positives.
+
 - APOSD pass-through methods no longer flag three forwarding roles
   (`slot-implementation`, `private-class-factory`, `container-operation`);
   `aposd.pass-through-class` still counts every forwarder. The finding

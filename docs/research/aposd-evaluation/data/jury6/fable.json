@@ -1,0 +1,87 @@
+[
+ {
+  "id": "click:_compat.py:75:aposd.exception-density",
+  "verdict": "no",
+  "reason": "Broad excepts here mask failures from badly patched or closed streams at the lowest level of a compat layer (e.g. __del__ detach, readable/writable probes), which is exactly Ousterhout's exception-masking; callers get no special cases."
+ },
+ {
+  "id": "click:_termui_impl.py:615:aposd.exception-density",
+  "verdict": "no",
+  "reason": "Swallowing BrokenPipeError on pager stdin close and KeyboardInterrupt while waiting is documented, deliberate masking so callers never see pager teardown errors."
+ },
+ {
+  "id": "requests:cookies.py:31:aposd.shallow-module",
+  "verdict": "no",
+  "reason": "Deliberate adapter that makes a PreparedRequest satisfy the urllib2.Request interface http.cookiejar demands; the one-line methods are dictated by that external API, and it hides Host-header URL reconstruction."
+ },
+ {
+  "id": "rich:pretty.py:81:aposd.exception-density",
+  "verdict": "no",
+  "reason": "Pretty-printing arbitrary user objects must survive hostile __repr__/__getattr__/introspection, so the blanket handlers mask errors low down and yield a fallback rather than exporting special cases."
+ },
+ {
+  "id": "numpy:f2py/auxfuncs.py:136:aposd.exception-density",
+  "verdict": "yes",
+  "reason": "Nested try/except KeyError used as control flow for optional dict keys (plus try int()) is a special case that could be defined away with .get chains; small but genuinely needless exception handling in get_kind."
+ },
+ {
+  "id": "numpy:f2py/crackfortran.py:1164:aposd.exception-density",
+  "verdict": "yes",
+  "reason": "Bare 'except Exception: pass' around nested groupcache dict mutation (repeated twice in a file with ~29 handlers) silently hides both expected missing keys and real bugs instead of defining the absent case explicitly."
+ },
+ {
+  "id": "sqlalchemy:orm/identity.py:143:aposd.exception-density",
+  "verdict": "no",
+  "reason": "The KeyError handlers guard a real race where GC removes weak-referenced entries between check and lookup, and they are masked inside the identity map so callers see a clean dict-like contract."
+ },
+ {
+  "id": "sqlalchemy:sql/type_api.py:215:aposd.exception-density",
+  "verdict": "no",
+  "reason": "A single try/except KeyError supplying a default operator class is an idiomatic lookup-with-default that defines the missing case away locally."
+ },
+ {
+  "id": "sqlalchemy:dialects/postgresql/pg8000.py:332:aposd.shallow-module",
+  "verdict": "no",
+  "reason": "DBAPI-cursor-compatible adapter that hides DECLARE/FETCH FORWARD/CLOSE server-side cursor SQL behind the standard cursor interface; the pass-through properties are required by that interface."
+ },
+ {
+  "id": "sqlalchemy:engine/reflection.py:2082:aposd.shallow-module",
+  "verdict": "no",
+  "reason": "A namespace of typed blank reflection defaults used widely by dialects; trivially shallow but it centralizes one decision (the shape of 'empty') and adds no interface burden."
+ },
+ {
+  "id": "sqlalchemy:ext/asyncio/scoping.py:131:aposd.shallow-module",
+  "verdict": "no",
+  "reason": "Deliberate generated proxy that exposes the AsyncSession API over a scoped registry; the pass-through methods are the intended public compatibility surface and it hides per-scope session lookup."
+ },
+ {
+  "id": "sqlalchemy:ext/instrumentation.py:223:aposd.shallow-module",
+  "verdict": "unsure",
+  "reason": "It is a deliberate extension-hook base class with default one-line implementations, which is legitimate, but the ~18 fine-grained hooks with a redundant class_ argument (acknowledged in its own comment) make a wide interface exposing instrumentation internals."
+ },
+ {
+  "id": "sqlalchemy:orm/attributes.py:779:aposd.shallow-module",
+  "verdict": "no",
+  "reason": "A small slotted value/token object carrying event identity with custom equality; its simplicity is appropriate for a data carrier, not a layer adding interface cost."
+ },
+ {
+  "id": "sqlalchemy:orm/collections.py:185:aposd.shallow-module",
+  "verdict": "no",
+  "reason": "A class used purely as a documented namespace for public decorators (collection.appender etc.); the tagging decorators are intentionally tiny and the recipes drive the hidden instrumentation machinery."
+ },
+ {
+  "id": "sqlalchemy:orm/scoping.py:158:aposd.shallow-module",
+  "verdict": "no",
+  "reason": "Deliberate proxy giving the full Session API over a thread/scope-local registry; pass-through is the documented purpose and the registry management is hidden."
+ },
+ {
+  "id": "dateutil:parser/_parser.py:325:aposd.exception-density",
+  "verdict": "no",
+  "reason": "These lookups already define the error away by returning None for unknown names; using try/except KeyError instead of dict.get is a stylistic nit, not exception complexity leaking to callers."
+ },
+ {
+  "id": "dateutil:tz/tz.py:966:aposd.exception-density",
+  "verdict": "no",
+  "reason": "Two local duck-typing conversions (timedelta or number) in a constructor mask the difference for callers; slightly repetitive but not special-case proliferation."
+ }
+]

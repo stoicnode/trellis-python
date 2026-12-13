@@ -209,4 +209,130 @@ describe("python aposd facts", () => {
 		expect(raises("        return None")).toBe(false);
 		expect(raises("        def later():\n            raise X()")).toBe(false);
 	});
+
+	test("derives logging, outcome and translation facts of a handler", () => {
+		const handler = (body: string) =>
+			facts(`def f():\n    try:\n        x()\n    except E as e:\n${body}\n`).tries[0]?.handlers[0];
+		const logged = handler("        log.warning('a')\n        pass\n        value = 1");
+		expect(logged).toMatchObject({ logStatements: 1, nonLogCalls: 0, outcomeKey: "value = 1" });
+		expect(handler("        cleanup()")?.nonLogCalls).toBe(1);
+		expect(handler("        log.error(e)")?.usesBound).toBe(true);
+		expect(handler("        value = 'a'")?.maskedKey).toBe(
+			handler("        value = 'b'")?.maskedKey,
+		);
+		expect(handler("        raise Other(e) from e")?.raisedName).toBe("Other");
+		expect(handler("        log.exception('x')\n        raise")?.bareReraise).toBe(true);
+		expect(handler("        raise")?.bareReraise).toBe(false);
+	});
+
+	test("marks whole-function try statements and suppress blocks", () => {
+		const source = [
+			"def a():",
+			'    """Doc."""',
+			"    try:",
+			"        x()",
+			"    except Exception:",
+			"        return None",
+			"def b():",
+			"    y()",
+			"    try:",
+			"        x()",
+			"    except Exception:",
+			"        pass",
+			"def c():",
+			"    with contextlib.suppress(OSError, KeyError):",
+			"        x()",
+			"",
+		].join("\n");
+		const result = facts(source);
+		expect(result.tries.map((t) => t.wholeFunction)).toEqual([true, false]);
+		expect(result.suppresses).toMatchObject([
+			{ types: ["OSError", "KeyError"], wholeFunction: true },
+		]);
+	});
+
+	test("reads mirrors, proxy and plain accessors, refs, decisions and attribute origins", () => {
+		const source = [
+			"@dataclass",
+			"class A(B):",
+			"    def __init__(self, c, d):",
+			"        self.c = c",
+			"        self.e = make(d)",
+			"        self.f = 1",
+			"    def go(self, k):",
+			"        return self.c.go(k)",
+			"    def stop(self, k):",
+			"        self.c.stop(k)",
+			"    def skip(self, k):",
+			"        return super().other(k)",
+			"    @property",
+			"    def size(self):",
+			"        return self.c.size",
+			"    def get_f(self):",
+			"        return self.f",
+			"    def set_f(self, v):",
+			"        self.f = v",
+			"    def pick(self, x):",
+			"        if x and helper(x):",
+			"            return [i for i in x if i]",
+			"",
+		].join("\n");
+		const { callables, classes } = facts(source);
+		const by = (name: string) => callables.find((fn) => fn.name === name);
+		expect(by("go")?.mirror).toEqual({ target: "self-attribute", attribute: "c", name: "go" });
+		expect(by("stop")?.mirror?.name).toBe("stop");
+		expect(by("skip")?.mirror).toBeNull();
+		expect(by("size")?.accessor).toMatchObject({ kind: "proxy", held: "c", viaProperty: true });
+		expect(by("get_f")?.accessor).toMatchObject({ kind: "getter", viaProperty: false });
+		expect(by("set_f")?.accessor).toMatchObject({ kind: "setter", viaProperty: false });
+		expect(by("__init__")?.accessor).toBeNull();
+		expect(by("pick")?.decisions).toBe(3);
+		expect(by("pick")?.refs).toEqual(["helper", "i", "x"]);
+		expect(classes[0]?.decorators).toEqual(["dataclass"]);
+		expect(classes[0]?.attributeOrigins).toEqual([
+			{ attribute: "c", kind: "param", callee: null },
+			{ attribute: "e", kind: "call", callee: "make" },
+			{ attribute: "f", kind: "other", callee: null },
+		]);
+	});
+
+	test("reads the named and self-method callees of a body", () => {
+		const source = [
+			"class A:",
+			"    def go(self, k, hook):",
+			"        helper(k)",
+			"        self.step(k)",
+			"        hook(k)",
+			"        other.run(k)",
+			"        helper(k)",
+			"        return [make(i) for i in k]",
+			"",
+		].join("\n");
+		const go = facts(source).callables.find((fn) => fn.name === "go");
+		expect(go?.calls).toEqual([
+			{ kind: "name", name: "helper" },
+			{ kind: "name", name: "hook" },
+			{ kind: "name", name: "make" },
+			{ kind: "self-method", name: "step" },
+		]);
+		expect(go?.locals).toContain("hook");
+	});
+
+	test("reads a logger as a word of the receiver", () => {
+		const handler = (receiver: string) =>
+			facts(
+				[
+					"def f():",
+					"    try:",
+					"        g()",
+					"    except OSError:",
+					`        ${receiver}.error('x')`,
+					"        raise",
+					"",
+				].join("\n"),
+			).tries[0]?.handlers[0];
+		expect(handler("self._logger")).toMatchObject({ logStatements: 1, bareReraise: true });
+		expect(handler("LOG")).toMatchObject({ logStatements: 1 });
+		expect(handler("catalog")).toMatchObject({ logStatements: 0, bareReraise: false });
+	});
 });

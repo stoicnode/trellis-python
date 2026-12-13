@@ -13,6 +13,9 @@ export type CalleeRef =
 	| { kind: "self-method"; name: string }
 	| { kind: "other" };
 
+/** A callee a call names: a bare name or a `self.` method. */
+export type NamedCallee = Exclude<CalleeRef, { kind: "other" }>;
+
 /** One argument position at a call site; `star` arguments cannot be mapped. */
 export type ArgSite =
 	| { kind: "positional"; index: number }
@@ -41,9 +44,30 @@ export interface ForwardFact {
 }
 
 export interface AccessorFact {
-	kind: "getter" | "setter";
+	/** `proxy` reads `self.<held>.<attribute>`: a depth-2 read through a held object. */
+	kind: "getter" | "setter" | "proxy";
 	property: string;
 	attribute: string;
+	/** Declared with `@property` / `@x.setter`; false for a plain `get_x` / `set_x` style method. */
+	viaProperty: boolean;
+	/** The held attribute a proxy reads through; null for plain getters and setters. */
+	held: string | null;
+}
+
+/** A body that only re-issues one same-named call on a held object or `super()`. */
+export interface MirrorFact {
+	target: "super" | "self-attribute";
+	/** The `self.<attribute>` the call is made on; null for `super()`. */
+	attribute: string | null;
+	name: string;
+}
+
+/** How `__init__` produced a `self.<attribute>`. */
+export interface AttributeOrigin {
+	attribute: string;
+	kind: "param" | "call" | "other";
+	/** Callee text for `call` origins, else null. */
+	callee: string | null;
 }
 
 export interface HandlerFact {
@@ -58,11 +82,36 @@ export interface HandlerFact {
 	/** The body contains a raise statement in its own scope. */
 	reraises: boolean;
 	callable: number | null;
+	/** Top-level statements that are logging calls. */
+	logStatements: number;
+	/** Calls in the body outside logging statements. */
+	nonLogCalls: number;
+	/** The bound exception name is read anywhere in the body. */
+	usesBound: boolean;
+	/** Body with logging statements and `pass` stripped and the bound name masked; the caught type is ignored. */
+	outcomeKey: string;
+	/** `bodyKey` with string and number literals masked. */
+	maskedKey: string;
+	/** The single statement is `raise X(...)`: the callee text of X. */
+	raisedName: string | null;
+	/** Only logging statements followed by a bare `raise`. */
+	bareReraise: boolean;
+}
+
+/** A `with suppress(...)` statement. */
+export interface SuppressFact {
+	range: Range;
+	types: string[];
+	callable: number | null;
+	/** It is the function's entire body (after a docstring). */
+	wholeFunction: boolean;
 }
 
 export interface TryFact {
 	range: Range;
 	callable: number | null;
+	/** It is the function's entire body (after a docstring). */
+	wholeFunction: boolean;
 	handlers: HandlerFact[];
 }
 
@@ -85,6 +134,13 @@ export interface CallableFact {
 	raised: string[];
 	forward: ForwardFact | null;
 	accessor: AccessorFact | null;
+	mirror: MirrorFact | null;
+	/** Bare names read anywhere in the body, nested scopes included; sorted. */
+	refs: string[];
+	/** Distinct callees of the calls in this function's own scope (`name` and `self-method` kinds only), sorted. */
+	calls: NamedCallee[];
+	/** Branching decisions in the whole body (nested scopes included) excluding `and`/`or`. */
+	decisions: number;
 	paramUses: ParamUse[];
 	/** Names bound in this function's own scope: parameters, assignments, loops, `with`/`except` targets, nested defs, imports. */
 	locals: string[];
@@ -106,10 +162,14 @@ export interface ClassFact {
 	attributes: string[];
 	/** Attributes assigned a list/dict/set literal, comprehension or container constructor call. */
 	containerAttributes: string[];
+	decorators: string[];
+	/** Origins of `self.<x>` assignments made in `__init__`. */
+	attributeOrigins: AttributeOrigin[];
 }
 
 export interface PythonAposdFacts {
 	callables: CallableFact[];
 	classes: ClassFact[];
 	tries: TryFact[];
+	suppresses: SuppressFact[];
 }

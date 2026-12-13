@@ -806,11 +806,14 @@ Git or network, and while it is off the report carries no `aposd` analysis,
 metric or finding. Thresholds are uncalibrated starting values recorded in the
 analysis identity; changing them, or toggling the analysis, makes `aposd.*`
 deltas noncomparable without invalidating the scored index comparison.
-`aposd.exception-density` counts broad handlers that swallow silently, not `try` blocks per line.
+`aposd.exception-density` reports avoidable, translating, log-and-rethrow and blanket handlers, not `try` blocks per line. Every finding is advisory (`facts.confidence` is always `advisory`) and the kind is rejected in `policy.failOnNew`: a blind three-model jury judged 2 of 9 flags real on production code.
 `aposd.pass-through-method` skips forwarders with a role of their own: an abstract-slot implementation bound to a free function, a factory for a private class, and a domain-named operation on a private attribute the class assigns a container.
-`aposd.shallow-module` is an absolute depth ratio on standalone, unsubclassed
-classes with at least three behaviour methods (no rank within the audited set),
-and stays advisory: it is rejected in `policy.failOnNew`. The public surface is name-based (leading
+`aposd.shallow-module` flags public classes whose methods are mostly
+pass-through (rule S1; test sources are skipped). Every finding is advisory
+(`facts.confidence` is always `advisory`) and the kind is rejected in
+`policy.failOnNew`: a blind three-model jury judged 0 of 8 flags real on
+production code, so no rule is promoted to `strong` before reaching 70% jury
+precision on at least 30 real flags. The public surface is name-based (leading
 underscore); `__all__` is not yet read. With `aposd.history.enabled` the audit also runs read-only `git log` once; Git is otherwise never required. See [docs/aposd-review.md](docs/aposd-review.md).
 
 Provider selection (§16.4, `providers`) is declarative data with the same

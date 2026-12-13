@@ -1,0 +1,971 @@
+{
+	"version": 1,
+	"seed": "trellis-aposd-mine-1",
+	"holdoutRepositories": [
+		"click",
+		"numpy",
+		"requests",
+		"sniffio"
+	],
+	"items": [
+		{
+			"blindId": "16d2c3b9229756f0",
+			"candidateId": "pydantic:pydantic/v1/typing.py:40:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "1b31a251193138e7",
+			"candidateId": "requests:src/requests/structures.py:96:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "410dc3f7e11350b9",
+			"candidateId": "click:src/click/_utils.py:7:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "d3d4160215ca9b41",
+			"candidateId": "click:src/click/shell_completion.py:437:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": true,
+			"stratum": "other"
+		},
+		{
+			"blindId": "20a44602c58e82a6",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/testing/plugin/plugin_base.py:794:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "ced4eed85f3bec71",
+			"candidateId": "click:src/click/types.py:278:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": true,
+			"stratum": "other"
+		},
+		{
+			"blindId": "ac20c5185599f482",
+			"candidateId": "pydantic:pydantic/_internal/_docs_extraction.py:58:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "65f387051bd0d85e",
+			"candidateId": "click:src/click/testing.py:231:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "d38b6cd96e96c15c",
+			"candidateId": "click:src/click/_termui_impl.py:514:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "d9ccd147a7798e19",
+			"candidateId": "jinja:src/jinja2/loaders.py:497:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "bcfc93213b2e626c",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/pool/base.py:335:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "56494ba4e7678d9a",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/engine/cursor.py:847:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "0e927b6a38443f08",
+			"candidateId": "numpy:numpy/testing/print_coercion_tables.py:12:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "021dae7383d64ae3",
+			"candidateId": "dateutil:src/dateutil/zoneinfo/__init__.py:23:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "eb312bc6ac2c584d",
+			"candidateId": "packaging:src/packaging/_tokenizer.py:21:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "29f9b7d8d3066013",
+			"candidateId": "requests:src/requests/sessions.py:211:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": true,
+			"stratum": "other"
+		},
+		{
+			"blindId": "486252a1db8f3588",
+			"candidateId": "flask:src/flask/json/tag.py:133:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "4782abc895d861c3",
+			"candidateId": "numpy:numpy/lib/_format_impl.py:407:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": true,
+			"stratum": "other"
+		},
+		{
+			"blindId": "342739988ba4e502",
+			"candidateId": "rich:rich/console.py:79:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "3fd7b031b3b6869f",
+			"candidateId": "click:src/click/_compat.py:45:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "fd770a4ff7c9e9c8",
+			"candidateId": "numpy:numpy/_utils/_pep440.py:76:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "06066b0c7083f6af",
+			"candidateId": "click:src/click/_winconsole.py:190:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "afd7f9a8e93d269b",
+			"candidateId": "packaging:src/packaging/_manylinux.py:35:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "936faf267cd55c92",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/util/langhelpers.py:1746:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "30188a9994774a20",
+			"candidateId": "attrs:src/attr/_make.py:626:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "954d9cf608df730c",
+			"candidateId": "jinja:src/jinja2/nodes.py:164:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "073d4d04438d2a25",
+			"candidateId": "pydantic:pydantic/json_schema.py:339:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "731fdaf1510d211a",
+			"candidateId": "attrs:src/attr/_make.py:2902:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "3b2652f81dd3de98",
+			"candidateId": "attrs:src/attr/_make.py:3084:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "86238b119bcd1040",
+			"candidateId": "packaging:src/packaging/pylock.py:161:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "854cc0dbfbb7a277",
+			"candidateId": "numpy:numpy/_build_utils/tempita/_tempita.py:127:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "2dc633730747af2f",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/orm/session.py:663:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "1aa78d5f8050ca7f",
+			"candidateId": "pydantic:pydantic/_internal/_generate_schema.py:612:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "c10bc438411da173",
+			"candidateId": "numpy:numpy/ma/core.py:319:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "5406eb6511a47852",
+			"candidateId": "flask:src/flask/ctx.py:54:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "978776c10e56131c",
+			"candidateId": "pydantic:pydantic/_internal/_forward_ref.py:8:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "349b60ccdb223318",
+			"candidateId": "numpy:numpy/_build_utils/tempita/_tempita.py:433:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": true,
+			"stratum": "other"
+		},
+		{
+			"blindId": "9de8defb52d37b56",
+			"candidateId": "requests:src/requests/cookies.py:31:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": true,
+			"stratum": "other"
+		},
+		{
+			"blindId": "007a409d9e5a6bcd",
+			"candidateId": "dateutil:src/dateutil/tz/tz.py:42:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "73772a4995cce6b5",
+			"candidateId": "pydantic:pydantic/v1/validators.py:638:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "1cd03315a936a223",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/orm/evaluator.py:88:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "370a6cb428ea2273",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/ext/associationproxy.py:500:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "542e8008c82bb7ea",
+			"candidateId": "numpy:numpy/f2py/_backends/_backend.py:4:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "aa81920258e6b615",
+			"candidateId": "pydantic:pydantic/_internal/_namespace_utils.py:67:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "5a22b7aa7236a886",
+			"candidateId": "rich:rich/style.py:765:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "335e2cc77bb7bf6c",
+			"candidateId": "rich:rich/prompt.py:240:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "50dfae7d29d2b39f",
+			"candidateId": "rich:rich/traceback.py:209:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "e1429de415e21781",
+			"candidateId": "rich:rich/markdown.py:414:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "14100efcfff9ae5c",
+			"candidateId": "flask:src/flask/json/provider.py:124:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "cac90c15e7c2644a",
+			"candidateId": "packaging:src/packaging/_elffile.py:48:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "5153dd8048a6773b",
+			"candidateId": "requests:src/requests/utils.py:100:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "299da92821bcc506",
+			"candidateId": "dateutil:src/dateutil/_common.py:6:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "096a5f3f26867bf2",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/orm/loading.py:114:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "99938bf13e1cf9f5",
+			"candidateId": "attrs:src/attr/_funcs.py:114:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "3bd046cfc56c54b8",
+			"candidateId": "numpy:numpy/_core/numeric.py:1169:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "b79f02c80b0795e8",
+			"candidateId": "click:src/click/shell_completion.py:278:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "82ce7a1accdf1c84",
+			"candidateId": "rich:rich/pretty.py:32:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "2bd68659f7ea7c59",
+			"candidateId": "requests:src/requests/models.py:277:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "ace8a79e18e543b8",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/sql/type_api.py:1178:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "84777455dc34753b",
+			"candidateId": "jinja:src/jinja2/bccache.py:76:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "b32cbbaa8944dadc",
+			"candidateId": "jinja:src/jinja2/parser.py:170:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "8623c0205a48448e",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/engine/interfaces.py:128:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "d03e4585e2b72a46",
+			"candidateId": "attrs:src/attr/_make.py:3142:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "3d06c763c7f59a5f",
+			"candidateId": "dateutil:src/dateutil/tz/tz.py:28:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "92c7a9ff184e484e",
+			"candidateId": "dateutil:src/dateutil/rrule.py:305:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "3a862b91dea2af8d",
+			"candidateId": "flask:src/flask/json/tag.py:205:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "1ac9381d0658f569",
+			"candidateId": "rich:rich/progress.py:936:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "ec084df1826b5f7b",
+			"candidateId": "requests:src/requests/sessions.py:395:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": true,
+			"stratum": "other"
+		},
+		{
+			"blindId": "f83d8bc4b50b2f72",
+			"candidateId": "rich:rich/console.py:343:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "17b2d8fc8a888891",
+			"candidateId": "jinja:src/jinja2/visitor.py:16:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "7dd85577ac2121a0",
+			"candidateId": "jinja:src/jinja2/compiler.py:250:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "5a9a6852f4cb0a7e",
+			"candidateId": "flask:src/flask/json/tag.py:60:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "a75c1972f795b06d",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/engine/default.py:154:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "96d8118ad1c3d354",
+			"candidateId": "rich:rich/markdown.py:340:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "8a08830b109c505e",
+			"candidateId": "flask:src/flask/cli.py:71:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "5b5f13176e065ab3",
+			"candidateId": "dateutil:src/dateutil/zoneinfo/rebuild.py:21:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "d9a0883a29a2ba02",
+			"candidateId": "pydantic:pydantic/v1/validators.py:114:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "78f0399f9380263e",
+			"candidateId": "pydantic:pydantic/v1/types.py:352:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "e421913a3a0f2a9d",
+			"candidateId": "packaging:src/packaging/pylock.py:420:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "491442b5060f20cb",
+			"candidateId": "dateutil:src/dateutil/tz/tz.py:133:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "74c01356ca1740b3",
+			"candidateId": "packaging:src/packaging/pylock.py:386:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "b2e07e543dffb18f",
+			"candidateId": "numpy:numpy/ma/mrecords.py:181:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "919600f5809cd6a5",
+			"candidateId": "dateutil:src/dateutil/rrule.py:1307:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "d6a99ebc6e7c8676",
+			"candidateId": "rich:rich/_win32_console.py:331:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "cc0e343b887f6fbf",
+			"candidateId": "numpy:numpy/f2py/_backends/_meson.py:21:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": true,
+			"stratum": "other"
+		},
+		{
+			"blindId": "f644a34a111467d6",
+			"candidateId": "click:src/click/core.py:2216:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": true,
+			"stratum": "other"
+		},
+		{
+			"blindId": "5e4699417b17821d",
+			"candidateId": "pydantic:pydantic/v1/dataclasses.py:40:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "ef9b547daf6c2bbb",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/mysql/mariadbconnector.py:209:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "385c9c37587659c0",
+			"candidateId": "dateutil:src/dateutil/parser/_parser.py:323:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "b66e603cd049933b",
+			"candidateId": "packaging:src/packaging/dependency_groups.py:36:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "3b9d9b49c171969e",
+			"candidateId": "numpy:numpy/linalg/_linalg.py:251:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": true,
+			"stratum": "other"
+		},
+		{
+			"blindId": "68ed28c3fd667e28",
+			"candidateId": "attrs:src/attr/validators.py:87:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "a596a951cdf6b52a",
+			"candidateId": "flask:src/flask/blueprints.py:18:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "111bca5519ccae38",
+			"candidateId": "flask:src/flask/json/tag.py:159:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "be0e9726b9ecf3af",
+			"candidateId": "click:src/click/testing.py:477:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "7a739276ae7dd453",
+			"candidateId": "click:src/click/types.py:1059:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": true,
+			"stratum": "other"
+		},
+		{
+			"blindId": "aa9929f14abb4dac",
+			"candidateId": "numpy:numpy/f2py/crackfortran.py:152:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "cc4140af3842117f",
+			"candidateId": "flask:src/flask/sansio/scaffold.py:678:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "5434b552993e457d",
+			"candidateId": "pydantic:pydantic/v1/networks.py:577:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "b6f6f4419694a845",
+			"candidateId": "rich:rich/markup.py:164:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "3cecf2b19a9917e2",
+			"candidateId": "jinja:src/jinja2/idtracking.py:172:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "042e1122dee3d3c9",
+			"candidateId": "pydantic:pydantic/v1/error_wrappers.py:50:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "a47b20f7b8498486",
+			"candidateId": "numpy:numpy/_core/code_generators/generate_umath.py:42:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "b336711e09200f0c",
+			"candidateId": "pydantic:pydantic/annotated_handlers.py:67:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "9b1dea830368dcfe",
+			"candidateId": "numpy:numpy/polynomial/_polybase.py:309:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "db50ae883e595073",
+			"candidateId": "requests:src/requests/auth.py:85:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "a98d5f882f75222d",
+			"candidateId": "packaging:src/packaging/_ranges.py:240:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "3e0b7fa4eeb8499b",
+			"candidateId": "numpy:numpy/_core/_internal.py:210:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "d01264607777dfab",
+			"candidateId": "jinja:src/jinja2/sandbox.py:290:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "384a2bccd3178a00",
+			"candidateId": "pydantic:pydantic/v1/utils.py:129:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "6778f5be73289205",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/dialects/postgresql/named_types.py:193:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		},
+		{
+			"blindId": "1298d500b9e901f1",
+			"candidateId": "requests:src/requests/structures.py:20:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "f932aaa0bfdd5add",
+			"candidateId": "jinja:src/jinja2/environment.py:469:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "8667ed04bd85d585",
+			"candidateId": "jinja:src/jinja2/idtracking.py:230:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": true,
+			"holdout": false,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "20bb8e3b27072885",
+			"candidateId": "sniffio:sniffio/_impl.py:77:aposd.exception-density",
+			"kind": "aposd.exception-density",
+			"flagged": true,
+			"holdout": true,
+			"stratum": "suspect"
+		},
+		{
+			"blindId": "db836f0227a6ec7c",
+			"candidateId": "sqlalchemy:lib/sqlalchemy/orm/strategy_options.py:974:aposd.shallow-module",
+			"kind": "aposd.shallow-module",
+			"flagged": false,
+			"holdout": false,
+			"stratum": "other"
+		}
+	],
+	"pools": [
+		{
+			"kind": "aposd.shallow-module",
+			"stratum": "flagged",
+			"size": 173
+		},
+		{
+			"kind": "aposd.shallow-module",
+			"stratum": "unflagged",
+			"size": 667
+		},
+		{
+			"kind": "aposd.exception-density",
+			"stratum": "flagged",
+			"size": 52
+		},
+		{
+			"kind": "aposd.exception-density",
+			"stratum": "unflagged",
+			"size": 208
+		}
+	],
+	"shortfalls": [
+		{
+			"kind": "aposd.exception-density",
+			"stratum": "flagged",
+			"note": "pool 52, 12 repositories, cap 6",
+			"wanted": 40,
+			"got": 36
+		}
+	]
+}
