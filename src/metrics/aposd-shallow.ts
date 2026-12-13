@@ -23,6 +23,8 @@ import {
 	type PassThrough,
 	passThroughMethods,
 } from "./aposd-pass-through.ts";
+import { type ShallowFacts, shallowFacts, shallowTriage } from "./aposd-shallow-triage.ts";
+import { shallowSpans } from "./aposd-triage-spans.ts";
 import {
 	ADVISORY,
 	APOSD_THRESHOLDS,
@@ -32,6 +34,8 @@ import {
 	methodsOf,
 	ownerCounts,
 	ownerFacts,
+	round3,
+	type Triage,
 } from "./aposd-types.ts";
 
 const STANDALONE_BASE = /^(?:object|(?:[A-Za-z_][A-Za-z0-9_]*\.)*Generic(?:\[.*\])?)$/s;
@@ -124,18 +128,33 @@ function witnesses(m: Measure): Witness[] {
 	return fires ? [{ rule: "S1", confidence: ADVISORY, members: members(m.pass) }] : [];
 }
 
+/** Everything triage learned about one eligible class, whatever band it landed in. */
+export interface ShallowRecord {
+	path: string;
+	className: string;
+	triage: Triage;
+	facts: ShallowFacts;
+	finding: Finding | null;
+}
+
 function toFinding(
 	scope: ClassScope,
 	m: Measure,
 	found: readonly Witness[],
+	triage: Triage,
+	facts: ShallowFacts,
 	owners: Map<string, number>,
 ): Finding {
 	const { cls, file } = scope;
+	const flagged = triage.band === "flag";
+	const packet = shallowSpans(scope, m.pass);
 	return {
 		kind: "aposd.shallow-module",
 		path: file.file.path,
 		range: cls.range,
-		summary: `class ${cls.name}: ${m.pass.length} of ${m.interfaceSize} public methods only hand the work to something else`,
+		summary: flagged
+			? `class ${cls.name}: ${m.pass.length} of ${m.interfaceSize} public methods only hand the work to something else`
+			: `class ${cls.name}: ${m.interfaceSize} public methods; routed to a model to judge whether the class hides anything from its callers (${triage.bands.join(", ")})`,
 		facts: {
 			...baseFacts(file),
 			...ownerFacts(cls.ownerKey, owners),
@@ -151,17 +170,23 @@ function toFinding(
 			minPassThroughShare: APOSD_THRESHOLDS.shallowPassThroughShare,
 			maxDecisionsPerMethod: APOSD_THRESHOLDS.shallowDecisionsPerMethod,
 			advisoryOnly: "depth flags candidates; length is never penalised",
+			triage: triage.band,
+			triageBands: triage.bands,
+			triagePriority: round3(facts.thinShare * m.interfaceSize),
+			shallowFacts: facts,
+			packetSpans: packet.spans,
+			packetPartial: packet.partial,
 		},
 	};
 }
 
-/** One advisory finding per public class that fires S1; none for test sources. */
-export function shallowFindings(
+/** One record per eligible class in a non-test file; exempt classes carry their reason and no finding. */
+export function shallowRecords(
 	files: readonly AposdFile[],
 	index: ClassIndex,
 	exceptions: ReadonlySet<string>,
-): Finding[] {
-	const findings: Finding[] = [];
+): ShallowRecord[] {
+	const records: ShallowRecord[] = [];
 	for (const file of files) {
 		if (file.sourceSet === "test") continue;
 		const owners = ownerCounts(file);
@@ -170,8 +195,26 @@ export function shallowFindings(
 			if (!eligible(scope, index, exceptions)) continue;
 			const m = measure(scope);
 			const found = witnesses(m);
-			if (found.length > 0) findings.push(toFinding(scope, m, found, owners));
+			const facts = shallowFacts(scope, m.pass, m.restDecisions);
+			const triage = shallowTriage(facts, found.length > 0);
+			records.push({
+				path: file.file.path,
+				className: cls.name,
+				triage,
+				facts,
+				finding:
+					triage.band === "exempt" ? null : toFinding(scope, m, found, triage, facts, owners),
+			});
 		}
 	}
-	return findings;
+	return records;
+}
+
+/** One finding per class that triage flags or routes to a model; none for exempt classes. */
+export function shallowFindings(
+	files: readonly AposdFile[],
+	index: ClassIndex,
+	exceptions: ReadonlySet<string>,
+): Finding[] {
+	return shallowRecords(files, index, exceptions).flatMap((r) => (r.finding ? [r.finding] : []));
 }

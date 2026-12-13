@@ -9,8 +9,14 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ReviewedFinding } from "../review.ts";
 import type { JevAnswer, JevClient } from "./client.ts";
-import { buildPackets, type JevPacket, type Span } from "./packet.ts";
-import { JEV_MODEL, JEV_RUBRIC_VERSION } from "./questions.ts";
+import {
+	buildPackets,
+	type JevPacket,
+	type PacketOptions,
+	type Span,
+	withinCap,
+} from "./packet.ts";
+import { DEFAULT_MAX_DECISION_PACKETS, JEV_MODEL, JEV_RUBRIC_VERSION } from "./questions.ts";
 
 export const JEV_THRESHOLDS = {
 	supports: 0.7,
@@ -44,10 +50,19 @@ export type JevEvidence =
 			skipped: string[];
 			usage: { inputTokens: number; outputTokens: number; cost: number };
 			elapsedMs: number;
+			/** Triaged packets left unasked by the cap (also listed in `skipped`). */
+			notAsked: number;
 			reason?: string;
 	  }
 	| { state: "unavailable"; reason: string }
-	| { state: "dry-run"; model: string; rubric: string; packets: JevPacket[]; skipped: string[] };
+	| {
+			state: "dry-run";
+			model: string;
+			rubric: string;
+			packets: JevPacket[];
+			skipped: string[];
+			notAsked: number;
+	  };
 
 export function verdictOf(answer: JevAnswer): JevVerdictLabel {
 	if (answer.evidence < JEV_THRESHOLDS.evidence) return "uncertain";
@@ -64,6 +79,8 @@ export interface JevStageOptions {
 	cacheDir?: string;
 	/** The code spans that make up a finding's packet (the unit, chain functions, clone members). */
 	spansOf?: (finding: ReviewedFinding) => readonly Span[];
+	/** Preamble counts, cap and ordering for triaged findings. */
+	packets?: PacketOptions;
 }
 
 async function readCache(dir: string | undefined, id: string): Promise<JevAnswer | null> {
@@ -148,23 +165,46 @@ function verdictFor(packet: JevPacket, answers: Answers): JevVerdict[] {
 	];
 }
 
+/** Cached answers for the sendable packets; the cap does not count them. */
+async function cachedAnswers(
+	packets: readonly JevPacket[],
+	dir: string | undefined,
+): Promise<Answers> {
+	const answers: Answers = new Map();
+	for (const packet of packets.filter((p) => !p.truncated)) {
+		const hit = await readCache(dir, packet.id);
+		if (hit !== null) answers.set(packet.id, { answer: hit, cached: true });
+	}
+	return answers;
+}
+
 export async function runJevStage(
 	root: string,
 	findings: readonly ReviewedFinding[],
 	options: JevStageOptions,
 ): Promise<JevEvidence> {
-	const { packets, skipped } = await buildPackets(root, findings, options.spansOf ?? (() => []));
+	const built = await buildPackets(root, findings, options.spansOf ?? (() => []), options.packets);
+	const skipped = built.skipped;
+	const answers = await cachedAnswers(built.packets, options.cacheDir);
+	const max = options.packets?.maxPackets ?? DEFAULT_MAX_DECISION_PACKETS;
+	const { asked: packets, overCap } = withinCap(built.packets, new Set(answers.keys()), max);
+	for (const packet of overCap)
+		skipped.push(
+			`${packet.path}:${packet.line} (not asked: over the cap of ${max} decision packets per run)`,
+		);
+	const notAsked = overCap.length;
 	if (options.dryRun === true)
-		return { state: "dry-run", model: JEV_MODEL, rubric: JEV_RUBRIC_VERSION, packets, skipped };
+		return {
+			state: "dry-run",
+			model: JEV_MODEL,
+			rubric: JEV_RUBRIC_VERSION,
+			packets,
+			skipped,
+			notAsked,
+		};
 	if (options.client === undefined)
 		return { state: "unavailable", reason: "OPENROUTER_API_KEY is not set" };
-	const answers: Answers = new Map();
-	const pending: JevPacket[] = [];
-	for (const packet of packets.filter((p) => !p.truncated)) {
-		const hit = await readCache(options.cacheDir, packet.id);
-		if (hit === null) pending.push(packet);
-		else answers.set(packet.id, { answer: hit, cached: true });
-	}
+	const pending = packets.filter((packet) => !packet.truncated && !answers.has(packet.id));
 	const started = performance.now();
 	const { model, usage, failure } = await askEach(pending, options, answers, skipped);
 	return {
@@ -176,6 +216,7 @@ export async function runJevStage(
 		skipped,
 		usage,
 		elapsedMs: Math.round(performance.now() - started),
+		notAsked,
 		...(failure === undefined ? {} : { reason: failure }),
 	};
 }

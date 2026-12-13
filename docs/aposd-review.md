@@ -104,6 +104,92 @@ A design note in the PR body clears the exempt streak only for that review run;
 after merging, only a commit message carrying the note clears it, so keep the PR
 body in squash-merge messages.
 
+### Triage: numbers decide, a model sees only the ambiguous band
+
+`aposd.shallow-module` and `aposd.exception-density` compute everything a number can
+decide and route only the unclear middle to a model. Every finding carries
+`facts.triage` (`flag` or `needs-model`), `facts.triageBands`, the computed fact table
+(`facts.shallowFacts` / `facts.densityFacts`), `facts.triagePriority`, `facts.packetSpans`
+(at most 4 line spans) and `facts.packetPartial` (how much of the unit the spans show, or null).
+A unit triage exempts emits no finding. No model runs on any `trellis audit` path; the model
+stage is `trellis review --jev`.
+
+Shallow modules (per eligible class): exempt when the base class dictates the method set
+(`external-base`: not standalone and under 75% `super()` forwards), the class conforms to an
+in-file interface without forwarding at least 75% (`interface-conformer`), or it is a record
+that forwards nothing (`record`). Flag: S1 as before. Needs-model: M1 thin uniform (3+ public
+methods, at least 75% with no decision and at most 3 lines, decisions at most 1/3 per method,
+hidden lines no more than interface lines), M2 narrow forwarder (two methods, both forwarded, no
+other decision), M3 boilerplate forwarder (at least 75% of public methods call a held object and
+no method of the class or private helper, decisions at most 1/3 per method, hidden lines no more
+than interface lines). A held object is `self.<stored attribute>` (also through a subscript or a
+local alias such as `client = self._client`) or `super()`; imports (`os.path`, `json`), exception
+and other constructors, builtins, parameters and calls on a container the class fills are not
+held. Anything else is exempt (`no-band`). The hidden-lines bound is fitted to the real-repo
+budget. S1 can never coincide with a shallow exemption (a subclass only counts `super()`
+forwards), so shallow has no conflict band.
+
+Exception density (per production module): the exemptions are `no-handling`, `import-time-only`
+and `declarations-only` (fewer than 6 raise sites outside handlers), and three handler-side ones:
+`single-aggregation` (all handlers in one function, none substitutes a default),
+`boundary-collapse` (translation to one exception type, every handler re-raises) and
+`cleanup-only` (every handler re-raises, no broad suppress). Handler-side exemptions cancel
+only the handler bands (N1, N2); the raising bands (N3, N4) are evaluated independently. Flag: a
+base rule at its strict size (R2 6+ avoidable handlers and half of all handlers, R2w 8+ and
+three quarters, R1 3+ whole-function sites, R3 4+ target classes, R4 4+ handlers and 3+ links);
+a strict flag is not exempted. Needs-model: N1 any base rule below strict, N2 near miss (2+
+silent broad handlers, a broad `suppress`, or 3+ translating handlers to 2+ types), N3 raising
+side (2+ module exception classes raised in 3+ functions, at least half of them), N4 validation
+density (6+ raise sites outside handlers, at least 0.2 per line, in at least one function;
+`NotImplementedError` and abstract stubs count neither as raise sites nor as lines; unverified),
+N5-conflict (a base rule below strict fires while a handler-side exemption also applies: the two
+disagree, so a model decides; it replaces N1/N2 for that module). The strict multipliers are
+fitted to the devised corpus only. `tryLineShare` counts each line inside a function-level try
+once.
+
+The count metrics `aposd.shallow-modules.*` and `aposd.exception-dense-modules.*` count flags
+only; `aposd.shallow-module-candidates.production` and
+`aposd.exception-density-candidates.production` count every finding, flags and routed (test
+sources are never triaged, so there is no `.test` candidate metric). The default rules send
+`needs-model` findings to `ask-jev` and keep flags `non-blocking`. Finding counts therefore change
+for anyone with `aposd.enabled` (exempt modules no longer appear; routed ones do). A custom
+`review.rules` entry for `aposd.exception-density` or `aposd.shallow-module` with `when: []` now
+matches every candidate, flags and routed ones alike; add `when: [{fact: triage, op: eq, value:
+needs-model}]` (or `flag`) to keep one band.
+
+Triaged kinds send the spans in `facts.packetSpans` with a neutral preamble of computed counts in
+the question and no verdict (only counts that are non-zero are stated, plus the counts that
+triggered the band). A shallow class goes whole when it fits 6,000 characters, else its header,
+`__init__` and the three largest methods that are not forwards ("Showing 3 of N public methods").
+For density each span is the try region of the sites that triggered the band (a try statement for
+handler bands, the function for raise bands) plus 2 lines of context inside its function, at most
+4 functions weighted by the triggering sites ("Showing 4 of N functions"). This departs from "no
+detector text": the counts are computed facts, not conclusions, and `preamble: false` (library
+option) asks on the code alone, under a different packet id. The rubric version is
+`trellis-aposd-jev-v4`.
+
+`review.maxDecisionPackets` (default 12) caps the model requests of a review run. It covers only
+the two triaged kinds (`clone-co-change`, `pass-through-class` and `pass-through-variable` are
+uncapped, as before). Truncated packets (never sent) and cached ones (already answered) do not
+count against it. Each kind is ranked by its own `triagePriority` (shallow: thin share times
+methods; density: weight of the triggering sites) and the kinds are interleaved, so neither
+crowds out the other. Packets over the cap are listed in `skipped` as `not asked`, and the review
+line reports `N not asked (cap), M not sent (too large)`; packets too large to send are tallied
+apart from the model's own `uncertain`.
+
+Devised-corpus divergences from the design's expectations (the band table is a regression
+golden, not a threshold target; `src/research/__golden__/aposd-devised-bands.txt`):
+`sm-p13`, `sm-p15` and `sm-p16` are exempt (M3 now needs quiet bodies; p13 averages 0.78
+decisions per method, p15 1.0, and p16 calls its private `_record` helper so it does not
+delegate), `ed-p02` routes as N1 instead of flagging (its 13 default handlers do not reach the
+strict R2 multipliers), `ed-p04` stays exempt as `boundary-collapse` (it raises its three
+exception classes from 2 functions, below N3's 3), and `ed-p06` is an accepted miss
+(`no-handling`: the problem is in the raising interface, with no handlers or enough raises to
+measure). On the 12 pinned real repositories (manifest scopes) triage routes 32 units to a model
+(9 shallow: M1 8, M2 1, M3 1 with one unit in two bands; 23 density: N1 7, N2 18, N3 1, N4 0,
+N5-conflict 0, again with units in several bands) and flags 1 (R1); the budget is a ceiling of 40,
+not a target (`bun scripts/aposd-triage-budget.ts`, not CI).
+
 `--jev` (needs `OPENROUTER_API_KEY`) sends packets for `ask-jev` findings (the flagged
 code itself, with paths masked as `file-1…` and without the detector's summary) to Liquid AI's `liquid/d1.3-ultra` decision model via OpenRouter and attaches advisory
 verdicts: `supports`, `contradicts` or `uncertain`. Verdicts never change an

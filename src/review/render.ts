@@ -29,11 +29,17 @@ function haikuLine(h: HaikuEvidence): string {
 
 function jevLine(jev: JevEvidence): string {
 	if (jev.state === "unavailable") return `jev: unavailable (${jev.reason})`;
-	if (jev.state === "dry-run")
-		return `jev dry run: ${jev.packets.length} packets would be sent to ${jev.model} (nothing sent)`;
+	if (jev.state === "dry-run") {
+		const tooLarge = jev.packets.filter((p) => p.truncated).length;
+		return `jev dry run: ${jev.packets.length - tooLarge} packets would be sent to ${jev.model} (nothing sent), ${jev.notAsked} not asked (cap), ${tooLarge} not sent (too large)`;
+	}
 	const tally = { supports: 0, contradicts: 0, uncertain: 0 };
-	for (const v of jev.verdicts) tally[v.verdict] += 1;
-	return `jev ${jev.model} (advisory, uncalibrated, ${jev.state}): ${tally.supports} supports, ${tally.contradicts} contradicts, ${tally.uncertain} uncertain, ${spend(jev.usage, jev.elapsedMs)}${jev.reason === undefined ? "" : ` (${jev.reason})`}`;
+	let tooLarge = 0;
+	// A verdict with a reason was never put to the model; only the rest count as its uncertainty.
+	for (const v of jev.verdicts)
+		if (v.reason === undefined) tally[v.verdict] += 1;
+		else tooLarge += 1;
+	return `jev ${jev.model} (advisory, uncalibrated, ${jev.state}): ${tally.supports} supports, ${tally.contradicts} contradicts, ${tally.uncertain} uncertain, ${jev.notAsked} not asked (cap), ${tooLarge} not sent (too large), ${spend(jev.usage, jev.elapsedMs)}${jev.reason === undefined ? "" : ` (${jev.reason})`}`;
 }
 
 function ruffLine(ruff: RuffEvidence): string {

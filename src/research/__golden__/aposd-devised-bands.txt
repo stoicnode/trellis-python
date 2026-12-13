@@ -1,0 +1,62 @@
+id        label     expected           actual                         match
+sm-p01    positive  flag:S1            flag:S1                        ok
+sm-p02    positive  flag:S1            flag:S1                        ok
+sm-p03    positive  needs-model:M1     needs-model:M1                 ok
+sm-p04    positive  needs-model:M1     needs-model:M1                 ok
+sm-p05    positive  needs-model:M1     needs-model:M1                 ok
+sm-p06    positive  needs-model:M1     needs-model:M1                 ok
+sm-p07    positive  needs-model:M1     needs-model:M1                 ok
+sm-p08    positive  needs-model:M1     needs-model:M1                 ok
+sm-p09    positive  needs-model:M2     needs-model:M2                 ok
+sm-p10    positive  flag:S1            flag:S1                        ok
+sm-p11    positive  flag:S1            flag:S1                        ok
+sm-p12    positive  flag:S1            flag:S1                        ok
+sm-p13    positive  needs-model:M3     exempt (no-band)               DIVERGES
+sm-p14    positive  flag:S1            flag:S1                        ok
+sm-p15    positive  needs-model:M3     exempt (no-band)               DIVERGES
+sm-p16    positive  needs-model:M3     exempt (no-band)               DIVERGES
+sm-p17    positive  needs-model:M2     needs-model:M2+M3              ok
+sm-n01    negative  exempt             exempt (ineligible)            ok
+sm-n02    negative  exempt             exempt (record)                ok
+sm-n03    negative  exempt             exempt (ineligible)            ok
+sm-n04    negative  exempt             exempt (no-band)               ok
+sm-n05    negative  exempt             exempt (no-band)               ok
+sm-n06    negative  exempt             exempt (interface-conformer)   ok
+sm-n07    negative  exempt             exempt (ineligible)            ok
+sm-n08    negative  exempt             exempt (ineligible)            ok
+sm-n09    negative  exempt             exempt (no-band)               ok
+sm-n10    negative  exempt             exempt (ineligible)            ok
+sm-n11    negative  exempt             exempt (no-band)               ok
+sm-n12    negative  exempt             exempt (ineligible)            ok
+sm-n13    negative  exempt             exempt (external-base)         ok
+sm-n14    negative  exempt             exempt (no-band)               ok
+sm-n15    negative  exempt             exempt (no-band)               ok
+sm-n16    negative  exempt             exempt (external-base)         ok
+ed-p01    positive  flag               flag:R2                        ok
+ed-p02    positive  flag               needs-model:N1                 DIVERGES
+ed-p03    positive  flag               flag:R3                        ok
+ed-p04    positive  needs-model:N3     exempt (boundary-collapse)     DIVERGES
+ed-p05    positive  flag               flag:R2                        ok
+ed-p06    positive  exempt             exempt (no-handling)           ok
+ed-p07    positive  needs-model:N1     needs-model:N1                 ok
+ed-p08    positive  needs-model:N1     needs-model:N1                 ok
+ed-p09    positive  needs-model:N1     needs-model:N1+N2              ok
+ed-p10    positive  needs-model:N3     needs-model:N3                 ok
+ed-p11    positive  flag               flag:R4                        ok
+ed-p12    positive  flag               flag:R2                        ok
+ed-p13    positive  needs-model:N4     needs-model:N4                 ok
+ed-p14    positive  flag               flag:R2                        ok
+ed-p15    positive  needs-model:N1     needs-model:N1+N2              ok
+ed-n01    negative  exempt             exempt (single-aggregation)    ok
+ed-n02    negative  exempt             exempt (no-band)               ok
+ed-n03    negative  exempt             exempt (single-aggregation)    ok
+ed-n04    negative  exempt             exempt (single-aggregation)    ok
+ed-n05    negative  exempt             exempt (no-handling)           ok
+ed-n06    negative  exempt             exempt (no-band)               ok
+ed-n07    negative  exempt             exempt (cleanup-only)          ok
+ed-n08    negative  exempt             exempt (single-aggregation)    ok
+ed-n09    negative  exempt             exempt (single-aggregation)    ok
+ed-n10    negative  exempt             exempt (single-aggregation)    ok
+ed-n11    negative  exempt             exempt (import-time-only)      ok
+ed-n12    negative  exempt             exempt (declarations-only)     ok
+ed-n13    negative  exempt             exempt (no-handling)           ok

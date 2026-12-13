@@ -5,16 +5,24 @@ import type { ReviewResult } from "../review.ts";
 import { createHttpJevClient, type JevClient } from "./client.ts";
 import type { Span } from "./packet.ts";
 import { type JevEvidence, runJevStage } from "./stage.ts";
+import {
+	isRecord,
+	partialShown,
+	preambleCounts,
+	triagePriority,
+	triageSpans,
+} from "./triage-facts.ts";
 
 export interface JevRunOptions {
 	dryRun?: boolean;
 	cacheDir?: string;
 	client?: JevClient;
 	allowDataCollection?: boolean;
+	/** Most packets asked per run; overflow is listed as not asked (default 12). */
+	maxDecisionPackets?: number;
+	/** State computed counts in the question of triaged kinds (default true). */
+	preamble?: boolean;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null;
 
 /** The code the finding is about: clone members at their lines, chain functions, else the finding's own span. */
 function spansFrom(finding: Finding): Span[] {
@@ -34,6 +42,8 @@ function spansFrom(finding: Finding): Span[] {
 				? [{ path: p, from: start, to: end }]
 				: [];
 		});
+	const triaged = triageSpans(finding);
+	if (triaged.length > 0) return triaged;
 	const clones = list(facts.members, (m) => m.path, "startLine", "endLine");
 	if (finding.kind === "aposd.clone-co-change" && clones.length > 0) return clones;
 	const chain = list(facts.chain, () => finding.path, "line", "endLine");
@@ -50,6 +60,8 @@ export function jevEvidence(
 	const spans = new Map(
 		report.findings.map((finding) => [reportFindingKey(finding), spansFrom(finding)]),
 	);
+	const byKey = new Map(report.findings.map((finding) => [reportFindingKey(finding), finding]));
+	const lookup = (finding: Parameters<typeof findingKey>[0]) => byKey.get(findingKey(finding));
 	const apiKey = process.env.OPENROUTER_API_KEY;
 	const client =
 		options.client ??
@@ -61,5 +73,26 @@ export function jevEvidence(
 		...(options.dryRun === undefined ? {} : { dryRun: options.dryRun }),
 		...(options.cacheDir === undefined ? {} : { cacheDir: options.cacheDir }),
 		spansOf: (finding) => spans.get(findingKey(finding)) ?? [],
+		packets: {
+			...(options.maxDecisionPackets === undefined
+				? {}
+				: { maxPackets: options.maxDecisionPackets }),
+			priorityOf: (finding) => {
+				const source = lookup(finding);
+				return source === undefined ? 0 : triagePriority(source);
+			},
+			partialOf: (finding) => {
+				const source = lookup(finding);
+				return source === undefined ? null : partialShown(source);
+			},
+			...(options.preamble === false
+				? {}
+				: {
+						preambleOf: (finding) => {
+							const source = lookup(finding);
+							return source === undefined ? null : preambleCounts(source);
+						},
+					}),
+		},
 	});
 }

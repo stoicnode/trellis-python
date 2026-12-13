@@ -39,9 +39,20 @@ const KINDS = [
 	["aposd.pass-through-variables", "aposd.pass-through-variable"],
 ] as const;
 
+/**
+ * Kinds that triage routes: their count metrics count flags only, `-candidates` counts every routed
+ * finding. Test sources are never triaged, so the candidate metrics exist for production only.
+ */
+const TRIAGED = [
+	["aposd.shallow-module-candidates", "aposd.shallow-module"],
+	["aposd.exception-density-candidates", "aposd.exception-density"],
+] as const;
+const isTriaged = (kind: string): boolean => TRIAGED.some(([, triaged]) => triaged === kind);
+
 /** Every metric id the analyzer owns (sorted), for the registry declaration. */
 export const APOSD_METRICS: readonly string[] = [
 	...HISTORY_METRICS,
+	...TRIAGED.map(([id]) => `${id}.production`),
 	...(["production", "test"] as const).flatMap((set) => [
 		...KINDS.map(([id]) => `${id}.${set}`),
 		`aposd.pass-through-variables.unconfirmed.${set}`,
@@ -51,7 +62,7 @@ export const APOSD_METRICS: readonly string[] = [
 	]),
 ].sort();
 
-function fileFacts(inventory: SyntaxInventory): AposdFile[] {
+export function fileFacts(inventory: SyntaxInventory): AposdFile[] {
 	const out: AposdFile[] = [];
 	for (const file of inventory.files) {
 		if (file.language !== "python") continue;
@@ -91,10 +102,13 @@ function setMetrics(
 	const detail = { scope: "python", thresholds: APOSD_THRESHOLDS };
 	const count = (id: string, value: number): MetricValue =>
 		metric(`${id}.${set}`, "count", value, reason, { detail });
+	const inSet = (kind: string): Finding[] =>
+		findings.filter((f) => f.kind === kind && f.facts?.sourceSet === set);
 	return [
 		...KINDS.map(([id, kind]) =>
-			count(id, findings.filter((f) => f.kind === kind && f.facts?.sourceSet === set).length),
+			count(id, inSet(kind).filter((f) => !isTriaged(kind) || f.facts?.triage === "flag").length),
 		),
+		...(set === "production" ? TRIAGED.map(([id, kind]) => count(id, inSet(kind).length)) : []),
 		count("aposd.pass-through-variables.unconfirmed", unconfirmed),
 		count("aposd.depth.units", unitCount),
 		count("aposd.exception-classes", census.classes),

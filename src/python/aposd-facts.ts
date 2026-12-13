@@ -26,6 +26,8 @@ import {
 	attributeOrigins,
 	calleesOf,
 	decisionsIn,
+	heldCallsOf,
+	raiseSitesOf,
 	refsOf,
 	suppressOf,
 } from "./aposd-scope-facts.ts";
@@ -248,6 +250,8 @@ function addFunction(
 		mirror: opaque || nested ? null : mirrorOf(body, name, receiver, params, text),
 		refs: refsOf(body, text),
 		calls: calleesOf(body, receiver, text),
+		heldCalls: heldCallsOf(body, receiver, text),
+		raiseSites: raiseSitesOf(body),
 		decisions: decisionsIn(body, text),
 		paramUses: body === undefined ? [] : paramUses(body, params, receiver, text),
 		locals: localNames(body, params, text),

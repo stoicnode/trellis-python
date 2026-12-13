@@ -335,4 +335,43 @@ describe("python aposd facts", () => {
 		expect(handler("LOG")).toMatchObject({ logStatements: 1 });
 		expect(handler("catalog")).toMatchObject({ logStatements: 0, bareReraise: false });
 	});
+
+	test("records held-call receivers and raise sites outside handlers", () => {
+		const source = [
+			"class A(B):",
+			"    def go(self, x, y):",
+			"        self.helper(x)",
+			"        self._c.send(x).done()",
+			"        super().go(x)",
+			"        os.path.join(x)",
+			"        y.close()",
+			"        make(x)",
+			"        make(x).other()",
+			"        self._items[x].put(y)",
+			"        c = self._client",
+			"        c.get(x)",
+			"        ValueError(x)",
+			"    def check(self, x):",
+			"        if x:",
+			"            raise ValueError(x)",
+			"        try:",
+			"            run(x)",
+			"        except KeyError:",
+			"            raise",
+			"        else:",
+			"            raise IndexError",
+			"        def inner():",
+			"            raise OSError",
+			"",
+		].join("\n");
+		const by = (name: string) => facts(source).callables.find((fn) => fn.name === name);
+		expect(by("go")?.heldCalls).toEqual([
+			{ kind: "self-attribute", attribute: "_c" },
+			{ kind: "self-attribute", attribute: "_client" },
+			{ kind: "self-attribute", attribute: "_items" },
+			{ kind: "super" },
+		]);
+		expect(by("check")?.raiseSites).toBe(2);
+		expect(by("inner")?.raiseSites).toBe(1);
+	});
 });

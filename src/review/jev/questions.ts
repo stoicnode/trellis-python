@@ -7,7 +7,10 @@
  */
 export const JEV_MODEL = "liquid/d1.3-ultra";
 export const JEV_ENDPOINT = "https://openrouter.ai/api/alpha/decisions";
-export const JEV_RUBRIC_VERSION = "trellis-aposd-jev-v3";
+export const JEV_RUBRIC_VERSION = "trellis-aposd-jev-v4";
+
+/** The most decision packets one review run asks a model about unless `review.maxDecisionPackets` says otherwise. */
+export const DEFAULT_MAX_DECISION_PACKETS = 12;
 
 export interface NoulQuestion {
 	type: "noul";
@@ -54,9 +57,128 @@ const PROBLEM: Record<string, NoulQuestion> = {
 	},
 };
 
+/** Counts the triage computed for a unit, filled into the neutral preamble of its question. */
+export type PreambleCounts = Readonly<Record<string, number>>;
+
+/** A packet that shows `shown` of `total` units (`unit` is plural, e.g. "functions"). */
+export interface PartialShown {
+	shown: number;
+	total: number;
+	unit: string;
+}
+
+/** A computed count stated in the preamble; a clause with a zero count is left out unless `always`. */
+interface Clause {
+	key: string;
+	text: string;
+	always?: true;
+}
+
+interface TriagedQuestion {
+	intro: string;
+	clauses: Clause[];
+	judge: string;
+	criteria: NoulQuestion["criteria"];
+}
+
+/**
+ * Questions for the triaged kinds. The preamble states computed counts only (no verdict, no claim
+ * about what the unit is); without it the same judgement is asked on the code alone, so a harness
+ * can A/B the preamble. Every clause restates one fact of the triage table.
+ */
+const TRIAGED: Record<string, TriagedQuestion> = {
+	"aposd.shallow-module": {
+		intro: "The excerpt is one Python class.",
+		clauses: [
+			{ key: "I", text: "{I} public methods", always: true },
+			{ key: "thin", text: "{thin} are three lines or fewer with no branch" },
+			{
+				key: "P",
+				text: "{P} are pass-through (forward, mirror or expose a held object or base class)",
+			},
+			{
+				key: "delegating",
+				text: "{delegating} call a held object and no method of their own class",
+			},
+		],
+		judge:
+			"does the class hide anything from its callers (a policy, an invariant, a sequencing rule, a narrower or differently-shaped interface, a decision about the wrapped object), or must a caller know everything it would need to use the underlying object or fields directly?",
+		criteria: {
+			true: "Callers learn an interface about as large as what it does; nothing is hidden.",
+			false: "It hides, narrows, protects or decides something.",
+		},
+	},
+	"aposd.exception-density": {
+		intro: "The excerpts are the functions of one Python module that handle or raise exceptions.",
+		clauses: [
+			{ key: "H", text: "{H} handlers in {handlerFunctions} functions" },
+			{
+				key: "default",
+				text: "{default} neither re-raise, use the caught exception nor call anything but a logger",
+			},
+			{
+				key: "silentBroad",
+				text: "{silentBroad} catch Exception or everything and do nothing with it",
+			},
+			{ key: "broadSuppress", text: "{broadSuppress} suppress Exception" },
+			{
+				key: "translation",
+				text: "{translation} raise one of the module's own exception types ({targets} distinct)",
+			},
+			{
+				key: "raiseSites",
+				text: "{raiseSites} raise statements outside handlers",
+			},
+		],
+		judge:
+			"are these failures ones the module could define away (a harmless default result, normalised input, one handler at a boundary), so that the handling or raising shown adds special cases for callers; or does each handler or raise mark a distinct situation that callers must answer differently?",
+		criteria: {
+			true: "The special cases could be removed by redefining the interface or aggregating.",
+			false: "Each handler or raise is needed where it is.",
+		},
+	},
+};
+
+/** Whether a kind is routed by triage (its packets are subject to the decision cap). */
+export const isTriagedKind = (kind: string): boolean => kind in TRIAGED;
+
+const fill = (template: string, counts: PreambleCounts): string =>
+	template.replace(/\{(\w+)\}/g, (_match, key: string) => String(counts[key] ?? 0));
+
+const capital = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+function triagedQuestion(
+	question: TriagedQuestion,
+	counts: PreambleCounts | null,
+	partial: PartialShown | null,
+): NoulQuestion {
+	const stated =
+		counts === null
+			? []
+			: question.clauses
+					.filter((clause) => clause.always === true || (counts[clause.key] ?? 0) > 0)
+					.map((clause) => fill(clause.text, counts));
+	const shown =
+		partial === null ? [] : [`Showing ${partial.shown} of ${partial.total} ${partial.unit}.`];
+	const head =
+		stated.length === 0
+			? [question.intro, ...shown, capital(question.judge)]
+			: [
+					`Computed, do not re-judge: ${stated.join("; ")}.`,
+					...shown,
+					`Judge only this: ${question.judge}`,
+				];
+	return { type: "noul", instructions: head.join(" "), criteria: question.criteria };
+}
+
 export function jevQuestionsFor(
 	kind: string,
+	counts: PreambleCounts | null = null,
+	partial: PartialShown | null = null,
 ): { problem: NoulQuestion; evidence: NoulQuestion } | null {
+	const triaged = TRIAGED[kind];
+	if (triaged !== undefined)
+		return { problem: triagedQuestion(triaged, counts, partial), evidence: EVIDENCE };
 	const problem = PROBLEM[kind];
 	return problem === undefined ? null : { problem, evidence: EVIDENCE };
 }

@@ -11,6 +11,24 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 
 ### Changed
 
+- APOSD `aposd.shallow-module` and `aposd.exception-density` now triage
+  deterministically before any model: a unit is exempt (no finding), a strict
+  `flag`, or `needs-model` (a narrow ambiguous band routed to `ask-jev`).
+  Findings carry `facts.triage`, `triageBands`, a fact table, `triagePriority`
+  and `packetSpans`. Finding counts change for anyone with `aposd.enabled`: exempt
+  modules disappear and routed ones appear; the `aposd.shallow-modules.*` and
+  `aposd.exception-dense-modules.*` metrics count flags only, new
+  `aposd.shallow-module-candidates.*` and `aposd.exception-density-candidates.*`
+  count every finding (production only; test sources are never triaged).
+  A custom `review.rules` entry on these kinds with `when: []` now also matches
+  every candidate; add a `triage` condition to keep one band.
+  `review.maxDecisionPackets` (default 12) caps the model requests of the two
+  triaged kinds per review run (truncated and cached packets do not count; other
+  kinds are uncapped), and the review line reports `not asked (cap)` and
+  `not sent (too large)`. Triaged packets send chosen spans and a neutral
+  preamble of computed counts; the Jev rubric is `trellis-aposd-jev-v4`. See
+  `docs/aposd-review.md`.
+
 - APOSD `aposd.shallow-module` replaces the SLOC-over-interface ratio with one
   rule, S1 pass-through class: at least 3 pass-through methods, 75% of the
   public methods, hidden decisions at most 1/3 per method. Every finding is

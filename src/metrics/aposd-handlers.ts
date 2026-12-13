@@ -8,7 +8,14 @@
  */
 import type { Finding, Range } from "../contract/index.ts";
 import type { CallableFact, HandlerFact } from "../python/aposd-facts.ts";
-import { isSilentBroad, typeKey } from "./aposd-exceptions.ts";
+import {
+	type DensityFacts,
+	type DensityInput,
+	densityFacts,
+	densityPacket,
+	densityTriage,
+} from "./aposd-density-triage.ts";
+import { blanketRanges, caughtNames, isDefault, typeKey } from "./aposd-exceptions.ts";
 import {
 	ADVISORY,
 	APOSD_THRESHOLDS,
@@ -16,6 +23,8 @@ import {
 	baseFacts,
 	type Confidence,
 	lastSegment,
+	lineSpan,
+	type Triage,
 } from "./aposd-types.ts";
 
 interface Site {
@@ -41,18 +50,7 @@ const NARROW_DEFAULTS = new Set([
 	"IsADirectoryError",
 ]);
 
-const BROAD = new Set(["Exception", "BaseException"]);
-const caughtNames = (handler: HandlerFact): string[] =>
-	typeKey(handler.exceptionType)
-		.split(",")
-		.filter((part) => part !== "")
-		.map(lastSegment);
-
-const siteOf = (range: Range): Site => ({ startLine: range.start.line, endLine: range.end.line });
-
-/** A handler that neither raises, reads the exception, nor does anything but log. */
-const isDefault = (handler: HandlerFact): boolean =>
-	!handler.reraises && !handler.usesBound && handler.nonLogCalls === 0;
+const siteOf = (range: Range): Site => lineSpan(range);
 
 /** Every handler but the first of each group sharing `keyOf`, for groups of at least `min` handlers. */
 function repeats(
@@ -110,6 +108,8 @@ const bySite = (a: Site, b: Site): number => a.startLine - b.startLine || a.endL
 function avoidableWitnesses(ctx: Context): {
 	witnesses: Witness[];
 	counts: Record<SubRule, number>;
+	avoidable: number;
+	avoidableWide: number;
 } {
 	const subs = avoidableBySubRule(ctx);
 	const counts = {
@@ -123,14 +123,16 @@ function avoidableWitnesses(ctx: Context): {
 	const test = (count: number): boolean =>
 		count >= APOSD_THRESHOLDS.avoidableHandlers &&
 		count >= ctx.handlers.length * APOSD_THRESHOLDS.avoidableShare;
+	const wide = [...new Set([...tagged.keys(), ...narrowDefaults(ctx)])];
+	const sizes = { avoidable: tagged.size, avoidableWide: wide.length };
 	if (test(tagged.size)) {
 		const members = [...tagged].map(([h, subRules]) => ({ ...siteOf(h.range), subRules }));
 		return {
 			witnesses: [{ rule: "R2", confidence: ADVISORY, members: members.sort(bySite) }],
 			counts,
+			...sizes,
 		};
 	}
-	const wide = [...new Set([...tagged.keys(), ...narrowDefaults(ctx)])];
 	const witnesses: Witness[] = test(wide.length)
 		? [
 				{
@@ -140,7 +142,7 @@ function avoidableWitnesses(ctx: Context): {
 				},
 			]
 		: [];
-	return { witnesses, counts };
+	return { witnesses, counts, ...sizes };
 }
 
 function fanOutWitnesses(ctx: Context): Witness[] {
@@ -186,81 +188,145 @@ function chainLinks(fns: readonly CallableFact[]): number {
 	return links;
 }
 
-function chainWitnesses(ctx: Context): Witness[] {
+/** The log-and-rethrow handlers, the functions holding them and the calls linking those functions. */
+function chainInfo(ctx: Context): { logged: HandlerFact[]; functions: number; links: number } {
 	const logged = ctx.handlers.filter((handler) => handler.bareReraise);
 	const functions = new Set(logged.map((handler) => handler.callable));
-	if (functions.size < APOSD_THRESHOLDS.rethrowChain) return [];
 	const fns = [...functions].flatMap((at) => {
 		const fn = at === null ? undefined : ctx.file.facts.callables[at];
 		return fn === undefined ? [] : [fn];
 	});
-	if (chainLinks(fns) < 2) return [];
+	return { logged, functions: functions.size, links: chainLinks(fns) };
+}
+
+type Chain = ReturnType<typeof chainInfo>;
+
+function chainWitnesses(chain: Chain): Witness[] {
+	if (chain.functions < APOSD_THRESHOLDS.rethrowChain || chain.links < 2) return [];
 	return [
 		{
 			rule: "R4",
 			confidence: ADVISORY,
-			members: logged.map((h) => siteOf(h.range)).sort(bySite),
+			members: chain.logged.map((h) => siteOf(h.range)).sort(bySite),
 		},
 	];
 }
 
 function blanketWitnesses(file: AposdFile): Witness[] {
-	const tries = file.facts.tries.filter(
-		(attempt) => attempt.wholeFunction && attempt.handlers.some(isSilentBroad),
-	);
-	const suppressed = file.facts.suppresses.filter(
-		(item) => item.wholeFunction && item.types.some((type) => BROAD.has(lastSegment(type))),
-	);
-	const members = [...tries, ...suppressed].map((item) => siteOf(item.range));
+	const members = blanketRanges(file).map(siteOf);
 	return members.length >= APOSD_THRESHOLDS.blanketSites
 		? [{ rule: "R1", confidence: ADVISORY, members: members.sort(bySite) }]
 		: [];
 }
 
-/** One advisory finding per module when any rule fires. */
-export function densityFindings(file: AposdFile, exceptions: ReadonlySet<string>): Finding[] {
-	const handlers = file.facts.tries
+function moduleHandlers(file: AposdFile): HandlerFact[] {
+	return file.facts.tries
 		.flatMap((attempt) => attempt.handlers)
 		.filter((handler) => handler.callable !== null);
+}
+
+/** Everything triage learned about one module, whatever band it landed in. */
+export interface DensityRecord {
+	path: string;
+	triage: Triage;
+	facts: DensityFacts;
+	finding: Finding | null;
+}
+
+function toFinding(
+	input: DensityInput,
+	found: readonly Witness[],
+	triage: Triage,
+	facts: DensityFacts,
+	counts: Record<SubRule, number>,
+): Finding {
+	const { file } = input;
+	const { sites: trigger, packet, priority } = densityPacket(input, triage);
+	const sites = found.length > 0 ? witnessLines(found) : trigger;
+	const first = sites.length > 0 ? Math.min(...sites.map((site) => site.startLine)) : 1;
+	const last = sites.length > 0 ? Math.max(...sites.map((site) => site.endLine)) : 1;
+	const flagged = triage.band === "flag";
+	const names = found.map((w) => w.rule).join(", ");
+	return {
+		kind: "aposd.exception-density",
+		path: file.file.path,
+		range: { start: { line: first }, end: { line: last } },
+		summary: flagged
+			? `exception handling adds special cases the interface could define away (${names}); handle them in one place, narrow them or change what counts as an error`
+			: `exception handling or raising in this module; routed to a model to judge whether the failures are needed where they are (${triage.bands.join(", ")})`,
+		facts: {
+			...baseFacts(file),
+			ownerKey: "module",
+			identityState: "identified",
+			identityReason: null,
+			confidence: ADVISORY,
+			rules: found.map((w) => w.rule),
+			witnesses: found,
+			handlers: facts.handlers,
+			tryBlocks: facts.tryBlocks,
+			avoidableW1a: counts.W1a,
+			avoidableW1b: counts.W1b,
+			avoidableW2: counts.W2,
+			members: sites,
+			triage: triage.band,
+			triageBands: triage.bands,
+			triagePriority: priority,
+			densityFacts: facts,
+			packetSpans: packet.spans,
+			packetPartial: packet.partial,
+		},
+	};
+}
+
+function witnessLines(found: readonly Witness[]): Site[] {
+	const sites = found.flatMap((w) =>
+		w.members.map(({ startLine, endLine }) => ({ startLine, endLine })),
+	);
+	return sites.sort(bySite);
+}
+
+/** The triage record of one module (null for test sources, which are never triaged). */
+export function densityRecord(
+	file: AposdFile,
+	exceptions: ReadonlySet<string>,
+): DensityRecord | null {
+	if (file.sourceSet === "test") return null;
+	const handlers = moduleHandlers(file);
 	const local = new Set(
 		file.facts.classes.filter((cls) => exceptions.has(cls.name)).map((cls) => cls.name),
 	);
 	const ctx: Context = { file, handlers, local };
 	const avoidable = avoidableWitnesses(ctx);
+	const chain = chainInfo(ctx);
 	const found = [
 		...avoidable.witnesses,
 		...fanOutWitnesses(ctx),
-		...chainWitnesses(ctx),
+		...chainWitnesses(chain),
 		...blanketWitnesses(file),
 	];
-	if (found.length === 0) return [];
-	const lines = found.flatMap((w) =>
-		w.members.map(({ startLine, endLine }) => ({ startLine, endLine })),
-	);
-	lines.sort(bySite);
-	const first = Math.min(...lines.map((site) => site.startLine));
-	const last = Math.max(...lines.map((site) => site.endLine));
-	return [
-		{
-			kind: "aposd.exception-density",
-			path: file.file.path,
-			range: { start: { line: first }, end: { line: last } },
-			summary: `exception handling adds special cases the interface could define away (${found.map((w) => w.rule).join(", ")}); handle them in one place, narrow them or change what counts as an error`,
-			facts: {
-				...baseFacts(file),
-				ownerKey: "module",
-				identityState: "identified",
-				identityReason: null,
-				confidence: ADVISORY,
-				rules: found.map((w) => w.rule),
-				witnesses: found,
-				handlers: handlers.length,
-				tryBlocks: file.facts.tries.length,
-				avoidableW1a: avoidable.counts.W1a,
-				avoidableW1b: avoidable.counts.W1b,
-				avoidableW2: avoidable.counts.W2,
-				members: lines,
-			},
-		},
-	];
+	const input: DensityInput = {
+		file,
+		handlers,
+		local,
+		rules: found.map((w) => w.rule),
+		avoidable: avoidable.avoidable,
+		avoidableWide: avoidable.avoidableWide,
+		chainLinks: chain.links,
+		ruleSites: witnessLines(found),
+	};
+	const facts = densityFacts(input);
+	const triage = densityTriage(input, facts);
+	return {
+		path: file.file.path,
+		triage,
+		facts,
+		finding:
+			triage.band === "exempt" ? null : toFinding(input, found, triage, facts, avoidable.counts),
+	};
+}
+
+/** One finding per module that triage flags or routes to a model; none for exempt modules. */
+export function densityFindings(file: AposdFile, exceptions: ReadonlySet<string>): Finding[] {
+	const finding = densityRecord(file, exceptions)?.finding;
+	return finding === undefined || finding === null ? [] : [finding];
 }
