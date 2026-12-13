@@ -1,8 +1,14 @@
 /** Exception-handling density, repeated handlers and the exception-class census. */
 import { createHash } from "node:crypto";
-import type { Finding } from "../contract/index.ts";
+import type { Finding, Range } from "../contract/index.ts";
 import type { HandlerFact } from "../python/aposd-fact-types.ts";
-import { APOSD_THRESHOLDS, type AposdFile, baseFacts } from "./aposd-types.ts";
+import {
+	APOSD_THRESHOLDS,
+	type AposdFile,
+	baseFacts,
+	CATCH_ALL,
+	lastSegment,
+} from "./aposd-types.ts";
 
 function digest(value: string): string {
 	return createHash("sha256").update(value).digest("hex").slice(0, 12);
@@ -19,14 +25,34 @@ export function typeKey(exceptionType: string | null): string {
 		.join(",");
 }
 
-const CATCH_ALL = new Set(["Exception", "BaseException"]);
-
 /** A bare `except:` or any member of the caught type being `Exception` / `BaseException`. */
-function isBroad(type: string | null): boolean {
+export function isBroad(type: string | null): boolean {
 	if (type === null) return true;
 	return typeKey(type)
 		.split(",")
 		.some((part) => CATCH_ALL.has(part.split(".").at(-1) ?? part));
+}
+
+/** The last-segment names a handler catches, empty for a bare `except:`. */
+export const caughtNames = (handler: HandlerFact): string[] =>
+	typeKey(handler.exceptionType)
+		.split(",")
+		.filter((part) => part !== "")
+		.map(lastSegment);
+
+/** A handler that neither raises, reads the exception, nor does anything but log. */
+export const isDefault = (handler: HandlerFact): boolean =>
+	!handler.reraises && !handler.usesBound && handler.nonLogCalls === 0;
+
+/** Whole-function sites of blanket concealment: a silent broad handler or `suppress(Exception)`. */
+export function blanketRanges(file: AposdFile): Range[] {
+	const tries = file.facts.tries.filter(
+		(attempt) => attempt.wholeFunction && attempt.handlers.some(isSilentBroad),
+	);
+	const suppressed = file.facts.suppresses.filter(
+		(item) => item.wholeFunction && item.types.some((type) => CATCH_ALL.has(lastSegment(type))),
+	);
+	return [...tries, ...suppressed].map((item) => item.range);
 }
 
 /** Broad handler that neither raises, calls anything nor uses the bound exception. */
@@ -116,7 +142,7 @@ export function exceptionalNames(files: readonly AposdFile[]): Set<string> {
 	return names;
 }
 
-function caughtNames(files: readonly AposdFile[]): Set<string> {
+function caughtInFiles(files: readonly AposdFile[]): Set<string> {
 	const caught = new Set<string>();
 	const handlers = files.flatMap((file) => file.facts.tries.flatMap((attempt) => attempt.handlers));
 	for (const handler of handlers)
@@ -128,6 +154,6 @@ function caughtNames(files: readonly AposdFile[]): Set<string> {
 /** Custom exception classes (by base-name heuristic, transitive over local classes) never named in an except clause. */
 export function exceptionCensus(files: readonly AposdFile[]): ExceptionCensus {
 	const names = exceptionalNames(files);
-	const caught = caughtNames(files);
+	const caught = caughtInFiles(files);
 	return { classes: names.size, uncaught: [...names].filter((name) => !caught.has(name)).length };
 }

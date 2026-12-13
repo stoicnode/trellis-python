@@ -35,5 +35,7 @@ export type ReviewRule = z.infer<typeof ruleSchema>;
 
 export const reviewConfigSchema = z.strictObject({
 	rules: z.array(ruleSchema).optional(),
+	/** Most decision packets one review run asks a model about; the rest are listed as not asked. */
+	maxDecisionPackets: z.number().int().min(1).optional(),
 });
 export type ReviewConfig = z.infer<typeof reviewConfigSchema>;

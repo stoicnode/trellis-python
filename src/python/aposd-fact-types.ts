@@ -1,6 +1,9 @@
 /** Plain-data shapes of the APOSD Python fact base; no parser nodes appear here. */
 import type { Range } from "../contract/index.ts";
 
+/** The receiver of a call that leaves the object: a `self.<attribute>` (or its local alias) or `super()`. */
+export type HeldCall = { kind: "self-attribute"; attribute: string } | { kind: "super" };
+
 export interface ParamFact {
 	name: string;
 	kind: "positional" | "keyword-only" | "var-positional" | "var-keyword";
@@ -139,6 +142,10 @@ export interface CallableFact {
 	refs: string[];
 	/** Distinct callees of the calls in this function's own scope (`name` and `self-method` kinds only), sorted. */
 	calls: NamedCallee[];
+	/** Held receivers of the calls in this function's own scope (stored attributes, `super()`), sorted. */
+	heldCalls: HeldCall[];
+	/** Raise statements in this function's own scope outside except handlers. */
+	raiseSites: number;
 	/** Branching decisions in the whole body (nested scopes included) excluding `and`/`or`. */
 	decisions: number;
 	paramUses: ParamUse[];

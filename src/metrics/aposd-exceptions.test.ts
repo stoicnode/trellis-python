@@ -156,9 +156,10 @@ describe("aposd exception density", () => {
 			"except OSError:\n        raise BError",
 			"except ValueError:\n        raise BError",
 		);
-		expect(await density(oneToOne)).toEqual([]);
+		const rulesOf = async (text: string) => (await density(text)).flatMap((f) => f.facts?.rules);
+		expect(await rulesOf(oneToOne)).not.toContain("R3");
 		const collapsed = source.replace(/BError\(\)/, "AError()").replace(/CError\(\)/, "AError()");
-		expect(await density(collapsed)).toEqual([]);
+		expect(await rulesOf(collapsed)).not.toContain("R3");
 	});
 
 	test("flags log-and-rethrow in three calling layers, advisory only", async () => {

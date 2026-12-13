@@ -1,5 +1,5 @@
 /** Shared shapes for the deterministic APOSD design review (unscored, Python-first). */
-import type { Finding, SourceSet } from "../contract/index.ts";
+import type { Finding, Range, SourceSet } from "../contract/index.ts";
 import type { CallableFact, ClassFact, PythonAposdFacts } from "../python/aposd-facts.ts";
 import type { PythonFileSyntax } from "../syntax/types.ts";
 
@@ -24,7 +24,78 @@ export const APOSD_THRESHOLDS = {
 	repeatedHandlerFunctions: 3,
 	passThroughIntermediates: 2,
 	passThroughDeepIntermediates: 4,
+	/** Triage (needs-model band selection). Fitted or unverified values are marked in docs/aposd-review.md. */
+	triageSuperForwardShare: 0.75,
+	triageConformerShare: 0.75,
+	triageThinSloc: 3,
+	triageThinShare: 0.75,
+	triageThinMinMethods: 3,
+	triageNarrowMethods: 2,
+	triageDelegatingShare: 0.75,
+	triageStrictR2Handlers: 6,
+	triageStrictR2Share: 0.5,
+	triageStrictR2wHandlers: 8,
+	triageStrictR2wShare: 0.75,
+	triageStrictBlanketSites: 3,
+	triageStrictTargets: 4,
+	triageStrictChainHandlers: 4,
+	triageStrictChainLinks: 3,
+	triageSilentBroadHandlers: 2,
+	triageBroadSuppressSites: 1,
+	triageTranslationHandlers: 3,
+	triageTranslationTargets: 2,
+	triageRaisingClasses: 2,
+	triageRaisingFunctions: 3,
+	triageRaisingShare: 0.5,
+	triageRaiseSites: 6,
+	triageRaiseDensity: 0.2,
+	triageMaxSpans: 4,
+	triageClassChars: 6000,
 } as const;
+
+export type TriageBand = "flag" | "needs-model" | "exempt";
+
+/** The outcome of deterministic triage for one unit; `reason` names why an exempt unit was dropped. */
+export interface Triage {
+	band: TriageBand;
+	/** Band identifiers that matched (S1, M1.., R2.., N1..). Empty for exempt units. */
+	bands: string[];
+	reason: string | null;
+}
+
+export interface LineSpan {
+	startLine: number;
+	endLine: number;
+}
+
+/** A packet that shows only some of the units it is about: `shown` of `total` `unit`s. */
+export interface PacketPartial {
+	shown: number;
+	total: number;
+	unit: string;
+}
+
+/** The code spans a model sees for one finding and whether they are only part of it. */
+export interface PacketSpans {
+	spans: LineSpan[];
+	partial: PacketPartial | null;
+}
+
+/** The lines a source range covers. */
+export const lineSpan = (range: Range): LineSpan => ({
+	startLine: range.start.line,
+	endLine: range.end.line,
+});
+
+/** Three-decimal rounding for emitted ratios. */
+export const round3 = (value: number): number => Math.round(value * 1000) / 1000;
+
+/** Sum of a per-callable number. */
+export const sumBy = (fns: readonly CallableFact[], pick: (fn: CallableFact) => number): number =>
+	fns.reduce((total, fn) => total + pick(fn), 0);
+
+/** `Exception` and `BaseException`: catching either catches everything that matters. */
+export const CATCH_ALL: ReadonlySet<string> = new Set(["Exception", "BaseException"]);
 
 /**
  * Every shallow-module and exception-density finding is advisory. A blind three-model jury found

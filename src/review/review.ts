@@ -9,8 +9,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runGit } from "../audit/safe-git.ts";
 import { loadReportArtifact } from "../compare/load.ts";
-import { loadAuditConfig, loadAuditConfigFile } from "../config/index.ts";
 import type { AuditReport, Finding } from "../contract/index.ts";
+import type { ReviewConfig } from "../contract/review-config.ts";
 import {
 	type ChangedFile,
 	classifyChange,
@@ -24,6 +24,7 @@ import type { HaikuEvidence } from "./haiku/stage.ts";
 import { type JevRunOptions, jevEvidence } from "./jev/run.ts";
 import type { JevEvidence } from "./jev/stage.ts";
 import { buildLedger, type CommitDiff, type LedgerEntry } from "./ledger.ts";
+import { loadReviewConfig } from "./review-config.ts";
 import { type RuffEvidence, runRuff } from "./ruff.ts";
 import { type Decision, decide, type Outcome, type Rule, ruleDigest } from "./rules.ts";
 import { DEFAULT_RULES } from "./rules-default.ts";
@@ -334,12 +335,16 @@ export async function runReview(
 	reportPath: string,
 	options: ReviewRunOptions = {},
 ): Promise<ReviewResult> {
-	let result = await reviewWithoutJev(reportPath, options);
 	const root = options.root ?? process.cwd();
+	const config = await loadReviewConfig(root, options.configPath);
+	let result = await reviewWithoutJev(reportPath, options, config);
 	if (options.jev === undefined && options.haiku === undefined) return result;
 	const report = await loadReportArtifact(reportPath);
-	if (options.jev !== undefined)
-		result = { ...result, jev: await jevEvidence(report, result, root, options.jev) };
+	if (options.jev !== undefined) {
+		const cap = config?.maxDecisionPackets;
+		const jev = cap === undefined ? options.jev : { maxDecisionPackets: cap, ...options.jev };
+		result = { ...result, jev: await jevEvidence(report, result, root, jev) };
+	}
 	if (options.haiku !== undefined)
 		result = { ...result, haiku: await haikuEvidence(report, result, root, options.haiku) };
 	return result;
@@ -348,14 +353,11 @@ export async function runReview(
 async function reviewWithoutJev(
 	reportPath: string,
 	options: ReviewRunOptions,
+	review: ReviewConfig | undefined,
 ): Promise<ReviewResult> {
 	const report = await loadReportArtifact(reportPath);
 	const root = options.root ?? process.cwd();
-	const config =
-		options.configPath === undefined
-			? await loadAuditConfig(root)
-			: await loadAuditConfigFile(options.configPath);
-	const base = config.review?.rules === undefined ? {} : { rules: config.review.rules };
+	const base = review?.rules === undefined ? {} : { rules: review.rules };
 	if (options.base === undefined)
 		return reviewReport(report, {
 			...base,

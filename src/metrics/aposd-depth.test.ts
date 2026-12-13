@@ -10,8 +10,9 @@ const forwards = (names: string[], target = "_inner"): string[] =>
 	names.flatMap((n) => [`    def ${n}(self, key):`, `        return self.${target}.${n}(key)`]);
 
 describe("aposd shallow modules", () => {
+	/** The flagged classes only: classes triage routes to a model are covered in aposd-triage.test.ts. */
 	const shallow = async (files: Record<string, string>) =>
-		kind(await findings(files), "aposd.shallow-module");
+		kind(await findings(files), "aposd.shallow-module").filter((f) => f.facts?.triage === "flag");
 
 	test("flags a class whose methods forward to a held object, advisory only", async () => {
 		const source = join([

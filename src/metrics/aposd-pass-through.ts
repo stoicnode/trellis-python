@@ -78,13 +78,13 @@ function builtFromOwnEngine(scope: ClassScope, attribute: string): boolean {
 }
 
 /** A held attribute that is plain stored state: not a property or method of the class itself. */
-function storedAttribute(scope: ClassScope, attribute: string): boolean {
+export function storedAttribute(scope: ClassScope, attribute: string): boolean {
 	return (
 		!builtFromOwnEngine(scope, attribute) && !scope.members.some((fn) => fn.name === attribute)
 	);
 }
 
-function definedInFile(file: AposdFile, name: string): boolean {
+export function definedInFile(file: AposdFile, name: string): boolean {
 	return (
 		file.facts.callables.some((fn) => fn.name === name && fn.classIndex === null) ||
 		file.facts.classes.some((cls) => cls.name === name)
