@@ -11,7 +11,8 @@
  */
 import { readFile, realpath } from "node:fs/promises";
 import { isAbsolute, relative, resolve } from "node:path";
-import type { HaikuClient, HaikuRawFinding } from "./client.ts";
+import { cacheKey, MAX_EXPLANATION, readCache, writeCache } from "./cache.ts";
+import { type HaikuClient, HaikuError, type HaikuRawFinding } from "./client.ts";
 import {
 	filesBlock,
 	HAIKU_LIMITS,
@@ -45,6 +46,10 @@ export type HaikuEvidence =
 			model: string;
 			rubric: string;
 			requests: number;
+			/** Requests answered from the cache (`--haiku-cache`), not sent. */
+			cachedRequests: number;
+			/** The model id(s) the provider reported running (an alias resolved), when it said. */
+			resolvedModels: string[];
 			findings: HaikuFinding[];
 			unverifiedDropped: number;
 			skipped: string[];
@@ -65,9 +70,20 @@ export type HaikuEvidence =
 			skipped: string[];
 	  };
 
+export type HaikuProvider = "openrouter" | "claude-cli";
+
 export interface HaikuStageOptions {
 	client?: HaikuClient;
 	dryRun?: boolean;
+	/** Directory of per-request results keyed by a hash of provider, model, rubric and request. */
+	cacheDir?: string;
+	provider?: HaikuProvider;
+	/** The model the provider runs, shown in the evidence and part of the cache key. */
+	model?: string;
+	/** Stop sending after this many ms and list the remaining requests as skipped. */
+	timeBudgetMs?: number;
+	/** Clock in ms for the time budget; tests inject one. */
+	now?: () => number;
 }
 
 /** USD upper bound for a reply whose cost OpenRouter did not report, so the spend cap always counts. */
@@ -161,6 +177,8 @@ async function buildTasks(root: string, plan: HaikuPlan, skipped: string[]): Pro
 }
 
 interface TaskResult {
+	cached?: boolean;
+	models: string[];
 	found: HaikuFinding[];
 	dropped: number;
 	usage: { inputTokens: number; outputTokens: number; cost: number; costEstimated: boolean };
@@ -172,6 +190,7 @@ async function runTask(client: HaikuClient, task: Task): Promise<TaskResult> {
 	const files = new Map(task.files.map((f) => [f.name, { path: f.path, source: f.source }]));
 	const block = filesBlock(task.files);
 	const found: HaikuFinding[] = [];
+	const models = new Set<string>();
 	let instruction = task.instruction;
 	let bad: HaikuRawFinding[] = [];
 	for (let round = 0; round <= HAIKU_LIMITS.maxRefills; round += 1) {
@@ -181,21 +200,151 @@ async function runTask(client: HaikuClient, task: Task): Promise<TaskResult> {
 		} catch (error) {
 			// A failed refill keeps what the first round already verified.
 			if (round === 0) throw error;
-			return { found, dropped: bad.length, usage, skipped: "refill request failed" };
+			return {
+				found,
+				dropped: bad.length,
+				usage,
+				models: [...models],
+				skipped: "refill request failed",
+			};
 		}
+		if (reply.model !== undefined) models.add(reply.model);
 		usage.inputTokens += reply.usage.inputTokens;
 		usage.outputTokens += reply.usage.outputTokens;
 		if (reply.usage.cost === undefined) usage.costEstimated = true;
 		usage.cost += reply.usage.cost ?? estimateCost(reply.usage);
 		if (reply.skipped !== undefined)
-			return { found, dropped: bad.length, usage, skipped: reply.skipped };
+			return { found, dropped: bad.length, usage, models: [...models], skipped: reply.skipped };
 		const checked = verify(files, reply.findings);
 		found.push(...checked.verified);
 		bad = checked.rejected;
 		if (bad.length === 0) break;
 		instruction = `${task.instruction}\n\n${refillInstruction(bad)}`;
 	}
-	return { found, dropped: bad.length, usage };
+	return { found, dropped: bad.length, usage, models: [...models] };
+}
+
+/** One task through the cache: a hit costs nothing; only a finished, unskipped result is stored. */
+async function runCached(
+	client: HaikuClient,
+	task: Task,
+	options: HaikuStageOptions,
+	model: string,
+): Promise<TaskResult> {
+	const dir = options.cacheDir;
+	if (dir === undefined) return runTask(client, task);
+	const key = cacheKey({
+		provider: options.provider ?? "openrouter",
+		model,
+		rubric: HAIKU_RUBRIC_VERSION,
+		system: task.system,
+		files: filesBlock(task.files),
+		instruction: task.instruction,
+	});
+	const files = new Map(task.files.map((f) => [f.name, { path: f.path, source: f.source }]));
+	const hit = await readCache(dir, key, files, task.kind);
+	if (hit !== null)
+		return {
+			cached: true,
+			found: hit.found,
+			dropped: hit.dropped,
+			models: hit.models,
+			usage: { inputTokens: 0, outputTokens: 0, cost: 0, costEstimated: false },
+		};
+	const result = await runTask(client, task);
+	// An explanation over the bound would read back as a miss, so such a result is not stored.
+	if (
+		result.skipped === undefined &&
+		result.found.every((f) => f.explanation.length <= MAX_EXPLANATION)
+	)
+		await writeCache(
+			dir,
+			key,
+			{ found: result.found, dropped: result.dropped, models: result.models },
+			files,
+		);
+	return result;
+}
+
+interface Sent {
+	findings: HaikuFinding[];
+	dropped: number;
+	usage: TaskResult["usage"];
+	failure: string | undefined;
+	cachedRequests: number;
+	models: Set<string>;
+}
+
+function absorb(out: Sent, result: TaskResult, label: string, skipped: string[]): void {
+	if (result.cached === true) out.cachedRequests += 1;
+	out.findings.push(...result.found);
+	out.dropped += result.dropped;
+	for (const m of result.models) out.models.add(m);
+	out.usage.inputTokens += result.usage.inputTokens;
+	out.usage.outputTokens += result.usage.outputTokens;
+	out.usage.cost += result.usage.cost;
+	out.usage.costEstimated ||= result.usage.costEstimated;
+	if (result.skipped !== undefined) skipped.push(`${label} (${result.skipped})`);
+}
+
+/** Why the next request must not be sent (and whether that makes the stage incomplete), if so. */
+interface Held {
+	note: string;
+	failure?: string;
+}
+
+function holdBack(out: Sent, options: HaikuStageOptions, elapsedMs: number): Held | null {
+	const budget = options.timeBudgetMs;
+	if (budget !== undefined && elapsedMs > budget) {
+		const minutes = Math.round((budget / 60_000) * 10) / 10;
+		return {
+			note: `not sent: over the ${minutes}-minute time budget`,
+			failure: `time budget of ${minutes} minutes exceeded`,
+		};
+	}
+	if (out.usage.cost > HAIKU_LIMITS.maxCostUsd)
+		return { note: `over the $${HAIKU_LIMITS.maxCostUsd} spend cap` };
+	return null;
+}
+
+/** Every task in order; a failed task skips only itself unless the provider is unusable. */
+async function sendTasks(
+	client: HaikuClient,
+	tasks: readonly Task[],
+	options: HaikuStageOptions,
+	model: string,
+	skipped: string[],
+): Promise<Sent> {
+	const out: Sent = {
+		findings: [],
+		dropped: 0,
+		usage: { inputTokens: 0, outputTokens: 0, cost: 0, costEstimated: false },
+		failure: undefined,
+		cachedRequests: 0,
+		models: new Set(),
+	};
+	const now = options.now ?? (() => performance.now());
+	const started = now();
+	let stopped = false;
+	for (const task of tasks) {
+		const label = task.files.map((f) => f.path).join(" + ");
+		const held: Held | null = stopped
+			? { note: "not sent: the provider is not usable" }
+			: holdBack(out, options, now() - started);
+		if (held !== null) {
+			skipped.push(`${label} (${held.note})`);
+			if (held.failure !== undefined) out.failure ??= held.failure;
+			continue;
+		}
+		try {
+			absorb(out, await runCached(client, task, options, model), label, skipped);
+		} catch (error) {
+			out.failure ??= `${label}: ${error instanceof Error ? error.message : String(error)}`;
+			skipped.push(`${label} (request failed)`);
+			stopped = error instanceof HaikuError && error.fatal;
+		}
+	}
+	return out;
 }
 
 export async function runHaikuStage(
@@ -204,11 +353,12 @@ export async function runHaikuStage(
 	options: HaikuStageOptions,
 ): Promise<HaikuEvidence> {
 	const skipped: string[] = [];
+	const model = options.model ?? HAIKU_MODEL;
 	const tasks = await buildTasks(root, plan, skipped);
 	if (options.dryRun === true)
 		return {
 			state: "dry-run",
-			model: HAIKU_MODEL,
+			model,
 			rubric: HAIKU_RUBRIC_VERSION,
 			requests: tasks.map((t) => ({
 				kind: t.kind,
@@ -219,36 +369,21 @@ export async function runHaikuStage(
 		};
 	if (options.client === undefined)
 		return { state: "unavailable", reason: "OPENROUTER_API_KEY is not set" };
-	const findings: HaikuFinding[] = [];
-	const usage = { inputTokens: 0, outputTokens: 0, cost: 0, costEstimated: false };
 	const started = performance.now();
-	let dropped = 0;
-	let failure: string | undefined;
-	for (const task of tasks) {
-		const label = task.files.map((f) => f.path).join(" + ");
-		if (usage.cost > HAIKU_LIMITS.maxCostUsd) {
-			skipped.push(`${label} (over the $${HAIKU_LIMITS.maxCostUsd} spend cap)`);
-			continue;
-		}
-		try {
-			const result = await runTask(options.client, task);
-			findings.push(...result.found);
-			dropped += result.dropped;
-			usage.inputTokens += result.usage.inputTokens;
-			usage.outputTokens += result.usage.outputTokens;
-			usage.cost += result.usage.cost;
-			usage.costEstimated ||= result.usage.costEstimated;
-			if (result.skipped !== undefined) skipped.push(`${label} (${result.skipped})`);
-		} catch (error) {
-			failure ??= `${label}: ${error instanceof Error ? error.message : String(error)}`;
-			skipped.push(`${label} (request failed)`);
-		}
-	}
+	const { findings, dropped, usage, failure, cachedRequests, models } = await sendTasks(
+		options.client,
+		tasks,
+		options,
+		model,
+		skipped,
+	);
 	return {
 		state: failure === undefined ? "complete" : "incomplete",
-		model: HAIKU_MODEL,
+		model,
 		rubric: HAIKU_RUBRIC_VERSION,
 		requests: tasks.length,
+		cachedRequests,
+		resolvedModels: [...models].sort(),
 		findings,
 		unverifiedDropped: dropped,
 		skipped,

@@ -105,7 +105,7 @@ describe("jev packets for triaged findings", () => {
 			"Computed, do not re-judge: 4 handlers in 2 functions; 2 catch Exception or everything and do nothing with it; 3 raise one of the module's own exception types (2 distinct). Judge only this:",
 		);
 		expect(asked?.problem.instructions).not.toContain("0 ");
-		expect(JEV_RUBRIC_VERSION).toBe("trellis-aposd-jev-v4");
+		expect(JEV_RUBRIC_VERSION).toBe("trellis-aposd-jev-v5");
 	});
 
 	test("state only counts that are true of the class", async () => {
@@ -168,6 +168,7 @@ describe("jev packets for triaged findings", () => {
 			truncated: false,
 			record: { id, excerpts: [] },
 			preamble: null,
+			subject: null,
 			partial: null,
 			priority: 1,
 			...over,

@@ -6,6 +6,7 @@
  */
 import { type Command, Option } from "commander";
 import {
+	type HaikuProvider,
 	type ReviewResult,
 	type ReviewRunOptions,
 	renderReviewMarkdown,
@@ -27,6 +28,11 @@ interface ReviewCliOptions {
 	jevCache?: string;
 	haiku?: boolean;
 	haikuDryRun?: boolean;
+	haikuCache?: string;
+	haikuProvider?: string;
+	designReviewCache?: string;
+	designReviewProvider?: string;
+	designReviewTimeBudget?: string;
 	decisions?: boolean;
 	decisionsDryRun?: boolean;
 	decisionsCache?: string;
@@ -76,6 +82,18 @@ export function registerReview(program: Command): void {
 			"also send the largest modules that have no finding to the design review (sends more source)",
 		)
 		.option(
+			"--design-review-cache <dir>",
+			"directory caching verified design-review results by request hash (alias: --haiku-cache)",
+		)
+		.option(
+			"--design-review-provider <name>",
+			"openrouter (default) or claude-cli (your Claude Code login: source goes to Anthropic, no API key) (alias: --haiku-provider)",
+		)
+		.option(
+			"--design-review-time-budget <minutes>",
+			"claude-cli only: stop sending after this many minutes (default 20); the rest is listed as skipped",
+		)
+		.option(
 			"--allow-provider-data-collection",
 			"let OpenRouter route to providers that may retain or train on prompts (default: denied)",
 		)
@@ -84,6 +102,8 @@ export function registerReview(program: Command): void {
 		.addOption(new Option("--jev-cache <dir>").hideHelp())
 		.addOption(new Option("--haiku").hideHelp())
 		.addOption(new Option("--haiku-dry-run").hideHelp())
+		.addOption(new Option("--haiku-cache <dir>").hideHelp())
+		.addOption(new Option("--haiku-provider <name>").hideHelp())
 		.action(function (this: Command, reportPath: string) {
 			return runReviewCommand(reportPath, this.optsWithGlobals() as ReviewCliOptions);
 		});
@@ -109,10 +129,49 @@ function jevOptions(opts: ReviewCliOptions): ReviewRunOptions["jev"] {
 	};
 }
 
+/** The provider flag exactly as the user typed it, for error text. */
+function providerFlag(opts: ReviewCliOptions): string {
+	return opts.designReviewProvider === undefined ? "--haiku-provider" : "--design-review-provider";
+}
+
+/** The provider, validated whether or not the stage is enabled (a typo must not pass silently). */
+function haikuProvider(opts: ReviewCliOptions): HaikuProvider | undefined {
+	const provider = opts.designReviewProvider ?? opts.haikuProvider;
+	if (provider === undefined) return undefined;
+	if (provider !== "openrouter" && provider !== "claude-cli")
+		throw new CliError(
+			`${providerFlag(opts)} must be openrouter or claude-cli, not ${provider}`,
+			EXIT.ERROR,
+		);
+	if (provider === "claude-cli" && opts.allowProviderDataCollection)
+		throw new CliError(
+			`--allow-provider-data-collection is an OpenRouter setting and does not apply to ${providerFlag(opts)} claude-cli; drop one of them`,
+			EXIT.ERROR,
+		);
+	return provider;
+}
+
+function timeBudgetMs(opts: ReviewCliOptions): number | undefined {
+	if (opts.designReviewTimeBudget === undefined) return undefined;
+	const minutes = Number(opts.designReviewTimeBudget);
+	if (!Number.isFinite(minutes) || minutes <= 0)
+		throw new CliError(
+			`--design-review-time-budget must be a positive number of minutes, not ${opts.designReviewTimeBudget}`,
+			EXIT.ERROR,
+		);
+	return Math.round(minutes * 60_000);
+}
+
 function haikuOptions(opts: ReviewCliOptions): ReviewRunOptions["haiku"] {
+	const provider = haikuProvider(opts);
+	const budget = timeBudgetMs(opts);
 	const dryRun = opts.designReviewDryRun || opts.haikuDryRun;
 	if (!(opts.designReview || opts.haiku || dryRun)) return undefined;
+	const cacheDir = opts.designReviewCache ?? opts.haikuCache;
 	return {
+		...(provider === undefined ? {} : { provider }),
+		...(budget === undefined ? {} : { timeBudgetMs: budget }),
+		...(cacheDir ? { cacheDir } : {}),
 		...(opts.allowProviderDataCollection ? { allowDataCollection: true } : {}),
 		...(dryRun ? { dryRun: true } : {}),
 		...(opts.designReviewUnflagged ? { unflagged: true } : {}),

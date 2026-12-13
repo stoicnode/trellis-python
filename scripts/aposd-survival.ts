@@ -1,19 +1,27 @@
 #!/usr/bin/env bun
 /**
- * Commit-history survival test over the pinned corpus (research only; outside `trellis audit`).
- * usage: aposd-survival.ts --prepared-root <dir> --latest-root <dir> --manifest <manifest.json>
- *        --out <survival.md> [--seed <text>] [--work-dir <dir>] [--no-history]
- * Latest checkouts: `git clone --depth 1 <manifest remote> <latest-root>/<id>` (sniffio and
- * sqlalchemy included). History is fetched into temp clones with `--shallow-since`.
+ * Multi-window commit-history survival test (research only; outside `trellis audit`).
+ * usage: aposd-survival.ts --manifest <manifest.json> [--extra-manifest <survival-extra-manifest.json>]
+ *        --out <survival.md> [--clone-root <dir>] [--tree-root <dir>] [--seed <text>]
+ *        [--only <id,id>] [--no-history]
+ * Every repository is fetched with `git clone --filter=blob:none --no-checkout` into the clone
+ * root (an existing clone is fetched first); windows and the latest tree are exported with
+ * `git archive`. Entries are validated (id, https github.com URL, commit hex, scope) and git runs
+ * hardened (no prompts, https only, no hooks, timeouts). Without --clone-root/--tree-root the
+ * work directories are fresh private temp directories; given ones must not exist or be yours.
  */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { runGit } from "../src/audit/safe-git.ts";
-import { triageRecordsIn } from "../src/research/aposd-triage.ts";
-import { deepenClone } from "../src/research/survival-history.ts";
-import { renderSurvival } from "../src/research/survival-report.ts";
-import { evaluateRepo, type RepoRun, readPyTree } from "../src/research/survival-run.ts";
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { prepareWorkDir } from "../src/research/survival-fetch.ts";
+import {
+	DEFAULT_WINDOWS,
+	type DedupedWindow,
+	type RepoSpec,
+	type RunFailure,
+	runRepoWindows,
+} from "../src/research/survival-orchestrate.ts";
+import { renderPooledSurvival } from "../src/research/survival-pooled-report.ts";
+import type { RepoRun } from "../src/research/survival-run.ts";
 
 function argument(args: string[], name: string, fallback?: string): string {
 	const at = args.indexOf(name);
@@ -23,57 +31,73 @@ function argument(args: string[], name: string, fallback?: string): string {
 	throw new Error(`missing ${name}`);
 }
 
-type Manifest = {
-	repositories: Array<{
-		id: string;
-		remote: string;
-		commit: string;
-		scopes: Array<{ path: string }>;
-	}>;
+type Entry = {
+	id: string;
+	remote?: string;
+	url?: string;
+	commit?: string;
+	scopes: Array<{ path: string }>;
 };
+const read = (path: string): Entry[] =>
+	(JSON.parse(readFileSync(resolve(path), "utf8")) as { repositories: Entry[] }).repositories;
+
+function specs(args: string[]): RepoSpec[] {
+	const build = (entries: Entry[], cohort: string): RepoSpec[] =>
+		entries.map((e) => ({
+			id: e.id,
+			remote: e.remote ?? e.url ?? "",
+			cohort,
+			scopes: e.scopes.map((s) => s.path),
+			pin: e.commit ?? null,
+		}));
+	const all = [
+		...build(read(argument(args, "--manifest")), "manifest"),
+		...(args.includes("--extra-manifest")
+			? build(read(argument(args, "--extra-manifest")), "extra")
+			: []),
+	];
+	const only = args.includes("--only") ? argument(args, "--only").split(",") : null;
+	return only === null ? all : all.filter((s) => only.includes(s.id));
+}
 
 async function main(): Promise<void> {
 	const args = process.argv.slice(2);
-	const prepared = resolve(argument(args, "--prepared-root"));
-	const latest = resolve(argument(args, "--latest-root"));
-	const manifest = JSON.parse(
-		readFileSync(resolve(argument(args, "--manifest")), "utf8"),
-	) as Manifest;
 	const seed = argument(args, "--seed", "survival-1");
-	const own = args.includes("--work-dir") ? null : mkdtempSync(join(tmpdir(), "survival-"));
-	const workDir = own ?? resolve(argument(args, "--work-dir"));
+	const cloneRoot = prepareWorkDir(
+		args.includes("--clone-root") ? argument(args, "--clone-root") : undefined,
+		"survival-clones",
+	);
+	const treeRoot = prepareWorkDir(
+		args.includes("--tree-root") ? argument(args, "--tree-root") : undefined,
+		"survival-trees",
+	);
 	const runs: RepoRun[] = [];
-	try {
-		for (const repo of manifest.repositories)
-			for (const scope of repo.scopes) {
-				const sha = (await runGit(join(latest, repo.id), ["rev-parse", "HEAD"])).out.trim();
-				const date = (
-					await runGit(join(prepared, repo.id), ["show", "-s", "--format=%cI", repo.commit])
-				).out.trim();
-				const pinRoot = join(prepared, repo.id, scope.path);
-				const run = await evaluateRepo(
-					{
-						id: repo.id,
-						scope: scope.path,
-						remote: repo.remote,
-						pin: repo.commit,
-						pinDate: date,
-						latestSha: sha,
-						pinTree: await readPyTree(pinRoot),
-						latestTree: await readPyTree(join(latest, repo.id, scope.path)),
-						scan: await triageRecordsIn(pinRoot),
-					},
-					{ seed, deepen: args.includes("--no-history") ? null : deepenClone, workDir },
-				);
-				console.error(`${repo.id}: ${run.excluded ?? `${run.matching.matched.length} cases`}`);
-				runs.push(run);
-			}
-	} finally {
-		if (own !== null) rmSync(own, { recursive: true, force: true });
+	const failures: RunFailure[] = [];
+	const deduped: DedupedWindow[] = [];
+	for (const spec of specs(args)) {
+		const result = await runRepoWindows(spec, {
+			seed,
+			cloneRoot,
+			treeRoot,
+			windows: DEFAULT_WINDOWS,
+			history: !args.includes("--no-history"),
+		});
+		runs.push(...result.runs);
+		failures.push(...result.failures);
+		deduped.push(...result.deduped);
+		const cases = result.runs.map((r) => `${r.meta.window}=${r.matching.matched.length}`).join(" ");
+		console.error(
+			`${spec.id}: ${cases || "no runs"} ${result.failures.map((f) => f.class).join(",")}`,
+		);
 	}
 	writeFileSync(
 		resolve(argument(args, "--out")),
-		renderSurvival(runs, { seed, generated: new Date().toISOString().slice(0, 10) }),
+		renderPooledSurvival(runs, {
+			seed,
+			generated: new Date().toISOString().slice(0, 10),
+			failures,
+			deduped,
+		}),
 	);
 }
 

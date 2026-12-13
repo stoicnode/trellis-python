@@ -67,8 +67,11 @@ export async function renameMap(
 		"--name-status",
 		"--no-ext-diff",
 		"--no-textconv",
+		"-l5000",
 		pin,
 		tip,
+		"--",
+		scope === "" ? "." : scope,
 	]);
 	const prefix = scope === "." || scope === "" ? "" : `${scope.replace(/\/$/, "")}/`;
 	const map = new Map<string, string>();

@@ -1,5 +1,6 @@
 /** Wires the Jev stage into a review: client from the environment, clone members as extra files. */
 import type { AuditReport, Finding } from "../../contract/index.ts";
+import { resolveCacheDir } from "../cache-dir.ts";
 import { findingKey, reportFindingKey } from "../finding-key.ts";
 import type { ReviewResult } from "../review.ts";
 import { createHttpJevClient, type JevClient } from "./client.ts";
@@ -8,6 +9,7 @@ import { type JevEvidence, runJevStage } from "./stage.ts";
 import {
 	isRecord,
 	partialShown,
+	passThroughParameter,
 	preambleCounts,
 	triagePriority,
 	triageSpans,
@@ -51,7 +53,7 @@ function spansFrom(finding: Finding): Span[] {
 	return [{ path: finding.path, from: finding.range.start.line, to: finding.range.end.line }];
 }
 
-export function jevEvidence(
+export async function jevEvidence(
 	report: AuditReport,
 	result: ReviewResult,
 	root: string,
@@ -68,10 +70,14 @@ export function jevEvidence(
 		(apiKey === undefined || apiKey === ""
 			? undefined
 			: createHttpJevClient({ apiKey, allowDataCollection: options.allowDataCollection === true }));
+	const cacheDir =
+		options.cacheDir === undefined
+			? undefined
+			: await resolveCacheDir(options.cacheDir, "--jev-cache");
 	return runJevStage(root, result.findings, {
 		...(client === undefined ? {} : { client }),
 		...(options.dryRun === undefined ? {} : { dryRun: options.dryRun }),
-		...(options.cacheDir === undefined ? {} : { cacheDir: options.cacheDir }),
+		...(cacheDir === undefined ? {} : { cacheDir }),
 		spansOf: (finding) => spans.get(findingKey(finding)) ?? [],
 		packets: {
 			...(options.maxDecisionPackets === undefined
@@ -80,6 +86,10 @@ export function jevEvidence(
 			priorityOf: (finding) => {
 				const source = lookup(finding);
 				return source === undefined ? 0 : triagePriority(source);
+			},
+			subjectOf: (finding) => {
+				const source = lookup(finding);
+				return source === undefined ? null : passThroughParameter(source);
 			},
 			partialOf: (finding) => {
 				const source = lookup(finding);

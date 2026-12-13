@@ -11,6 +11,7 @@ export function packet(id: string, truncated = false): JevPacket {
 		truncated,
 		record: { id, excerpts: [{ file: "file-1", text: "class A:\n    pass\n" }] },
 		preamble: null,
+		subject: null,
 		partial: null,
 		priority: 0,
 	};

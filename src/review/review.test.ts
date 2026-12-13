@@ -35,6 +35,23 @@ describe("review rules", () => {
 		expect(holds({ fact: "n", op: "lt", value: 3 }, { n: "2" })).toBe(false);
 	});
 
+	test("evaluates every comparison operator and treats non-numbers as failing an ordering", () => {
+		const facts = { n: 3, s: "x", list: [1], empty: [], nothing: null };
+		expect(holds({ fact: "n", op: "eq", value: 3 }, facts)).toBe(true);
+		expect(holds({ fact: "n", op: "neq", value: 3 }, facts)).toBe(false);
+		expect(holds({ fact: "n", op: "gt", value: 2 }, facts)).toBe(true);
+		expect(holds({ fact: "n", op: "lt", value: 2 }, facts)).toBe(false);
+		expect(holds({ fact: "n", op: "lte", value: 3 }, facts)).toBe(true);
+		expect(holds({ fact: "s", op: "gte", value: 1 }, facts)).toBe(false);
+		expect(holds({ fact: "n", op: "in", value: 3 }, facts)).toBe(false);
+		expect(holds({ fact: "n", op: "falsy" }, facts)).toBe(false);
+		expect(holds({ fact: "list", op: "nonempty" }, facts)).toBe(true);
+		expect(holds({ fact: "empty", op: "nonempty" }, facts)).toBe(false);
+		expect(holds({ fact: "s", op: "nonempty" }, facts)).toBe(true);
+		expect(holds({ fact: "nothing", op: "nonempty" }, facts)).toBe(false);
+		expect(holds({ fact: "s.length", op: "eq", value: 1 }, facts)).toBe(false);
+	});
+
 	test("fills a cost from facts and refuses an unproven placeholder", () => {
 		expect(fillCost("{n} of {xs.length} ({xs})", { n: 2, xs: ["a", "b"] })).toBe("2 of 2 (a, b)");
 		expect(fillCost("{missing} copies", { n: 2 })).toBeNull();

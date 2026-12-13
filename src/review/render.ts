@@ -24,7 +24,8 @@ function haikuLine(h: HaikuEvidence): string {
 	if (h.state === "unavailable") return `haiku: unavailable (${h.reason})`;
 	if (h.state === "dry-run")
 		return `haiku dry run: ${h.requests.length} requests would be sent to ${h.model} (nothing sent): ${h.requests.map((r) => r.files.join(" + ")).join(", ")}`;
-	return `haiku ${h.model} (advisory, ${h.state}): ${h.findings.length} verified findings from ${h.requests} requests, ${h.unverifiedDropped} dropped for unverifiable quotes, ${h.skipped.length} skipped, ${spend(h.usage, h.elapsedMs)}${h.reason === undefined ? "" : ` (${clean(h.reason)})`}`;
+	const ran = h.resolvedModels.length === 0 ? "" : ` [ran ${h.resolvedModels.join(", ")}]`;
+	return `haiku ${h.model}${ran} (advisory, ${h.state}): ${h.findings.length} verified findings from ${h.requests} requests${h.cachedRequests > 0 ? ` (${h.cachedRequests} cached)` : ""}, ${h.unverifiedDropped} dropped for unverifiable quotes, ${h.skipped.length} skipped, ${spend(h.usage, h.elapsedMs)}${h.reason === undefined ? "" : ` (${clean(h.reason)})`}`;
 }
 
 function jevLine(jev: JevEvidence): string {

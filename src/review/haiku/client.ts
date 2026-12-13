@@ -20,6 +20,8 @@ export interface HaikuRequest {
 export interface HaikuReply {
 	findings: HaikuRawFinding[];
 	usage: { inputTokens: number; outputTokens: number; cost?: number };
+	/** The model id the provider reports it ran (an alias resolved), when it reports one. */
+	model?: string;
 	/** Set when the model gave no usable answer (refusal, cut off): the module is skipped, not failed. */
 	skipped?: string;
 }
@@ -29,13 +31,16 @@ export interface HaikuClient {
 }
 
 export class HaikuError extends Error {
-	constructor(message: string) {
+	/** True when retrying any other request cannot work either (missing binary, not logged in). */
+	readonly fatal: boolean;
+	constructor(message: string, fatal = false) {
 		super(message);
 		this.name = "HaikuError";
+		this.fatal = fatal;
 	}
 }
 
-const answerSchema = z.object({
+export const answerSchema = z.object({
 	findings: z.array(
 		z.object({
 			category: z.enum(HAIKU_CATEGORIES),

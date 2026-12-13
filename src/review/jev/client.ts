@@ -38,7 +38,7 @@ const responseSchema = z.object({
 function requestBody(packets: readonly JevPacket[], allowDataCollection: boolean): unknown {
 	const questions: Record<string, unknown> = {};
 	for (const packet of packets) {
-		const set = jevQuestionsFor(packet.kind, packet.preamble, packet.partial);
+		const set = jevQuestionsFor(packet.kind, packet.preamble, packet.partial, packet.subject);
 		if (set === null) continue;
 		const lead = `For the record with id ${JSON.stringify(packet.id)}: `;
 		questions[`${packet.id}__problem`] = {
