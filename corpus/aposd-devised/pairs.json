@@ -1,0 +1,56 @@
+[
+	{
+		"violation": "sm-p10",
+		"clean": "sm-n06",
+		"kind": "shallow-module",
+		"basis": "sm-n06 rationale: contrasts itself with sm-p10 (forwarder over the same Protocol versus a real backend); README exemption policy 2"
+	},
+	{
+		"violation": "sm-p02",
+		"clean": "sm-n11",
+		"kind": "shallow-module",
+		"basis": "README exemption policy 1: plain getter/setter class (sm-p02) versus accessor class whose setters enforce invariants (sm-n11)"
+	},
+	{
+		"violation": "sm-p14",
+		"clean": "sm-n02",
+		"kind": "shallow-module",
+		"basis": "README exemption policy 1: dataclass used as a service wrapper (sm-p14) versus a genuine data record (sm-n02)"
+	},
+	{
+		"violation": "sm-p14",
+		"clean": "sm-n07",
+		"kind": "shallow-module",
+		"basis": "README exemption policy 1: dataclass used as a service wrapper (sm-p14) versus a genuine data record (sm-n07)"
+	},
+	{
+		"violation": "ed-p14",
+		"clean": "ed-n09",
+		"kind": "exception-density",
+		"basis": "ed-p14 rationale: seven same-fallback clauses in a mid-layer function versus the single top-level handler of ed-n09"
+	},
+	{
+		"violation": "ed-p14",
+		"clean": "ed-n10",
+		"kind": "exception-density",
+		"basis": "ed-p14 rationale: seven same-fallback clauses in a mid-layer function versus the single top-level handler of ed-n10"
+	},
+	{
+		"violation": "ed-p15",
+		"clean": "ed-n07",
+		"kind": "exception-density",
+		"basis": "ed-p15 rationale: suppress(Exception) around whole operations versus the narrow suppress(FileNotFoundError) of ed-n07"
+	},
+	{
+		"violation": "ed-p04",
+		"clean": "ed-n13",
+		"kind": "exception-density",
+		"basis": "ed-n13 rationale: raises for situations callers must answer differently, which it contrasts with ed-p04"
+	},
+	{
+		"violation": "ed-p10",
+		"clean": "ed-n13",
+		"kind": "exception-density",
+		"basis": "ed-n13 rationale: raises for situations callers must answer differently, which it contrasts with ed-p10"
+	}
+]
