@@ -154,7 +154,7 @@ export function walkOwn(
 	for (const part of root.children) go(part, root, null);
 }
 
-export function boundNames(nodes: readonly Node[], text: string, into: Set<string>): void {
+function boundNames(nodes: readonly Node[], text: string, into: Set<string>): void {
 	for (const node of nodes) {
 		if (node.name === "VariableName") into.add(slice(text, node));
 		else if (node.name !== "MemberExpression") boundNames(node.children, text, into);

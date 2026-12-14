@@ -214,6 +214,24 @@ describe("aposd pass-through variables a layer converts", () => {
 			]);
 	});
 
+	test("still flags an unpacked or wrapped result that is only handed back", async () => {
+		for (const tail of [
+			["    (value, mask) = read(source)", "    return value"],
+			["    [value, mask] = read(source)", "    return value, mask"],
+			["    value, mask = read(source)", "    return (value, mask)"],
+			["    value = read(source)", "    return (value)"],
+			["    value = read(source)", "    yield value"],
+		])
+			expect(await flagged(["def mid(source):", ...tail])).toEqual(["source"]);
+	});
+
+	test("reads an argument list with a keyword as a use, never as an assignment", async () => {
+		const used = ["    value = read(source)", "    return spare(value, flag=True)"];
+		expect(await flagged(["def mid(source):", ...used])).toEqual([]);
+		const unbound = ["    n = 1", "    spare(n, key=read(source))", "    return n + 1"];
+		expect(await flagged(["def mid(source):", ...unbound])).toEqual(["source"]);
+	});
+
 	test("still confirms a chain when a layer below the root has the parameter unused", async () => {
 		const middle = ["def mid(source):", "    spare(source)", "    return read(source)"];
 		expect(await flagged(middle, ["def spare(source):", "    pass"])).toEqual(["source"]);
