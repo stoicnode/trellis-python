@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -25,6 +25,13 @@ async function runCli(
 	return { code, stdout, stderr };
 }
 
+/** Fail with the child's streams attached, so a flake explains itself instead of `0 !== 1`. */
+function expectOk(run: { code: number; stdout: string; stderr: string }, what: string): void {
+	if (run.code !== 0) {
+		throw new Error(`${what} exited ${run.code}\nstdout: ${run.stdout}\nstderr: ${run.stderr}`);
+	}
+}
+
 describe("trellis report", () => {
 	let repoDir: string;
 	let workDir: string;
@@ -37,6 +44,26 @@ describe("trellis report", () => {
 		dbPath = join(workDir, "trellis.db");
 	});
 
+	// Read-only history with two distinct repos, built once (its own private temp
+	// dirs and DB; nothing shared with the per-test state above), so the filter
+	// test only pays for cheap report reads and genuinely has something to narrow.
+	const multi = { root: "", dbPath: "" };
+	beforeAll(async () => {
+		multi.root = mkdtempSync(join(tmpdir(), "trellis-report-multi-"));
+		multi.dbPath = join(multi.root, "trellis.db");
+		for (const name of ["alpha", "beta"]) {
+			const dir = join(multi.root, name);
+			await seedFixtureRepo(dir, "sloppy");
+			expectOk(
+				await runCli(["audit", dir, "--history", "--db", multi.dbPath, "--quiet"], {
+					TRELLIS_DB: "",
+				}),
+				`audit ${name}`,
+			);
+		}
+	}, 60_000);
+	afterAll(() => rmSync(multi.root, { recursive: true, force: true }));
+
 	afterEach(() => {
 		rmSync(repoDir, { recursive: true, force: true });
 		rmSync(workDir, { recursive: true, force: true });
@@ -44,10 +71,10 @@ describe("trellis report", () => {
 
 	/** Record one audit run of the fixture into the central history. */
 	async function auditRun(): Promise<void> {
-		const { code } = await runCli(["audit", repoDir, "--history", "--db", dbPath, "--quiet"], {
-			TRELLIS_DB: "",
-		});
-		expect(code).toBe(0);
+		expectOk(
+			await runCli(["audit", repoDir, "--history", "--db", dbPath, "--quiet"], { TRELLIS_DB: "" }),
+			"audit --history",
+		);
 	}
 
 	// Each test spawns the CLI 1-3 times (audit runs + report reads); the 20s
@@ -82,19 +109,19 @@ describe("trellis report", () => {
 	}, 20_000);
 
 	test("the --repo filter narrows the dashboard to one identity", async () => {
-		await auditRun();
 		const full = JSON.parse(
-			(await runCli(["report", "--db", dbPath, "--json"], { TRELLIS_DB: "" })).stdout,
+			(await runCli(["report", "--db", multi.dbPath, "--json"], { TRELLIS_DB: "" })).stdout,
 		);
+		expect(full.audits.snapshot).toHaveLength(2);
 		const identity = full.audits.snapshot[0].repo;
-		const { code, stdout } = await runCli(
-			["report", "--repo", identity, "--db", dbPath, "--json"],
-			{ TRELLIS_DB: "" },
-		);
-		expect(code).toBe(0);
-		const report = JSON.parse(stdout);
+		const run = await runCli(["report", "--repo", identity, "--db", multi.dbPath, "--json"], {
+			TRELLIS_DB: "",
+		});
+		expectOk(run, "report --repo");
+		const report = JSON.parse(run.stdout);
 		expect(report.scope.repo).toBe(identity);
 		expect(report.audits.snapshot.map((e: { repo: string }) => e.repo)).toEqual([identity]);
+		expect(report.audits.repos.map((e: { repo: string }) => e.repo)).toEqual([identity]);
 	}, 20_000);
 
 	test("renders the human dashboard with the snapshot table after a run", async () => {

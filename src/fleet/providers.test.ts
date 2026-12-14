@@ -34,6 +34,7 @@ import {
 	seedClonePair,
 	stagedScratchCount,
 	TOOL_AVAILABLE,
+	useIsolatedScratchRoot,
 } from "../audit/provider-fixtures.ts";
 import { loadAuditConfig } from "../config/index.ts";
 import { carriedAnalyses, measurementPayload } from "../contract/index.ts";
@@ -53,6 +54,7 @@ async function seedTarget(dir: string, id: string, yaml?: string): Promise<strin
 }
 
 describe("runFleetTargets (per-target provider scope, real core)", () => {
+	useIsolatedScratchRoot();
 	let dir: string;
 	let targetsFile: string;
 	let dbPath: string;
