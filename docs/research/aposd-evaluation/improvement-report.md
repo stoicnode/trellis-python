@@ -2,7 +2,7 @@
 
 Provenance: labels are model-labelled, not human gold. The first 260 items were labelled by the majority of four Anthropic jurors (Opus, Fable, Sonnet, Haiku; Fleiss kappa 0.50). Liquid d1.3-ultra also labelled them but agreed only weakly (kappa 0.23 against the Anthropic majority, 43% "unsure"), so it was not used to freeze labels. Liquid is also the checker's own decision stage, so its agreement would not have been independent anyway. Two later tune-only expansions (120 and 130 items) were labelled by Opus, Fable and Sonnet (kappa 0.69 and 0.71). Any split among jurors counts as "unsure" and is ignored in scoring.
 
-Tuning used only the 8 non-held-out repositories. Held-out aggregates were printed by the scorer after every iteration, so they are not a pristine final check; no held-out item was ever shown to a designer or implementer.
+Tuning used only the 8 non-held-out repositories. Held-out aggregates were printed by the scorer after every iteration, so they are not a pristine final check; no held-out item was ever shown to a designer or implementer. (Superseded for pass-through-variable and repeated-handler by the 2026-12-13 section below.)
 
 ## Results (flagged TP / FP / FN on labelled items; tune sample grew from 260 to 510 items, so tune rows are not like for like)
 
@@ -25,6 +25,69 @@ The fresh 130-item expansion was drawn after iteration 3 and used by no designer
 
 ## Caveats
 - Exception-density and shallow-module have no "yes" label anywhere. Their drop to near-silence is abstention, not demonstrated precision. Corpus-wide they now flag 7 and 5 units.
-- Held-out precision for pass-through-variable (3 FP) and recall for repeated-handler (0 of 3) did not move; nothing visible on the tuning side explains them.
+- Held-out precision for pass-through-variable (3 FP) and recall for repeated-handler (0 of 3) did not move; nothing visible on the tuning side explains them. (Superseded for pass-through-variable by the 2026-12-13 section below.)
 - Pass-through-method still has about 394 unlabelled corpus flags; its precision rests on samples of 81 plus 41.
 - Not done: the ActRef refactoring-history test, the mechanical injectors, the model-stage harness (PR 3) and extra sources (PR 4).
+
+## 2026-12-13: pass-through-variable, repeated-handler, pass-through-class
+
+Deterministic only, no model calls. The 12 calibration repositories were fetched
+again at their pinned commits, and the baseline table above was reproduced first.
+
+**Held-out is no longer clean for pass-through-variable or repeated-handler.**
+The individual held-out cases were read to find causes. The held-out numbers
+below are a check that the change does what it was meant to, not an independent
+measurement. A clean re-measure needs a fresh labelled draw, which needs model
+jurors and was not run.
+
+### pass-through-variable
+
+Cause of the 3 held-out false positives: the middle function passes the parameter
+to a converter and keeps working with the result (`(arr, mask) = _replace_nan(a, 0)`,
+`dtype = _get_dtype_of(obj)`, two `_read_bytes(fp, ...)` reads). That layer uses
+the value, so it is not a conduit.
+
+Rule: a layer below the root ends the chain when every place it passes the
+parameter is a plain (non-method) call that takes it as the first argument, takes
+no other parameter of the layer, and binds a result that the layer's own body
+reads for something other than returning it.
+
+| Sample | Before (TP / FP / FN) | After |
+|---|---|---|
+| Tune, 510 items (v3) | 90 / 0 / 4 | 90 / 0 / 4 |
+| Tune, fresh 130 expansion (v4) | 44 / 0 / 3 | 44 / 0 / 3 |
+| Held-out | 4 / 3 / 1 | 4 / 0 / 1 |
+
+Corpus flags went from 191 to 187, counting test files (186 to 183 in the
+scorer's production-only count): 6 removed (the 3 above, two twins of them in
+the same files, one in a test file) and 2 added in SQLAlchemy, where a
+`set(states)` that used to leave a chain unconfirmed now counts as a use. The 2
+added flags are unlabelled.
+
+The conditions were chosen against the labelled data. Simpler versions removed
+the false positives but also removed true positives (between 3 and 66 tune
+items), and excluding reads inside nested functions keeps one tune item
+(`make_attrgetter`). Treat the rule as fitted.
+
+One check on code it was not built on: on the Python 3.15 standard library
+(tests excluded) it removed 9 of 113 flags and added none. The seven distinct
+middle functions behind those 9 all convert the value and then use it. This was
+read by the author of the rule, not labelled independently.
+
+### repeated-handler: no change
+
+Held-out recall stays 0 of 3. All three are pairs, and the threshold is 3
+functions. A rule that flags pairs whose handler has two or more statements was
+tried: it finds 1 of the 3, adds 3 other flags (2 in tests), and matches no
+labelled tune pair either way, so there is no precision evidence for it. The
+other two held-out pairs are single statements, the same shape as tune pairs
+labelled "no". The hard-negative and devised corpora contain no handler cases and
+say nothing about this rule.
+
+### pass-through-class: no change, not measurable on held-out
+
+All 8 held-out labels are "no". Across the 4 held-out repositories only 3 classes
+have 2 forwarders to one delegate (1 in production code, `click` `Context`, 2 of
+26 public methods) and 9 have 1. The held-out set has no positive case to find,
+so it cannot tell a detector gap from an absence of the pattern. The threshold
+was not lowered.

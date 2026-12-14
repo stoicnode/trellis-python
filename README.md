@@ -106,7 +106,7 @@ hotspot. Anonymous or duplicate identities remain conservative new/resolved
 pairs. The current analyzer emits schema 1.5.0 and uses bounded suffix-array
 duplication analysis. Historical reports remain readable; crossing an analyzer
 or scoring-semantic transition requires a fresh baseline. The scoring contract
-is 0.9.0-provisional: cycle scoring uses the production-induced graph in both
+is 0.10.0-provisional: cycle scoring uses the production-induced graph in both
 languages; workspace-wide cycles remain separate evidence. Python cycle scores
 cover declared source targets, while runtime-selected and absent-target imports
 remain located evidence. Formula weights

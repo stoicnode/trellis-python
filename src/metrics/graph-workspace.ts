@@ -22,7 +22,9 @@
  * build outputs surface as documented `unresolved` (`no-target`) edges.
  */
 
-import type { UnresolvedReason } from "./graph-types.ts";
+import { relative } from "node:path";
+import type ts from "typescript";
+import type { EdgeResolution, UnresolvedReason } from "./graph-types.ts";
 
 /** Built-in conditions tried after a governing tsconfig's custom conditions. */
 const EXPORTS_CONDITIONS = ["import", "require", "default", "types"] as const;
@@ -127,4 +129,99 @@ export function manifestCandidates(manifest: Record<string, unknown>, subpath: s
 		(field): field is string => typeof field === "string",
 	);
 	return candidates.length > 0 ? candidates : ["index"];
+}
+
+/** Output directory names that conventionally hold build output. */
+const OUTPUT_DIRS = new Set([
+	"dist",
+	"build",
+	"lib",
+	"out",
+	"esm",
+	"cjs",
+	"es",
+	"types",
+	"typings",
+]);
+
+/** Emitted extensions mapping back to a source module (`.d.ts` before `.ts`). */
+const EMITTED_EXTENSION = /\.(?:d\.)?(?:[mc]?js|[mc]?ts|jsx|tsx)$/;
+
+/** Where a package's tsconfig maps source to output, relative to the package root. */
+export interface OutputMapping {
+	outDir?: string;
+	rootDir?: string;
+}
+
+/** Strip a leading `./` and trailing slashes from a tsconfig directory. */
+function normalizeDir(dir: string | undefined): string | undefined {
+	return dir === undefined ? undefined : dir.replace(/^\.\/?/, "").replace(/\/+$/, "");
+}
+
+/** Join directory parts, treating an undefined or empty directory as the package root. */
+function joinDir(dir: string | undefined, rest: string): string {
+	return dir === undefined || dir === "" ? rest : `${dir}/${rest}`;
+}
+
+/**
+ * Deterministic source candidates (extensionless, package-root-relative) for a
+ * declared entry that names absent build output: the tsconfig `outDir` →
+ * `rootDir` mapping first, then conventional output directories (`dist/`, `lib/`, …)
+ * mapped to `src/` or the package root.
+ */
+export function sourceFallbackCandidates(declared: string, mapping: OutputMapping): string[] {
+	const base = declared.replace(/^\.\//, "").replace(EMITTED_EXTENSION, "");
+	if (base === "" || base.startsWith("../")) return [];
+	const out: string[] = [];
+	const add = (path: string): void => {
+		const cleaned = path.replace(/^\/+|\/+$/g, "");
+		const value = cleaned === "" ? "index" : cleaned;
+		if (!out.includes(value)) out.push(value);
+	};
+	const outDir = normalizeDir(mapping.outDir);
+	const rootDir = normalizeDir(mapping.rootDir);
+	if (outDir !== undefined && outDir !== "" && (base === outDir || base.startsWith(`${outDir}/`))) {
+		const rest = base.slice(outDir.length + 1);
+		add(joinDir(rootDir, rest));
+		add(`src/${rest}`);
+		add(rest);
+	}
+	const segments = base.split("/");
+	let start = 0;
+	while (start < segments.length && OUTPUT_DIRS.has(segments[start] ?? "")) start++;
+	const rest = segments.slice(start).join("/");
+	if (start > 0) {
+		if (rootDir !== undefined && rootDir !== "") add(`${rootDir}/${rest}`);
+		add(`src/${rest}`);
+		add(rest);
+	}
+	return out;
+}
+
+/** The package's own `outDir`/`rootDir` mapping, relative to the package root (SPEC §5.4). */
+export function packageOutputMapping(pkgAbs: string, options: ts.CompilerOptions): OutputMapping {
+	const rel = (dir: string | undefined): string | undefined =>
+		dir === undefined ? undefined : relative(pkgAbs, dir).replace(/\\/g, "/");
+	return {
+		...(options.outDir === undefined ? {} : { outDir: rel(options.outDir) }),
+		...(options.rootDir === undefined ? {} : { rootDir: rel(options.rootDir) }),
+	};
+}
+
+/** First declared entry whose source-mapped candidates resolve; records the declared entry. */
+export function findSourceFallback(
+	declared: readonly string[],
+	mapping: OutputMapping,
+	pkgPath: string,
+	attempt: (candidate: string) => EdgeResolution | null,
+): EdgeResolution | null {
+	for (const entry of declared) {
+		for (const candidate of sourceFallbackCandidates(entry, mapping)) {
+			const classified = attempt(candidate);
+			if (classified?.status === "local" || classified?.status === "out-of-scope") {
+				return { ...classified, sourceFallback: { declared: entry, packagePath: pkgPath } };
+			}
+		}
+	}
+	return null;
 }

@@ -43,14 +43,19 @@ import type { Completeness, Finding, MetricValue, Range, SourceSet } from "../co
 import type { ImportSiteKind } from "../syntax/import-sites.ts";
 
 /** The versioned graph policy (SPEC §5.4 "fixed by the (versioned) graph policy"). */
-export const GRAPH_POLICY_VERSION = "1.5.0";
+export const GRAPH_POLICY_VERSION = "1.6.0";
 
 export const GRAPH_POLICY = {
 	version: GRAPH_POLICY_VERSION,
 	/** Type-only edges keep their identity and are never merged with runtime edges. */
 	typeOnlyEdges: "retained-distinct",
-	/** Binding-confirmed literal dynamic imports become edges; variable targets stay unresolved. */
+	/**
+	 * Binding-confirmed literal dynamic imports become edges; variable targets stay
+	 * located but are unresolvable by design and never block cycle scoring.
+	 */
 	dynamicImports: "literal-only",
+	/** Workspace entries naming absent build output fall back to source and record the fallback. */
+	workspaceEntryFallback: "declared-then-source",
 	/** Python cycle scoring covers declared source targets, not runtime-selected or absent modules. */
 	pythonCycleScope: "declared-source-targets",
 	/** Scored cycles use only production nodes and edges between them. */
@@ -79,21 +84,36 @@ export type UnresolvedReason =
 	| "exports-encapsulation"
 	/** The `exports` shape exceeds the documented supported subset. */
 	| "unsupported-exports"
-	/** `import(expr)` where `expr` is not a string literal. */
+	/**
+	 * `import(expr)` where `expr` is not a string literal. Unresolvable by design:
+	 * located, counted, and unscored — it never makes the graph incomplete.
+	 */
 	| "non-literal-dynamic"
 	/** More than one discovered Python module owns the requested name. */
 	| "ambiguous";
 
+/** Evidence that a workspace entry was resolved through its source instead of absent build output. */
+export interface SourceFallback {
+	/** The manifest entry as declared (e.g. `./dist/index.js`). */
+	declared: string;
+	/** Repo-relative path of the workspace package. */
+	packagePath: string;
+}
+
 /** What one import specifier resolved to. */
 export type EdgeResolution =
-	/** Resolved to a file in the audited inventory (an intra-workspace graph edge). */
-	| { status: "local"; target: string }
+	/**
+	 * Resolved to a file in the audited inventory (an intra-workspace graph edge).
+	 * `sourceFallback` records that a workspace package's declared entry named an
+	 * absent build output and the edge was mapped to this source file instead.
+	 */
+	| { status: "local"; target: string; sourceFallback?: SourceFallback }
 	/**
 	 * Resolved to a real file outside the classified scope (excluded build
 	 * output, a non-TS sibling, an ignored dependency dir). Recorded with its
 	 * repo-relative target; never a graph node.
 	 */
-	| { status: "out-of-scope"; target: string }
+	| { status: "out-of-scope"; target: string; sourceFallback?: SourceFallback }
 	/** A bare specifier naming a package outside the local workspace (never resolved into). */
 	| { status: "external"; packageName: string }
 	/** Local intent that failed to resolve (see {@link UnresolvedReason}). */
@@ -115,15 +135,20 @@ export interface GraphEdge {
 	resolution: EdgeResolution;
 }
 
-/** Unknown edges that can still conceal a declared local cycle in the measured source inventory. */
+/** Edges no static analysis can resolve: a non-literal `import(expr)` in any language. */
+export function isUnresolvableByDesign(edge: GraphEdge): boolean {
+	return (
+		edge.resolution.status === "unresolved" && edge.resolution.reason === "non-literal-dynamic"
+	);
+}
+
+/**
+ * Unknown edges that can still conceal a declared local cycle in the measured source inventory.
+ * Unresolvable-by-design edges never block; Python also tolerates absent (`no-target`) modules.
+ */
 export function blocksCycleScore(edge: GraphEdge): boolean {
-	if (edge.resolution.status !== "unresolved") return false;
-	if (
-		edge.from.endsWith(".py") &&
-		(edge.resolution.reason === "non-literal-dynamic" || edge.resolution.reason === "no-target")
-	)
-		return false;
-	return true;
+	if (edge.resolution.status !== "unresolved" || isUnresolvableByDesign(edge)) return false;
+	return !(edge.from.endsWith(".py") && edge.resolution.reason === "no-target");
 }
 
 /** Every classified file is a node, in the syntax inventory's (sorted) order. */

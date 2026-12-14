@@ -1,5 +1,6 @@
 /** Parameter-use classification, raised exceptions and except handlers from the Lezer tree. */
 import type { Range } from "../contract/index.ts";
+import { consumedCalls } from "./aposd-conversions.ts";
 import type { HandlerFact, ParamFact, ParamUse } from "./aposd-fact-types.ts";
 import { calleeOf, singleCall } from "./aposd-forward.ts";
 import { countCalls, handlerExtras, LOG_METHODS, normalizedKey } from "./aposd-handler-facts.ts";
@@ -32,9 +33,9 @@ function recordUse(
 	parent: Node,
 	grand: Node | null,
 	nested: boolean,
-	text: string,
-	receiver: string | null,
+	context: UseContext,
 ): void {
+	const { text, receiver, params, consumed } = context;
 	const isKeywordName =
 		parent.name === "ArgList" &&
 		parent.children[parent.children.indexOf(node) + 1]?.name === "AssignOp";
@@ -53,11 +54,34 @@ function recordUse(
 		return;
 	}
 	const callee = calleeOf(grand, text, receiver);
+	const converts =
+		callee.kind === "name" &&
+		entry.kind === "positional" &&
+		entry.index === 0 &&
+		consumed.has(grand) &&
+		!mentions(parent, params, use.param, text);
 	if (entry.kind === "positional" && entry.index !== null)
-		use.passes.push({ callee, arg: { kind: "positional", index: entry.index } });
+		use.passes.push({ callee, arg: { kind: "positional", index: entry.index }, converts });
 	else if (entry.kind === "keyword" && entry.name !== null)
-		use.passes.push({ callee, arg: { kind: "keyword", name: entry.name } });
-	else use.passes.push({ callee, arg: { kind: "star" } });
+		use.passes.push({ callee, arg: { kind: "keyword", name: entry.name }, converts });
+	else use.passes.push({ callee, arg: { kind: "star" }, converts });
+}
+
+/** Whether an argument list reads any of `params` other than `except`; keyword names are not reads. */
+function mentions(node: Node, params: ReadonlySet<string>, except: string, text: string): boolean {
+	return node.children.some((child, at) => {
+		if (node.name === "ArgList" && node.children[at + 1]?.name === "AssignOp") return false;
+		if (child.name !== "VariableName") return mentions(child, params, except, text);
+		const name = slice(text, child);
+		return name !== except && params.has(name);
+	});
+}
+
+interface UseContext {
+	text: string;
+	receiver: string | null;
+	params: ReadonlySet<string>;
+	consumed: ReadonlySet<Node>;
 }
 
 /** How each parameter is used: passed to a call, or read in any other way. */
@@ -70,9 +94,15 @@ export function paramUses(
 	const uses = new Map<string, ParamUse>(
 		params.map((param) => [param.name, { param: param.name, otherUses: 0, passes: [] }]),
 	);
+	const context: UseContext = {
+		text,
+		receiver,
+		params: new Set(uses.keys()),
+		consumed: consumedCalls(body, text),
+	};
 	const go = (node: Node, parent: Node, grand: Node | null, nested: boolean): void => {
 		const use = node.name === "VariableName" ? uses.get(slice(text, node)) : undefined;
-		if (use !== undefined) recordUse(use, node, parent, grand, nested, text, receiver);
+		if (use !== undefined) recordUse(use, node, parent, grand, nested, context);
 		const inner = nested || NESTED_SCOPES(node.name);
 		for (const part of node.children) go(part, node, parent, inner);
 	};

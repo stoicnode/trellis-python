@@ -18,6 +18,7 @@ import {
 	stagedScratchCount,
 	TINY_FN,
 	TOOL_AVAILABLE,
+	useIsolatedScratchRoot,
 } from "./provider-fixtures.ts";
 import {
 	type ProviderAnalysisPlanEntry,
@@ -34,6 +35,8 @@ import {
  * live in `provider-policy.test.ts`; shared fixtures in
  * `provider-fixtures.ts`.
  */
+
+useIsolatedScratchRoot();
 
 let repo: string;
 

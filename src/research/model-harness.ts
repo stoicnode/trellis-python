@@ -10,7 +10,13 @@ import type { JevPacket, Span } from "../review/jev/packet.ts";
 
 export const HARNESS_KINDS = ["shallow-module", "exception-density"] as const;
 export type HarnessKind = (typeof HARNESS_KINDS)[number];
-export type ItemSource = "devised" | "real" | "routed-real" | "injected" | "extra";
+export type ItemSource =
+	| "devised"
+	| "real"
+	| "routed-real"
+	| "injected"
+	| "extra"
+	| "real-contrast";
 export type Triage = "flag" | "needs-model" | "exempt";
 export type Verdict = "supports" | "contradicts" | "uncertain";
 export type Arm = "triage" | "force-all";
@@ -23,7 +29,7 @@ export type View = "whole" | "partial";
 export const itemMetaSchema = z.strictObject({
 	id: z.string().min(1),
 	kind: z.enum(HARNESS_KINDS),
-	source: z.enum(["devised", "real", "routed-real", "injected", "extra"]),
+	source: z.enum(["devised", "real", "routed-real", "injected", "extra", "real-contrast"]),
 	label: z.enum(["yes", "no"]).nullable(),
 	pairId: z.string().optional(),
 	pairRole: z.enum(["violation", "clean"]).optional(),
@@ -82,6 +88,10 @@ export const pairSchema = z.strictObject({
 	basis: z.string().optional(),
 	/** The two packets show different shares of their units, so a difference may be shape. */
 	shapeConfounded: z.boolean().optional(),
+	/** Contrasts sharing a cluster (a repository and file) are one independent contrast. */
+	cluster: z.string().optional(),
+	/** Contrasts whose clean sides are one tip location (a repository and file) are not independent. */
+	cleanCluster: z.string().optional(),
 });
 export type Pair = z.infer<typeof pairSchema>;
 

@@ -51,6 +51,8 @@ describe("claude environment", () => {
 		const env = cliEnv({
 			PATH: "/bin",
 			HOME: "/h",
+			USER: "u1",
+			LOGNAME: "u1",
 			HTTPS_PROXY: "http://p",
 			NO_PROXY: "x",
 			NODE_EXTRA_CA_CERTS: "/ca",
@@ -66,6 +68,8 @@ describe("claude environment", () => {
 		expect(env).toEqual({
 			PATH: "/bin",
 			HOME: "/h",
+			USER: "u1",
+			LOGNAME: "u1",
 			HTTPS_PROXY: "http://p",
 			NO_PROXY: "x",
 			NODE_EXTRA_CA_CERTS: "/ca",

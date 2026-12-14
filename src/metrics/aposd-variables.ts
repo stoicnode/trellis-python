@@ -57,6 +57,15 @@ function isPure(fn: CallableFact, param: string): boolean {
 	return use !== undefined && use.otherUses === 0 && use.passes.length > 0;
 }
 
+/**
+ * A layer below the root that converts the parameter and works with the result has a use for it,
+ * so the chain ends there. The root is where the value enters the chain and is not judged this way.
+ */
+function converts(fn: CallableFact, param: string): boolean {
+	const use = fn.paramUses.find((candidate) => candidate.param === param);
+	return isPure(fn, param) && use?.passes.every((site) => site.converts) === true;
+}
+
 /** Mutual recursion defeats caching, so each root gets a bounded number of search steps. */
 const SEARCH_BUDGET = 2000;
 
@@ -115,8 +124,10 @@ function explore(file: AposdFile, hop: Hop, search: Search): Best {
 	const use = hop.fn.paramUses.find((candidate) => candidate.param === hop.param);
 	if (use === undefined) return { used: null, deepest: null, unresolvedHops: 0, cuts: new Set() };
 	if (stack.has(key)) return { used: null, deepest: null, unresolvedHops: 0, cuts: new Set([key]) };
-	if (!isPure(hop.fn, hop.param)) {
-		const read = use.otherUses > 0 ? [hop] : null;
+	// An empty stack means this hop is the root of the search.
+	const converting = stack.size > 0 && converts(hop.fn, hop.param);
+	if (!isPure(hop.fn, hop.param) || converting) {
+		const read = use.otherUses > 0 || converting ? [hop] : null;
 		return { used: read, deepest: read, unresolvedHops: 0, cuts: new Set() };
 	}
 	search.steps += 1;

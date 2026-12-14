@@ -44,6 +44,18 @@ export function components(pairs: readonly Pair[]): Map<string, string> {
 		return root;
 	};
 	for (const pair of pairs) parent.set(find(pair.violation), find(pair.clean));
+	// Contrasts of one cluster (the same violation file, or the same clean tip location) are not
+	// independent of each other.
+	for (const field of ["cluster", "cleanCluster"] as const) {
+		const first = new Map<string, string>();
+		for (const pair of pairs) {
+			const key = pair[field];
+			if (key === undefined) continue;
+			const head = first.get(key);
+			if (head === undefined) first.set(key, pair.violation);
+			else parent.set(find(pair.violation), find(head));
+		}
+	}
 	return new Map([...parent.keys()].map((id) => [id, find(id)]));
 }
 

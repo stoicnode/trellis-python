@@ -9,6 +9,22 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 
 ## [Unreleased]
 
+### Fixed
+- A non-literal `import(expr)` is now unresolvable-by-design evidence: still a located `graph.unresolved-import` finding, but it no longer marks the dependency graph or cycle metrics incomplete or withholds the cycle score (trellis-42ad). Graph policy 1.6.0, scoring 0.10.0-provisional; older baselines need a fresh comparison.
+- Workspace packages whose declared entry names absent build output now fall back deterministically to source (tsconfig `outDir`/`rootDir`, then `dist/`/`lib/`/... to `src/`) only when the entry was selected but its output is absent; null exclusions and condition mismatches stay unresolved, recording `sourceFallback` evidence (trellis-a98b).
+- coverage-budget and file-size-budget safeguards follow CI command, package script, then local script file and report `structurally-wired` when that file names the budget (trellis-b412).
+- Native duplication token stream is `token-stream: v2`: JSDoc and empty `SyntaxList` nodes no longer enter the stream; pre-v2 artifacts compare as noncomparable (trellis-57aa).
+- Provider tests use a private scratch root; `trellis report --repo` test seeds two repos and asserts real narrowing (trellis-3dfe, trellis-87d9).
+- The auto-merge workflow job is skipped when `AUTO_MERGE_APP_ID` is unset (trellis-0ee4).
+- `package.json` `bin` and `repository.url` are npm-canonical so `npm publish` no longer cleans them; package smoke guards bin path and shebang (trellis-689e).
+- The Claude CLI provider's environment allow-list now includes `USER` and `LOGNAME`; without them the CLI cannot find its macOS Keychain login and every call failed as `auth`.
+
+### Changed
+- APOSD `pass-through-variable` no longer flags a chain through a layer that converts the parameter and works with the result. With `aposd.enabled`, findings change (the calibration corpus loses 6 flags and gains 2) and the analysis identity gains `pass-through-variable: v2`, so older reports compare as noncomparable. Held-out numbers for this rule are no longer independent.
+- Added a native audit memory profile with retention proposals in `docs/research/native-audit-memory.md` (trellis-92b4). No behavior change.
+- Migrated to js-yaml 5.6 through a shared `parseYaml` helper (empty documents stay `undefined`); YAML uses the 1.2 core schema plus `<<` merge keys (timestamps load as strings; `!!binary`/`!!omap` are no longer accepted) (trellis-06cd).
+- Added `docs/research/typescript-7-migration.md`; runtime `typescript` stays pinned at 6.0.3 (trellis-ea21).
+
 ### Added
 
 - Commit categoriser rule gaps closed after the first ActRef diff-read (research only): commented-out code is a removal; a renamed callee no longer hides a pass-through finding (matched by structure); added behaviour is not depth (shallow-module needs a shrunk interface or absorbed additions, density needs fewer handlers); deleted handler functions need rewired callers or an absorbing file. `--actref-only` skips the survival repositories, the ActRef reader accepts the real CSV (`sha, refactoring_type, url, match_type`, TP/FN labels only) and the report counts skipped ActRef commits by reason.

@@ -177,11 +177,27 @@ function normalizeKind(kind: ts.SyntaxKind): ts.SyntaxKind {
  * Collect the normalized token stream of one parsed file. Iterative (an
  * explicit stack, so pathologically deep ASTs cannot overflow the call
  * stack); leaf tokens are visited in document order. The end-of-file token
- * is dropped so file-final clones are not artificially extended.
+ * is dropped so file-final clones are not artificially extended. Trivia never
+ * enters the stream (SPEC §5.3): JSDoc comment subtrees are skipped and empty
+ * `SyntaxList` containers (`()`, `{}`) are not tokens (token-stream `v2`,
+ * trellis-57aa; `v1` counted both).
  */
 export interface TokenCollectionWork extends SyntaxWork {
 	/** Check the shared token ceiling and reserve kind, location and context slots before append. */
 	token(): void;
+}
+
+/**
+ * True for a childless node that is a real source token: not the end-of-file
+ * marker and not an empty `SyntaxList`, a synthetic AST container.
+ */
+function isSourceToken(node: ts.Node): boolean {
+	return node.kind !== ts.SyntaxKind.EndOfFileToken && node.kind !== ts.SyntaxKind.SyntaxList;
+}
+
+/** JSDoc comment subtrees are trivia (SPEC §5.3) and are never walked. */
+function isTokenSubtree(node: ts.Node | undefined): node is ts.Node {
+	return node !== undefined && !ts.isJSDoc(node);
 }
 
 function collectTokens(file: FileSyntax, work: TokenCollectionWork): TokenStream {
@@ -225,7 +241,7 @@ function collectTokens(file: FileSyntax, work: TokenCollectionWork): TokenStream
 		if (node === undefined) continue;
 		const children = node.getChildren(sourceFile);
 		if (children.length === 0) {
-			if (node.kind === ts.SyntaxKind.EndOfFileToken) continue;
+			if (!isSourceToken(node)) continue;
 			work.token();
 			work.charge(2 + 2 * Math.ceil(Math.log2(file.lines.total + 1)));
 			kinds.push(normalizeKind(node.kind));
@@ -240,7 +256,7 @@ function collectTokens(file: FileSyntax, work: TokenCollectionWork): TokenStream
 		for (let index = children.length - 1; index >= 0; index -= 1) {
 			work.charge();
 			const child = children[index];
-			if (child !== undefined) {
+			if (isTokenSubtree(child)) {
 				work.reserve(2);
 				stack.push(child);
 			}

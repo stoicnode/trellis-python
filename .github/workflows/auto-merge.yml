@@ -34,7 +34,12 @@ permissions:
 jobs:
   enable-auto-merge:
     runs-on: ubuntu-latest
+    # Skip (rather than fail red at actions/create-github-app-token) when the
+    # GitHub App is not configured for this repository: AUTO_MERGE_APP_ID unset
+    # or empty means auto-merge is intentionally off and PRs are merged
+    # manually. When the variable is set, behavior is unchanged. (trellis-0ee4)
     if: >-
+      vars.AUTO_MERGE_APP_ID != '' &&
       !github.event.pull_request.draft &&
       (github.event.pull_request.user.login == github.repository_owner ||
        (vars.AUTO_MERGE_BOT_LOGIN != '' &&

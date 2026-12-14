@@ -26,6 +26,8 @@ export function runAposdAnalysis(
 		// A shallow or missing history reads differently from a full one: deltas across them are not comparable.
 		"history-state": extras.history?.state ?? "not-read",
 		thresholds: JSON.stringify([APOSD_THRESHOLDS, HISTORY_THRESHOLDS]),
+		// Raised when the same source and thresholds can yield different findings.
+		"pass-through-variable": "v2",
 	};
 	return {
 		product,

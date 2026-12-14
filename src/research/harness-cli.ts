@@ -6,6 +6,7 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { z } from "zod";
+import { loadContrasts } from "./contrast-items.ts";
 import {
 	assertOutsideRepo,
 	defaultEnv,
@@ -73,6 +74,14 @@ async function loadItems(args: HarnessArgs, env: HarnessEnv): Promise<Loaded> {
 				manifestPath,
 			}),
 		);
+	if (args.source.includes("real-contrast"))
+		add(
+			await loadContrasts(need(args.contrasts, "--contrasts", "real-contrast"), {
+				...(args.preparedRoot === undefined ? {} : { preparedRoot: resolve(args.preparedRoot) }),
+				...(args.latestRoot === undefined ? {} : { latestRoot: resolve(args.latestRoot) }),
+				...(args.fixesRoot === undefined ? {} : { fixesRoot: resolve(args.fixesRoot) }),
+			}),
+		);
 	return loaded;
 }
 
@@ -136,6 +145,10 @@ function notesOf(loaded: Loaded, args: HarnessArgs): string[] {
 	if (unsure > 0 || unlocatable > 0)
 		notes.push(
 			`left out: ${unsure} labelled unsure, ${unlocatable} unlocatable in the prepared sources`,
+		);
+	if (args.source.includes("real-contrast"))
+		notes.push(
+			"real-contrast pairs are model-labelled by a blind jury (never gold); read them beside the injected pairs, not instead of them",
 		);
 	if (args.source.includes("routed-real"))
 		notes.push("routed-real is reported on its own rows and is not part of the `all` rollups");

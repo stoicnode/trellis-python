@@ -29,7 +29,15 @@
  *    `types`, then `index` at the package
  *    root. A package **with** an `exports` map encapsulates: a subpath with
  *    no matching entry is `unresolved` (`exports-encapsulation`), not a file
- *    probe. Each candidate then resolves like a relative specifier.
+ *    probe. Each candidate then resolves like a relative specifier. When no
+ *    declared entry resolves to a file (unbuilt `dist/` output — trellis never
+ *    builds), resolution falls back deterministically to source: every declared
+ *    target (any condition, `source`/`development`/`types` first, plus
+ *    `module`/`source` fields) maps through the package tsconfig's
+ *    `outDir`→`rootDir`, then conventional output directories
+ *    (`dist/`, `lib/`, …) →`src/` or the package root, with extensions and
+ *    `index` resolved as for relative specifiers. The edge records
+ *    `sourceFallback` (the declared entry) as evidence.
  * 4. **External** — anything else (including `node:` builtins) is an
  *    `external` edge recorded by package name, never resolved into.
  *
@@ -50,7 +58,13 @@ import type { SourceInventory } from "../discovery/index.ts";
 import type { ImportSite } from "../syntax/import-sites.ts";
 import { resolveAsset } from "./graph-assets.ts";
 import type { EdgeResolution, GraphConfig } from "./graph-types.ts";
-import { exportsCandidates, manifestCandidates, wildcardMatch } from "./graph-workspace.ts";
+import {
+	exportsCandidates,
+	findSourceFallback,
+	manifestCandidates,
+	packageOutputMapping,
+	wildcardMatch,
+} from "./graph-workspace.ts";
 
 /** Options used when no tsconfig governs a file (and the base for alias lookup). */
 const DEFAULT_OPTIONS: ts.CompilerOptions = {
@@ -239,6 +253,28 @@ function resolvePackageCandidate(
 	return resolveModule(state, `./${cleaned}`, join(state.root, pkgPath, "package.json"), options);
 }
 
+/**
+ * Source fallback for a workspace entry whose declared file is absent (unbuilt
+ * clone; SPEC §5.4). Reads local files only.
+ */
+function resolveSourceFallback(
+	state: ResolverState,
+	pkgPath: string,
+	declared: readonly string[],
+	options: ts.CompilerOptions,
+): EdgeResolution | null {
+	const pkgAbs = join(state.root, pkgPath);
+	return findSourceFallback(
+		declared,
+		packageOutputMapping(pkgAbs, governingOptions(state, join(pkgAbs, "package.json"))),
+		pkgPath,
+		(candidate) => {
+			const resolved = resolvePackageCandidate(state, pkgPath, candidate, options);
+			return resolved === null ? null : classifyTarget(state, resolved);
+		},
+	);
+}
+
 /** Resolve a bare specifier against the workspace package `pkgPath` (exports/main/types/index). */
 function resolveWorkspacePackage(
 	state: ResolverState,
@@ -247,10 +283,13 @@ function resolveWorkspacePackage(
 	options: ts.CompilerOptions,
 ): EdgeResolution {
 	const manifest = packageManifest(state, pkgPath);
+	const conditions = options.customConditions ?? [];
 	let candidates: string[];
+	let declared: string[];
 	if (manifest.exports !== undefined) {
-		const looked = exportsCandidates(manifest.exports, subpath, options.customConditions ?? []);
+		const looked = exportsCandidates(manifest.exports, subpath, conditions);
 		if ("failure" in looked) {
+			// No fallback here: a null exclusion, condition mismatch or encapsulation failure is not absent build output.
 			return {
 				status: "unresolved",
 				reason: looked.failure,
@@ -258,13 +297,18 @@ function resolveWorkspacePackage(
 			};
 		}
 		candidates = looked.candidates;
+		declared = candidates;
 	} else {
 		candidates = manifestCandidates(manifest, subpath);
+		const extra = (subpath === "" ? ["source", "module"] : []).map((field) => manifest[field]);
+		declared = [...candidates, ...extra.filter((value) => typeof value === "string")];
 	}
 	for (const candidate of candidates) {
 		const resolved = resolvePackageCandidate(state, pkgPath, candidate, options);
 		if (resolved !== null) return classifyTarget(state, resolved);
 	}
+	const fallback = resolveSourceFallback(state, pkgPath, declared, options);
+	if (fallback !== null) return fallback;
 	return {
 		status: "unresolved",
 		reason: "no-target",

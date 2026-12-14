@@ -69,6 +69,9 @@ function headerLines(metrics: Metrics, header: string, notes: readonly string[])
 	];
 }
 
+const gateLine = (population: string) => (row: ReturnType<typeof shipGate>[number]) =>
+	`- ${row.kind} (${population}): **${row.verdict}**${row.reasons.length === 0 ? "" : ` (${row.reasons.join("; ")})`}`;
+
 /** A direction is on contrasts, not independent labelled pairs: see the doc for what each shows. */
 export function markdownSummary(
 	metrics: Metrics,
@@ -78,16 +81,17 @@ export function markdownSummary(
 ): string {
 	const { groups } = metrics;
 	const gate = shipGate(metrics);
+	const realOnly = metrics.groups.some((g) => g.source === "real-contrast")
+		? shipGate(metrics, "real-contrast")
+		: [];
 	const lines = [
 		...headerLines(metrics, header, notes),
 		"",
 		"## Ship gate (computed, not applied)",
 		`Jev stays for a kind only if, on routed items of a preamble-off force-all Jev record with no failure or cap stop and at least ${SHIP_GATE.minIndependentPairs} independent routed contrasts, direction is right on >= ${pct(SHIP_GATE.pairsRight)} (a right needs a mean problem gap of ${metrics.minDelta} or a verdict difference), stability >= ${pct(SHIP_GATE.unanimous)} at k/k and unsure <= ${pct(SHIP_GATE.unsure)}. Otherwise the ask-jev rows revert to non-blocking. Never the Jev verdict for a claude-cli or triage-arm record.`,
 		"",
-		...gate.map(
-			(row) =>
-				`- ${row.kind}: **${row.verdict}**${row.reasons.length === 0 ? "" : ` (${row.reasons.join("; ")})`}`,
-		),
+		...gate.map(gateLine("pooled")),
+		...realOnly.map(gateLine("real-contrast only")),
 		...agreement.map(
 			(a) =>
 				`- preamble check ${a.kind}: off ${pct(a.off)} vs on ${pct(a.on)} right: ${a.agree ? "agree" : "DISAGREE"}`,

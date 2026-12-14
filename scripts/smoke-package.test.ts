@@ -17,15 +17,40 @@ describe("smokePackage", () => {
 });
 
 describe("verifyPackedMetadata", () => {
+	test("rejects a non-canonical or shebang-less bin that npm would clean or drop", () => {
+		const dir = mkdtempSync(join(tmpdir(), "trellis-smoke-bin-"));
+		try {
+			mkdirSync(join(dir, "src/cli"), { recursive: true });
+			writeFileSync(join(dir, "src/cli/main.ts"), "#!/usr/bin/env bun\n");
+			writeFileSync(
+				join(dir, "package.json"),
+				JSON.stringify({ bin: { trellis: "./src/cli/main.ts" }, dependencies: {} }),
+			);
+			expect(() => verifyPackedMetadata(dir)).toThrow(/without "\.\/"/);
+			writeFileSync(join(dir, "src/cli/main.ts"), "// no shebang\n");
+			writeFileSync(
+				join(dir, "package.json"),
+				JSON.stringify({ bin: { trellis: "src/cli/main.ts" }, dependencies: {} }),
+			);
+			expect(() => verifyPackedMetadata(dir)).toThrow(/shebang/);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	test("the repository's own bin is already in npm's canonical form", () => {
+		expect(() => verifyPackedMetadata(REPO_ROOT)).not.toThrow();
+	});
+
 	test("accepts a package with the bin entry and analyzer dependencies", () => {
 		const dir = mkdtempSync(join(tmpdir(), "trellis-smoke-meta-"));
 		try {
 			mkdirSync(join(dir, "src/cli"), { recursive: true });
-			writeFileSync(join(dir, "src/cli/main.ts"), "// bin\n");
+			writeFileSync(join(dir, "src/cli/main.ts"), "#!/usr/bin/env bun\n");
 			writeFileSync(
 				join(dir, "package.json"),
 				JSON.stringify({
-					bin: { trellis: "./src/cli/main.ts" },
+					bin: { trellis: "src/cli/main.ts" },
 					dependencies: { commander: "1", "js-yaml": "1", typescript: "1", zod: "1" },
 				}),
 			);
@@ -40,7 +65,7 @@ describe("verifyPackedMetadata", () => {
 		try {
 			writeFileSync(
 				join(dir, "package.json"),
-				JSON.stringify({ bin: { trellis: "./src/cli/main.ts" }, dependencies: {} }),
+				JSON.stringify({ bin: { trellis: "src/cli/main.ts" }, dependencies: {} }),
 			);
 			expect(() => verifyPackedMetadata(dir)).toThrow(/bin\.trellis/);
 		} finally {
@@ -52,10 +77,10 @@ describe("verifyPackedMetadata", () => {
 		const dir = mkdtempSync(join(tmpdir(), "trellis-smoke-meta-"));
 		try {
 			mkdirSync(join(dir, "src/cli"), { recursive: true });
-			writeFileSync(join(dir, "src/cli/main.ts"), "// bin\n");
+			writeFileSync(join(dir, "src/cli/main.ts"), "#!/usr/bin/env bun\n");
 			writeFileSync(
 				join(dir, "package.json"),
-				JSON.stringify({ bin: { trellis: "./src/cli/main.ts" }, dependencies: { commander: "1" } }),
+				JSON.stringify({ bin: { trellis: "src/cli/main.ts" }, dependencies: { commander: "1" } }),
 			);
 			expect(() => verifyPackedMetadata(dir)).toThrow(/typescript/);
 		} finally {
