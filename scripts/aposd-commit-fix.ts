@@ -87,6 +87,7 @@ async function main(): Promise<void> {
 							entries: actref.entries.length,
 							rejected: actref.rejected.length,
 							ignored: actref.ignored,
+							shaMismatch: actref.shaMismatch,
 						},
 		}),
 	);

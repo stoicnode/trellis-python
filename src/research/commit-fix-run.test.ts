@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { CLIENT, CLIENT_BEFORE, KLASS, newRepo } from "./commit-fix.fixtures.ts";
 import { renderCommitFixReport } from "./commit-fix-report.ts";
 import { reposOfManifest, runCommitFix } from "./commit-fix-run.ts";
@@ -89,7 +89,13 @@ describe("runCommitFix", () => {
 });
 
 describe("ActRef-only runs and skip reasons", () => {
-	const only = async () => {
+	// One repository and one run serve every test below; they only read the finished result.
+	let shared: Awaited<ReturnType<typeof build>>;
+	beforeAll(async () => {
+		shared = await build();
+	});
+
+	const build = async () => {
 		const repo = await newRepo();
 		await repo.commit(
 			{ "pkg/w.py": KLASS("Wrap", 4), "pkg/app.py": `${CLIENT_BEFORE}\nV = 1\n` },
@@ -132,7 +138,7 @@ describe("ActRef-only runs and skip reasons", () => {
 	};
 
 	test("does not mine the survival repositories and counts each skip reason by name", async () => {
-		const { result, opened, fix } = await only();
+		const { result, opened, fix } = shared;
 		expect(opened.sort()).toEqual(["act-repo", "lost"]);
 		expect(result.records.map((r) => [r.source, r.fix.hash])).toEqual([["actref", fix]]);
 		expect(result.meta.repos).toEqual([]);
@@ -144,18 +150,19 @@ describe("ActRef-only runs and skip reasons", () => {
 		]);
 	});
 
-	test("the report omits the arm, comparison and per-repository sections and lists the skips", async () => {
-		const { result } = await only();
+	test("omits the arm, comparison and per-repository sections and lists the skips", async () => {
+		const { result } = shared;
 		const text = renderCommitFixReport(result.records, {
 			...result.meta,
 			seed: "s",
 			generated: "2026-01-01",
 			windowMonths: 24,
-			actref: { file: "actref.csv", entries: 5, rejected: 0, ignored: 3 },
+			actref: { file: "actref.csv", entries: 5, rejected: 0, ignored: 3, shaMismatch: 40 },
 		});
 		expect(text).toContain("## ActRef commits skipped");
 		expect(text).toContain("| touches only test files | 1 |");
 		expect(text).toContain("3 rows ignored");
+		expect(text).toContain("40 rows had a `sha` that differs");
 		for (const gone of ["## Keyword versus control", "## Structural arm", "## Draw per repository"])
 			expect(text).not.toContain(gone);
 		expect(text).toContain("## Category counts");

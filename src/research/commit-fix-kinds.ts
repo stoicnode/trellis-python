@@ -15,12 +15,13 @@ import {
 	type UnitList,
 	unfixed,
 } from "./commit-fix-guards.ts";
+import { nameOf, pair } from "./commit-fix-pair.ts";
 import type { CommitInput, FixKind, KindDelta, KindVerdict } from "./commit-fix-types.ts";
 import type { AmbiguityPacket } from "./design-fix.ts";
 import { type Category, categoriseDesignFix, movement } from "./design-fix.ts";
 import { handlersRelocated } from "./design-fix-handlers.ts";
 import { unitsOf } from "./survival.ts";
-import { classifyUnit, classSpan, MERGE_SHARE, normalise } from "./survival-text.ts";
+import { classifyUnit, classSpan } from "./survival-text.ts";
 
 export interface KindOutcome {
 	delta: KindDelta;
@@ -52,94 +53,6 @@ function finish(d: KindDelta): KindDelta {
 	return { ...d, verdict: verdictOf(d), paths: [...new Set(d.paths)].sort() };
 }
 
-const nameOf = (owner: string): string =>
-	(owner.split("/").pop() ?? owner).replace(/^(?:class|function):/, "").replace(/#.*$/, "");
-
-function lines(text: string, f: KindFinding): string[] {
-	return text.split("\n").slice(f.line - 1, f.endLine);
-}
-
-/** The body of a finding with its own name masked, so a pure rename compares equal. */
-function masked(text: string, f: KindFinding): Set<string> {
-	const name = nameOf(f.owner);
-	const body = normalise(lines(text, f));
-	if (f.owner.startsWith("handler:") || name === "") return new Set(body);
-	const pattern = new RegExp(`\\b${name.replace(/[^\w]/g, "")}\\b`, "g");
-	return new Set(body.map((line) => line.replace(pattern, "$NAME")));
-}
-
-function shares(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
-	if (a.size === 0) return false;
-	let hit = 0;
-	for (const line of a) if (b.has(line)) hit++;
-	return hit / a.size >= MERGE_SHARE;
-}
-
-const keyOf = (path: string, owner: string): string => `${path}\0${owner}`;
-
-interface Pairing {
-	survived: Array<[KindFinding, KindFinding]>;
-	moved: KindFinding[];
-	gone: KindFinding[];
-	added: KindFinding[];
-}
-
-/** Pair parent and child findings of one kind: same place, then same unit elsewhere, then renamed. */
-function pair(
-	parent: SideFacts,
-	child: SideFacts,
-	kind: FindingKind,
-	renames: ReadonlyMap<string, string>,
-): Pairing {
-	const before = parent.findings.filter((f) => f.kind === kind);
-	const pool = new Map(
-		child.findings.filter((f) => f.kind === kind).map((f) => [keyOf(f.path, f.owner), f]),
-	);
-	const survived: Array<[KindFinding, KindFinding]> = [];
-	const rest: KindFinding[] = [];
-	for (const p of before) {
-		const key = keyOf(renames.get(p.path) ?? p.path, p.owner);
-		const c = pool.get(key);
-		if (c === undefined) rest.push(p);
-		else {
-			survived.push([p, c]);
-			pool.delete(key);
-		}
-	}
-	const moved: KindFinding[] = [];
-	const gone: KindFinding[] = [];
-	for (const p of rest) {
-		const mine = masked(parent.tree.get(p.path) ?? "", p);
-		const twin = [...pool].find(
-			([, c]) => c.owner === p.owner || shares(mine, masked(child.tree.get(c.path) ?? "", c)),
-		);
-		const same = twin === undefined ? sameStructure(p, pool, renames) : undefined;
-		if (twin !== undefined) {
-			pool.delete(twin[0]);
-			moved.push(p);
-		} else if (same !== undefined) {
-			pool.delete(keyOf(same.path, same.owner));
-			survived.push([p, same]);
-		} else gone.push(p);
-	}
-	return { survived, moved, gone, added: [...pool.values()] };
-}
-
-/**
- * A child finding that is the parent's own structure under new callee names: same file, same
- * forwarded parameters, same arity and size. Renaming what a finding calls (or what it is called)
- * does not change what it forwards, so it persists and is never counted as fixed or added.
- */
-function sameStructure(
-	p: KindFinding,
-	pool: ReadonlyMap<string, KindFinding>,
-	renames: ReadonlyMap<string, string>,
-): KindFinding | undefined {
-	if (p.shape === null) return undefined;
-	const home = renames.get(p.path) ?? p.path;
-	return [...pool.values()].find((c) => c.path === home && c.shape === p.shape);
-}
-
 const classDefined = (tree: ReadonlyMap<string, string>, name: string): boolean =>
 	[...tree.values()].some((text) => classSpan(text, name) !== null);
 
@@ -157,7 +70,8 @@ function lostDefs(p: KindFinding, input: CommitInput): string[] {
 /** The code of a finding's own lines became comments in the child's version of its file. */
 function commentedFinding(p: KindFinding, input: CommitInput): boolean {
 	const lines = (input.parent.get(p.path) ?? "").split("\n").slice(p.line - 1, p.endLine);
-	return commentedOut(lines, input.child.get(input.renames.get(p.path) ?? p.path) ?? "");
+	const after = input.child.get(input.renames.get(p.path) ?? p.path) ?? "";
+	return commentedOut(lines, after, input.parent.get(p.path) ?? "", input.child);
 }
 
 function fateOfGone(p: KindFinding, input: CommitInput): [Fate, string] {

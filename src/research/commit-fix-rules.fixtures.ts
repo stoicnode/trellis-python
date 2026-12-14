@@ -69,6 +69,11 @@ ${
 		: ""
 }`;
 
+/** The caching of {@link CACHE_CLASS} through public helper methods (the interface grows). */
+export const CACHE_PUBLIC = CACHE_CLASS(true)
+	.replace(/def _(\w+)/g, "def $1")
+	.replace(/self\._(fill|lookup)/g, "self.$1");
+
 /** A class with `n` public forwarders to its delegate. */
 export const DEEP_CLASS = (n: number): string => `class Wide:
     def __init__(self, x):

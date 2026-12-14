@@ -36,6 +36,8 @@ const ALIASES = {
 
 /** ActRef's `match_type`: only a true positive or a false negative is a real refactoring label. */
 const LABEL_MATCHES = new Set(["tp", "fn"]);
+/** A wrong detection: counted as ignored. Any other `match_type` is an error. */
+const WRONG_MATCHES = new Set(["fp"]);
 
 const squash = (key: string): string => key.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -87,26 +89,47 @@ const entrySchema = z
 		return { remote, id: `${owner}-${name}`.toLowerCase(), hash, labels: row.labels };
 	});
 
-const CSV_FIELD = /("(?:[^"]|"")*"|[^,\r\n]*)(,|\r\n|\n|\r|$)/y;
+const CSV_FIELD = /(?:("(?:[^"]|"")*")|([^,\r\n]*))(,|\r\n|\n|\r|$)/y;
 
-/** RFC 4180 CSV into rows keyed by the header line (quotes, doubled quotes, embedded newlines). */
-export function parseCsv(text: string): Record<string, string>[] {
+/** The value of one matched CSV field; a quote that never closes throws. */
+function csvField(m: RegExpExecArray, done: number): string {
+	if ((m[2] ?? "").startsWith('"'))
+		throw new Error(`ActRef CSV row ${Math.max(done, 1)}: unterminated or misplaced quote`);
+	return m[1] !== undefined ? m[1].slice(1, -1).replace(/""/g, '"') : (m[2] ?? "");
+}
+
+/** The non-blank records of a CSV text (quotes, doubled quotes, embedded newlines). */
+function csvRecords(text: string): string[][] {
 	const rows: string[][] = [];
 	let row: string[] = [];
 	for (let at = 0; at < text.length; ) {
 		CSV_FIELD.lastIndex = at;
 		const m = CSV_FIELD.exec(text);
 		if (m === null) break;
-		const raw = m[1] ?? "";
-		row.push(raw.startsWith('"') ? raw.slice(1, -1).replace(/""/g, '"') : raw);
-		if (m[2] !== ",") {
-			rows.push(row);
+		row.push(csvField(m, rows.length));
+		if (m[3] !== ",") {
+			if (row.some((c) => c.trim() !== "")) rows.push(row);
 			row = [];
 		}
 		at = CSV_FIELD.lastIndex;
 		if (m[0] === "") break;
 	}
-	const [header = [], ...body] = rows.filter((r) => r.some((c) => c.trim() !== ""));
+	if (row.length > 0) rows.push([...row, ""]);
+	return rows;
+}
+
+/**
+ * RFC 4180 CSV into rows keyed by the header line. Malformed input throws with the data row
+ * number (blank lines are skipped, the header is row 0): a row whose field count differs from the
+ * header, or a quote that is never closed.
+ */
+export function parseCsv(text: string): Record<string, string>[] {
+	const [header = [], ...body] = csvRecords(text);
+	for (const [i, r] of body.entries())
+		if (r.length !== header.length)
+			throw new Error(
+				`ActRef CSV row ${i + 1}: ${r.length} fields but the header has ${header.length}`,
+			);
 	return body.map((r) => Object.fromEntries(header.map((h, i) => [h.trim(), r[i] ?? ""])));
 }
 
@@ -127,10 +150,28 @@ function jsonRows(text: string): Record<string, unknown>[] {
 	return z.array(z.record(z.string(), z.unknown())).parse(found);
 }
 
+/** Whether a `match_type` marks a wrong detection (FP); anything but TP, FN or FP throws. */
+function isWrongMatch(match: unknown, row: number): boolean {
+	if (match === undefined) return false;
+	const kind = String(match).trim().toLowerCase();
+	if (WRONG_MATCHES.has(kind)) return true;
+	if (!LABEL_MATCHES.has(kind))
+		throw new Error(`ActRef row ${row}: match_type "${String(match)}" is not TP, FN or FP`);
+	return false;
+}
+
+/** Whether the `sha` of a row and the commit hash in its URL name different commits. */
+const disagrees = (given: unknown, inUrl: string | undefined): boolean =>
+	typeof given === "string" &&
+	inUrl !== undefined &&
+	!given.trim().toLowerCase().startsWith(inUrl.toLowerCase());
+
 export interface ActRefRead {
 	entries: ActRefEntry[];
 	/** Rows left out because their `match_type` is not TP or FN (wrong detections, not labels). */
 	ignored: number;
+	/** Rows whose `sha` differs from the hash in their URL (the `sha` was used). */
+	shaMismatch: number;
 	/** Rows dropped as invalid, with the reason. */
 	rejected: Array<{ row: number; reason: string }>;
 }
@@ -143,7 +184,7 @@ const hashOfUrl = (url: unknown): string | undefined =>
  * Parse the file text (`.csv` by extension, else JSON) into validated entries. A row's repository
  * is the repository part of its `url` (a commit URL is fine) and its commit is `sha`, never the
  * hash inside the URL when the two differ. When the file has a `match_type` column only TP and FN
- * rows are labels; the refactoring types of a commit's rows are merged into one entry.
+ * rows are labels (FP is ignored; any other value throws); the refactoring types of a commit's rows are merged into one entry.
  */
 export function readActRef(text: string, name: string): ActRefRead {
 	const csv = name.toLowerCase().endsWith(".csv");
@@ -151,16 +192,19 @@ export function readActRef(text: string, name: string): ActRefRead {
 	const entries = new Map<string, ActRefEntry>();
 	const rejected: ActRefRead["rejected"] = [];
 	let ignored = 0;
+	let shaMismatch = 0;
 	for (const [at, row] of rows.entries()) {
-		const match = pick(row, "match");
-		if (typeof match === "string" && !LABEL_MATCHES.has(match.trim().toLowerCase())) {
+		if (isWrongMatch(pick(row, "match"), at + 1)) {
 			ignored++;
 			continue;
 		}
 		const repo = pick(row, "repo");
+		const given = pick(row, "hash");
+		const inUrl = hashOfUrl(repo);
+		if (disagrees(given, inUrl)) shaMismatch++;
 		const parsed = entrySchema.safeParse({
 			repo,
-			hash: pick(row, "hash") ?? hashOfUrl(repo),
+			hash: given ?? inUrl,
 			labels: pick(row, "labels"),
 		});
 		if (!parsed.success) {
@@ -176,5 +220,5 @@ export function readActRef(text: string, name: string): ActRefRead {
 				: { ...seen, labels: [...new Set([...seen.labels, ...parsed.data.labels])] },
 		);
 	}
-	return { entries: [...entries.values()], ignored, rejected };
+	return { entries: [...entries.values()], ignored, shaMismatch, rejected };
 }

@@ -28,8 +28,18 @@ describe("parseCsv", () => {
 		]);
 	});
 
-	test("skips blank lines and pads short rows", () => {
-		expect(parseCsv("a,b\n\n1\n")).toEqual([{ a: "1", b: "" }]);
+	test("skips blank lines and reads a BOM, CRLF and quoted commas", () => {
+		expect(parseCsv('\ufeffa,b\r\n\r\n"1,5",2\r\n')).toEqual([{ a: "1,5", b: "2" }]);
+	});
+
+	test("rejects a row whose field count differs from the header, naming the row", () => {
+		expect(() => parseCsv("a,b\n1,2\n3\n")).toThrow("row 2: 1 fields but the header has 2");
+		expect(() => parseCsv("a,b\n1,2,3\n")).toThrow("row 1");
+	});
+
+	test("rejects an unterminated quote, naming the row", () => {
+		expect(() => parseCsv('a,b\n1,2\n3,"oops\n')).toThrow(/row 2: unterminated/);
+		expect(() => parseCsv('a,b\n"x"y,2\n')).toThrow(/row 1: unterminated/);
 	});
 });
 
@@ -115,5 +125,39 @@ describe("readActRef on the real ActRef CSV", () => {
 		expect(toRemote(`https://github.com/psf/black/commit/${H1}`)).toBe(
 			"https://github.com/psf/black.git",
 		);
+	});
+});
+
+describe("readActRef validates the real CSV loudly", () => {
+	const url = (h: string) => `https://github.com/psf/black/commit/${h}`;
+	const head = "sha,refactoring_type,url,match_type";
+
+	test("throws on a match_type outside TP, FN and FP, naming the row", () => {
+		const csv = [head, `${H1},Extract Method,${url(H1)},TP`, `${H2},Move Class,${url(H2)},XX`].join(
+			"\n",
+		);
+		expect(() => readActRef(csv, "a.csv")).toThrow(/row 2: match_type "XX"/);
+		expect(() => readActRef(csv.replace("XX", ""), "a.csv")).toThrow(/row 2/);
+		const json = JSON.stringify([{ repo: "psf/black", commit: H1, match_type: "maybe" }]);
+		expect(() => readActRef(json, "a.json")).toThrow(/row 1/);
+	});
+
+	test("counts FP as ignored without error", () => {
+		const out = readActRef([head, `${H1},Move Class,${url(H1)},fp`].join("\n"), "a.csv");
+		expect([out.ignored, out.entries.length]).toEqual([1, 0]);
+	});
+
+	test("accepts a sha that differs from its URL hash, counts it, and uses the sha", () => {
+		const csv = [head, `${H1},A,${url(H2)},TP`, `${H2},B,${url(H2)},TP`].join("\n");
+		const out = readActRef(csv, "a.csv");
+		expect(out.shaMismatch).toBe(1);
+		expect(out.entries.map((e) => e.hash)).toEqual([H1, H2]);
+	});
+
+	test("keeps working with a BOM, CRLF, quoted commas and duplicate shas", () => {
+		const csv = `\ufeff${[head, `${H1},"A, B",${url(H1)},TP`, `${H1},C,${url(H1)},FN`, ""].join("\r\n")}`;
+		const out = readActRef(csv, "a.csv");
+		expect(out.entries.map((e) => [e.hash, e.labels])).toEqual([[H1, ["A", "B", "C"]]]);
+		expect(out.shaMismatch).toBe(0);
 	});
 });

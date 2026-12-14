@@ -1,9 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { categorise, newRepo, REPEATED } from "./commit-fix.fixtures.ts";
+import {
+	CLIENT,
+	CLIENT_BEFORE,
+	categorise,
+	KLASS,
+	newRepo,
+	REPEATED,
+} from "./commit-fix.fixtures.ts";
 import {
 	APP,
 	BARE_LOADERS,
 	CACHE_CLASS,
+	CACHE_PUBLIC,
 	CHAIN_OF,
 	COMMENTED_READER,
 	CORE,
@@ -17,7 +25,7 @@ const notes = (r: Awaited<ReturnType<typeof categorise>>): string =>
 	r.deltas.flatMap((d) => d.notes).join("\n");
 
 describe("commented-out code is a removal", () => {
-	test("commenting out the repeated handlers is no-design-problem, not repeated-handler", async () => {
+	test("judges commenting out the repeated handlers no-design-problem, not repeated-handler", async () => {
 		const repo = await newRepo();
 		await repo.commit({ "pkg/h.py": REPEATED }, "init");
 		const after = Array.from({ length: 4 }, (_, i) => COMMENTED_READER(i)).join("\n\n");
@@ -26,7 +34,7 @@ describe("commented-out code is a removal", () => {
 		expect(notes(result)).toContain("commented out");
 	});
 
-	test("commenting out forwarders whose callers remain is no-design-problem", async () => {
+	test("judges commenting out forwarders whose callers remain no-design-problem", async () => {
 		const repo = await newRepo();
 		const forwarders = ["m0", "m1", "m2", "m3"]
 			.map((m) => `    def ${m}(self, v):\n        return self.x.${m}(v)\n`)
@@ -41,7 +49,21 @@ describe("commented-out code is a removal", () => {
 		expect(notes(result)).toContain("commented out");
 	});
 
-	test("commenting out a pass-through chain is no-design-problem", async () => {
+	test("keeps pass-through-class for an inlined class that leaves a commented copy behind", async () => {
+		const repo = await newRepo();
+		await repo.commit({ "pkg/app.py": `${KLASS("Wrap", 4)}\n\n${CLIENT_BEFORE}` }, "init");
+		const copy = KLASS("Wrap", 4)
+			.split("\n")
+			.map((l) => (l === "" ? l : `# ${l}`))
+			.join("\n");
+		const hash = await repo.commit(
+			{ "pkg/app.py": `${copy}\n\n${CLIENT(4)}` },
+			"Inline Wrap into Client, keep the old text as a comment",
+		);
+		expect((await categorise(repo, hash)).category).toBe("pass-through-class");
+	});
+
+	test("judges commenting out a pass-through chain no-design-problem", async () => {
 		const repo = await newRepo();
 		await repo.commit(
 			{ "pkg/c.py": CHAIN_OF("top", "mid", "low"), "pkg/app.py": APP("top") },
@@ -57,7 +79,7 @@ describe("commented-out code is a removal", () => {
 });
 
 describe("renaming a callee does not hide a finding", () => {
-	test("renaming every function of a forwarded chain leaves the finding in place", async () => {
+	test("leaves the finding in place when every function of a forwarded chain is renamed", async () => {
 		const repo = await newRepo();
 		await repo.commit(
 			{ "pkg/c.py": CHAIN_OF("top", "mid", "low"), "pkg/app.py": APP("top") },
@@ -73,7 +95,7 @@ describe("renaming a callee does not hide a finding", () => {
 		expect([variable?.removed, variable?.added]).toEqual([0, 0]);
 	});
 
-	test("a chain that really loses its forwarded parameter still counts as fixed", async () => {
+	test("counts a chain that really loses its forwarded parameter as fixed", async () => {
 		const repo = await newRepo();
 		await repo.commit(
 			{ "pkg/c.py": CHAIN_OF("top", "mid", "low"), "pkg/app.py": APP("top") },
@@ -87,16 +109,16 @@ describe("renaming a callee does not hide a finding", () => {
 });
 
 describe("added code is not a deeper module", () => {
-	test("adding caching to a class without shrinking its interface is no-design-problem", async () => {
+	test("judges caching added through public methods no-design-problem", async () => {
 		const repo = await newRepo();
 		await repo.commit({ "pkg/s.py": CACHE_CLASS(false) }, "init");
-		const hash = await repo.commit({ "pkg/s.py": CACHE_CLASS(true) }, "cache lookups");
+		const hash = await repo.commit({ "pkg/s.py": CACHE_PUBLIC }, "cache lookups");
 		const result = await categorise(repo, hash);
 		expect(result.category).toBe("no-design-problem");
 		expect(notes(result)).toContain("added behaviour, not depth");
 	});
 
-	test("shrinking the interface of a shallow class still counts as shallow-module", async () => {
+	test("counts a shrunken interface of a shallow class as shallow-module", async () => {
 		const repo = await newRepo();
 		await repo.commit({ "pkg/s.py": DEEP_CLASS(4) }, "init");
 		const hash = await repo.commit({ "pkg/s.py": DEEP_CLASS(1) }, "narrow the interface");
@@ -104,7 +126,7 @@ describe("added code is not a deeper module", () => {
 		expect(result.deltas.find((d) => d.kind === "shallow-module")?.verdict).not.toBe("none");
 	});
 
-	test("adding non-handler code to a handler-heavy module is not an exception-density fix", async () => {
+	test("rejects non-handler code added to a handler-heavy module as an exception-density fix", async () => {
 		const repo = await newRepo();
 		await repo.commit({ "pkg/m.py": BARE_LOADERS(4) }, "init");
 		const hash = await repo.commit(
@@ -116,7 +138,7 @@ describe("added code is not a deeper module", () => {
 });
 
 describe("removals with no consolidating code", () => {
-	test("deleting bare-except lazy loaders in a port is no-design-problem", async () => {
+	test("judges deleting bare-except lazy loaders in a port no-design-problem", async () => {
 		const repo = await newRepo();
 		await repo.commit({ "pkg/m.py": BARE_LOADERS(4) + CORE }, "init");
 		const hash = await repo.commit({ "pkg/m.py": CORE.trimStart() }, "port without the loaders");
@@ -125,14 +147,14 @@ describe("removals with no consolidating code", () => {
 		expect(notes(result)).toContain("removal, not a design fix");
 	});
 
-	test("deleting the loaders and their only caller together is also no-design-problem", async () => {
+	test("judges deleting the loaders and their only caller together no-design-problem", async () => {
 		const repo = await newRepo();
 		await repo.commit({ "pkg/m.py": `${BARE_LOADERS(4)}${CORE}\nVAL = _load_0()\n` }, "init");
 		const hash = await repo.commit({ "pkg/m.py": CORE.trimStart() }, "drop both");
 		expect((await categorise(repo, hash)).category).toBe("no-design-problem");
 	});
 
-	test("replacing the loaders with one consolidated helper stays an exception-density fix", async () => {
+	test("keeps an exception-density fix when one consolidated helper replaces the loaders", async () => {
 		const repo = await newRepo();
 		await repo.commit(
 			{ "pkg/m.py": `${BARE_LOADERS(4)}${CORE}\nVAL = [_load_0(), _load_1()]\n` },
@@ -149,7 +171,7 @@ describe("removals with no consolidating code", () => {
 });
 
 describe("the one verified hit stays a hit", () => {
-	test("removing a method that only calls super() is pass-through-method", async () => {
+	test("labels removing a method that only calls super() as pass-through-method", async () => {
 		const repo = await newRepo();
 		await repo.commit(
 			{ "pkg/base.py": SUPER_BASE, "pkg/n.py": SUPER_CHILD(true) + SUPER_USE },

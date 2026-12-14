@@ -236,16 +236,24 @@ const commentText = (line: string): string | null => {
 };
 
 /**
- * Whether the code lost between `before` and the child text merely became comments: of the
- * normalised code lines of `before` that are no longer code lines of `after`, at least
- * `MERGE_SHARE` appear there as comment text. Commenting code out removes it from the program and
- * adds nothing, so it is a removal, never a consolidation or an absorption.
+ * Whether the code of `before` merely became comments. Lines that are code anywhere in the child
+ * tree were moved or kept, not commented out; only comment lines that are new in the child's file
+ * (absent from `parentText`, the parent's version of it) count as the commented copy. At least
+ * `MERGE_SHARE` of the normalised code lines of `before` must have vanished from every code line
+ * of the child and reappear as such new comment text. Commenting code out removes it from the
+ * program and adds nothing, so it is a removal, never a consolidation or an absorption.
  */
-export function commentedOut(before: readonly string[], after: string): boolean {
+export function commentedOut(
+	before: readonly string[],
+	after: string,
+	parentText: string,
+	child: Tree,
+): boolean {
 	const lines = after.split("\n");
-	const code = new Set(normalise(lines));
-	const comments = new Set(lines.flatMap((l) => commentText(l) ?? []));
-	const lost = normalise(before).filter((line) => !code.has(line));
-	if (lost.length === 0) return false;
-	return lost.filter((line) => comments.has(line)).length / lost.length >= MERGE_SHARE;
+	const old = new Set(parentText.split("\n").flatMap((l) => commentText(l) ?? []));
+	const comments = new Set(lines.flatMap((l) => commentText(l) ?? []).filter((c) => !old.has(c)));
+	const code = new Set([...child.values()].flatMap((text) => normalise(text.split("\n"))));
+	const all = normalise(before);
+	const lost = all.filter((line) => !code.has(line) && comments.has(line));
+	return all.length > 0 && lost.length / all.length >= MERGE_SHARE;
 }

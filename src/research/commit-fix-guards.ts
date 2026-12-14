@@ -68,13 +68,18 @@ export function unfixed(
 	if (result.category !== "fixed" && result.category !== "ambiguous") return null;
 	const home = result.evidence.latestPath ?? input.renames.get(unit.path) ?? unit.path;
 	const [before, after] = [input.parent.get(unit.path) ?? "", input.child.get(home) ?? ""];
-	if (commentedOut(unitText(before, unit.owner), after)) return COMMENTED;
+	if (commentedOut(unitText(before, unit.owner), after, before, input.child)) return COMMENTED;
 	if (result.category !== "fixed") return null;
 	if (unit.kind === "shallow-module") return shallowGrew(unit, home, parent, child, input);
 	return densityUnfixed(unit.path, home, parent, child, input);
 }
 
-/** Added behaviour is not depth: the class's interface must have shrunk, or the additions be absorbed. */
+/**
+ * Added behaviour is not depth: the class's interface must have shrunk, or the additions must be
+ * a move (the code was in another file of the parent and that file no longer holds it; a copy
+ * from a file that keeps its code is not), or the class pulled complexity down: its forwarders
+ * fell, its public interface did not grow, and every def it gained is private.
+ */
 function shallowGrew(
 	unit: UnitList[number],
 	home: string,
@@ -86,17 +91,61 @@ function shallowGrew(
 	const now = child.scan.shallow.find((r) => r.className === unit.owner && r.path === home);
 	if (was === undefined || now === undefined) return null;
 	const [a, b] = [was.facts, now.facts];
-	const shrunk =
-		b.publicMethods <= a.publicMethods &&
-		b.interfaceParams <= a.interfaceParams &&
-		(b.publicMethods < a.publicMethods || b.interfaceParams < a.interfaceParams);
-	if (shrunk) return null;
+	const narrower = b.publicMethods <= a.publicMethods && b.interfaceParams <= a.interfaceParams;
+	if (narrower && (b.publicMethods < a.publicMethods || b.interfaceParams < a.interfaceParams))
+		return null;
 	const old = new Set(normalise(classSpan(input.parent.get(unit.path) ?? "", unit.owner) ?? []));
 	const added = normalise(classSpan(input.child.get(home) ?? "", unit.owner) ?? []).filter(
 		(line) => !old.has(line),
 	);
-	if (added.length === 0 || copyOfParent(added, withoutClass(input.parent, unit))) return null;
+	if (added.length === 0) return null;
+	const source = absorbingFile(added, withoutClass(input.parent, unit), "");
+	if (source !== null && leftSource(source, added, unit, home, input)) return null;
+	if (narrower && forwardersFell(a, b) && onlyPrivateAdded(unit, home, input)) return null;
 	return `${unit.owner} gained ${added.length} new lines with an interface that did not shrink: added behaviour, not depth`;
+}
+
+const forwardersFell = (
+	a: { passThroughMethods: number; delegatingMethods: number },
+	b: { passThroughMethods: number; delegatingMethods: number },
+): boolean =>
+	b.passThroughMethods < a.passThroughMethods || b.delegatingMethods < a.delegatingMethods;
+
+/** Whether the file the added lines came from no longer holds them (they moved rather than copied). */
+function leftSource(
+	source: string,
+	added: readonly string[],
+	unit: UnitList[number],
+	home: string,
+	input: CommitInput,
+): boolean {
+	const path = input.renames.get(source) ?? source;
+	const text = input.child.get(path);
+	if (text === undefined) return true;
+	const rest = path === home ? cutClass(text, unit.owner) : text;
+	return absorbingFile(added, new Map([[path, rest]]), "") === null;
+}
+
+/** Whether every def the class gained is private (a leading underscore): hidden behind its interface. */
+function onlyPrivateAdded(unit: UnitList[number], home: string, input: CommitInput): boolean {
+	const named = (text: string | undefined) =>
+		scanText(text ?? "")
+			.defs.filter((d) => d.cls === unit.owner)
+			.map((d) => d.name);
+	const known = new Set(named(input.parent.get(unit.path)));
+	return named(input.child.get(home))
+		.filter((name) => !known.has(name))
+		.every((name) => name.startsWith("_"));
+}
+
+/** The text with the lines of class `owner` cut out (by line range, not by line content). */
+function cutClass(text: string, owner: string): string {
+	const span = scanText(text).classes.find((c) => c.name === owner);
+	if (span === undefined) return text;
+	return text
+		.split("\n")
+		.filter((_, i) => i < span.start || i >= span.end)
+		.join("\n");
 }
 
 /** The parent tree with the unit's own class cut out of its file (what the class could absorb). */
@@ -104,9 +153,7 @@ function withoutClass(
 	parent: CommitInput["parent"],
 	unit: UnitList[number],
 ): CommitInput["parent"] {
-	const span = classSpan(parent.get(unit.path) ?? "", unit.owner) ?? [];
-	const text = (parent.get(unit.path) ?? "").split("\n").filter((l) => !span.includes(l));
-	return new Map([...parent, [unit.path, text.join("\n")]]);
+	return new Map([...parent, [unit.path, cutClass(parent.get(unit.path) ?? "", unit.owner)]]);
 }
 
 function densityUnfixed(
@@ -120,10 +167,11 @@ function densityUnfixed(
 	const now = child.scan.density.find((r) => r.path === home)?.facts.handlers;
 	if (was !== undefined && now !== undefined && now >= was)
 		return "handlers did not fall: the ratio improved only by added non-handler code";
-	const gone = removedHandlers(path, input.parent, input.child, home).flatMap((h) =>
+	const handlers = removedHandlers(path, input.parent, input.child, home);
+	const gone = handlers.flatMap((h) =>
 		h.fn !== null && !isDefinedAnywhere(input.child, h.fn) ? [h.fn] : [],
 	);
-	const removed = removedHandlers(path, input.parent, input.child, home).length;
+	const removed = handlers.length;
 	const lost = [...new Set(gone)];
 	if (removed === 0 || gone.length / removed < MERGE_SHARE || absorbed(path, lost, input))
 		return null;

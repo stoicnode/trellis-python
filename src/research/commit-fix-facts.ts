@@ -92,18 +92,34 @@ function defsOf(kind: FindingKind, facts: Record<string, unknown>, text: string)
 	];
 }
 
-/** Parameters and body size of each def a finding is about, plus the threaded parameter. */
-function shapeOf(kind: FindingKind, facts: Record<string, unknown>, defs: string[], text: string) {
+/** The object a forwarder calls through: `self.x` in `return self.x.m(v)`, `super()` for super calls. */
+const RECEIVER = /\b(self(?:\.\w+)*|super\(\))\.\w+\(/;
+
+/**
+ * Parameters, body size and receiver path of each def a finding is about, plus the enclosing
+ * class and the threaded parameter: two forwarders share a shape only when they are the same
+ * kind of forwarder of the same class through the same receiver.
+ */
+function shapeOf(
+	kind: FindingKind,
+	facts: Record<string, unknown>,
+	defs: string[],
+	text: string,
+	owner: string,
+) {
 	if (kind !== "pass-through-method" && kind !== "pass-through-variable") return null;
 	const spans = scanText(text).defs;
+	const cls = classOf(owner);
 	const parts = defs.map((name) => {
-		const d = spans.find((s) => s.name === name);
-		return d === undefined ? name : `(${d.params.join(",")}):${d.body.length}`;
+		const d = spans.find((s) => s.name === name && (cls === null || s.cls === cls));
+		if (d === undefined) return name;
+		const receiver = d.body.join(" ").match(RECEIVER)?.[1] ?? "";
+		return `(${d.params.join(",")}):${d.body.length}:${receiver}`;
 	});
 	const hops = Array.isArray(facts.chain)
 		? facts.chain.map((h: { parameter?: unknown }) => String(h.parameter))
 		: [];
-	return `${kind}|${String(facts.parameter ?? "")}|${hops.join(">")}|${parts.join(";")}`;
+	return `${kind}|${cls ?? ""}|${String(facts.parameter ?? "")}|${hops.join(">")}|${parts.join(";")}`;
 }
 
 const classOf = (owner: string): string | null => owner.match(/^class:([^/]+)/)?.[1] ?? null;
@@ -149,7 +165,7 @@ export async function scanSide(tree: Tree): Promise<SideFacts> {
 					size: sizeOf(kind, facts),
 					className: classOf(owner),
 					defs,
-					shape: shapeOf(kind, facts, defs, text),
+					shape: shapeOf(kind, facts, defs, text, owner),
 				},
 			];
 		});

@@ -48,7 +48,13 @@ export interface ReportMeta {
 	tipsPinned: boolean;
 	repos: RepoDraw[];
 	failures: Array<{ repository: string; message: string }>;
-	actref: { file: string; entries: number; rejected: number; ignored?: number } | null;
+	actref: {
+		file: string;
+		entries: number;
+		rejected: number;
+		ignored?: number;
+		shaMismatch?: number;
+	} | null;
 	/** ActRef commits that were not categorised, by reason (most frequent first). */
 	skips?: Array<{ reason: string; count: number }>;
 	/** The run read only the ActRef file: the arms, their comparison and the draw do not exist. */
@@ -218,6 +224,14 @@ function armNotes(controls: number, fallbacks: number, unmatched: number): strin
 	];
 }
 
+/** A run-summary note for rows whose `sha` and URL hash disagree (empty when none). */
+function shaNote(meta: ReportMeta): string {
+	const n = meta.actref?.shaMismatch ?? 0;
+	return n === 0
+		? ""
+		: ` Note: ${n} rows had a \`sha\` that differs from the hash in their URL; the \`sha\` was used.`;
+}
+
 /** The draw paragraph of an ActRef-only run: no survival repository was mined. */
 function actrefOnlyParagraph(records: readonly CommitRecord[], meta: ReportMeta): string {
 	const file = meta.actref === null ? "the ActRef file" : `\`${meta.actref.file}\``;
@@ -225,7 +239,7 @@ function actrefOnlyParagraph(records: readonly CommitRecord[], meta: ReportMeta)
 		meta.actref === null
 			? ""
 			: ` (${meta.actref.entries} commits read, ${meta.actref.rejected} rows rejected, ${meta.actref.ignored ?? 0} rows ignored for a \`match_type\` other than TP or FN)`;
-	return `${records.length} commits were categorised from ${file}${read}. This is an ActRef-only run: the survival repositories were not mined, so there is no keyword, control or structural arm and no comparison between them.`;
+	return `${records.length} commits were categorised from ${file}${read}.${shaNote(meta)} This is an ActRef-only run: the survival repositories were not mined, so there is no keyword, control or structural arm and no comparison between them.`;
 }
 
 /** How many ActRef commits were not categorised, and why (each reason counted by name). */
@@ -272,7 +286,7 @@ export function renderCommitFixReport(records: readonly CommitRecord[], meta: Re
 		...(only
 			? [actrefOnlyParagraph(records, meta), ""]
 			: [
-					`${records.length} commits were categorised from ${used} of ${meta.repos.length} repositories (survival-test repositories; commits of the last ${meta.windowMonths} months before ${meta.tipsPinned ? "the pinned tips" : "each tip"}, single-parent, touching production \`.py\`, test-only commits excluded; target ${meta.quota} per arm per repository): ${keyword.length} keyword, ${control.length} control, ${structural.length} structural${meta.actref === null ? "" : `, ${inSource(records, "actref").length} ActRef-labelled from \`${meta.actref.file}\` (${meta.actref.entries} entries read, ${meta.actref.rejected} rejected)`}.`,
+					`${records.length} commits were categorised from ${used} of ${meta.repos.length} repositories (survival-test repositories; commits of the last ${meta.windowMonths} months before ${meta.tipsPinned ? "the pinned tips" : "each tip"}, single-parent, touching production \`.py\`, test-only commits excluded; target ${meta.quota} per arm per repository): ${keyword.length} keyword, ${control.length} control, ${structural.length} structural${meta.actref === null ? "" : `, ${inSource(records, "actref").length} ActRef-labelled from \`${meta.actref.file}\` (${meta.actref.entries} entries read, ${meta.actref.rejected} rejected)`}.${shaNote(meta)}`,
 					"",
 					...armNotes(control.length, fallbacks, unmatched),
 					"## Keyword versus control",
