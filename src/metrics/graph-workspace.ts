@@ -128,3 +128,118 @@ export function manifestCandidates(manifest: Record<string, unknown>, subpath: s
 	);
 	return candidates.length > 0 ? candidates : ["index"];
 }
+
+/** Conditions that conventionally point at source, tried first among the fallback leaves. */
+const SOURCE_CONDITIONS = ["source", "development", "types"] as const;
+
+/** Every string leaf of an `exports` entry, source-ish conditions first (deterministic order). */
+function leafTargets(value: unknown, conditions: readonly string[]): string[] {
+	if (typeof value === "string") return [value];
+	if (Array.isArray(value)) return value.flatMap((item) => leafTargets(item, conditions));
+	if (typeof value !== "object" || value === null) return [];
+	const map = value as Record<string, unknown>;
+	const priority = [...conditions, ...SOURCE_CONDITIONS].filter((key) => key in map);
+	const keys = [...new Set([...priority, ...Object.keys(map)])];
+	return keys.flatMap((key) => leafTargets(map[key], conditions));
+}
+
+/** The raw `exports` entry value for `subpath` (wildcards substituted), or undefined. */
+function exportsEntry(exports: unknown, key: string): { value: unknown; middle?: string } | null {
+	if (typeof exports === "string") return key === "." ? { value: exports } : null;
+	if (typeof exports !== "object" || exports === null) return null;
+	const map = exports as Record<string, unknown>;
+	if (Array.isArray(exports) || !Object.keys(map).some((entry) => entry.startsWith("."))) {
+		return key === "." ? { value: exports } : null;
+	}
+	if (map[key] !== undefined) return { value: map[key] };
+	for (const [pattern, value] of Object.entries(map)) {
+		const middle = wildcardMatch(pattern, key);
+		if (middle !== null) return { value, middle };
+	}
+	return null;
+}
+
+/**
+ * Every declared target of the `exports` entry for `subpath`, regardless of
+ * condition or shape (used only after the primary candidates resolved to no file).
+ */
+export function exportsLeafCandidates(
+	exports: unknown,
+	subpath: string,
+	customConditions: readonly string[] = [],
+): string[] {
+	const entry = exportsEntry(exports, subpath === "" ? "." : `./${subpath}`);
+	if (entry === null) return [];
+	const leaves = leafTargets(entry.value, activeConditions(customConditions));
+	const middle = entry.middle;
+	return middle === undefined ? leaves : leaves.map((leaf) => leaf.replace("*", middle));
+}
+
+/** Output directory names that conventionally hold build output. */
+const OUTPUT_DIRS = new Set([
+	"dist",
+	"build",
+	"lib",
+	"out",
+	"esm",
+	"cjs",
+	"es",
+	"types",
+	"typings",
+]);
+
+/** Emitted extensions mapping back to a source module (`.d.ts` before `.ts`). */
+const EMITTED_EXTENSION = /\.(?:d\.)?(?:[mc]?js|[mc]?ts|jsx|tsx)$/;
+
+/** Where a package's tsconfig maps source to output, relative to the package root. */
+export interface OutputMapping {
+	outDir?: string;
+	rootDir?: string;
+}
+
+/** Strip a leading `./` and trailing slashes from a tsconfig directory. */
+function normalizeDir(dir: string | undefined): string | undefined {
+	return dir === undefined ? undefined : dir.replace(/^\.\/?/, "").replace(/\/+$/, "");
+}
+
+/** Join directory parts, treating an undefined or empty directory as the package root. */
+function joinDir(dir: string | undefined, rest: string): string {
+	return dir === undefined || dir === "" ? rest : `${dir}/${rest}`;
+}
+
+/**
+ * Deterministic source candidates (extensionless, package-root-relative) for a
+ * declared entry that names absent build output: the tsconfig `outDir` →
+ * `rootDir` mapping first, then conventional output directories (`dist/`, `lib/`, …)
+ * mapped to `src/` or the package root.
+ */
+export function sourceFallbackCandidates(declared: string, mapping: OutputMapping): string[] {
+	const base = declared.replace(/^\.\//, "").replace(EMITTED_EXTENSION, "");
+	if (base === "" || base.startsWith("../")) return [];
+	const out: string[] = [];
+	const add = (path: string): void => {
+		const cleaned = path.replace(/^\/+|\/+$/g, "");
+		const value = cleaned === "" ? "index" : cleaned;
+		if (!out.includes(value)) out.push(value);
+	};
+	const outDir = normalizeDir(mapping.outDir);
+	const rootDir = normalizeDir(mapping.rootDir);
+	if (outDir !== undefined && outDir !== "" && (base === outDir || base.startsWith(`${outDir}/`))) {
+		const rest = base.slice(outDir.length);
+		add(joinDir(rootDir, rest));
+		add(`src/${rest}`);
+		add(rest);
+	}
+	const segments = base.split("/");
+	let start = 0;
+	while (start < segments.length && OUTPUT_DIRS.has(segments[start] ?? "")) start++;
+	const rest = segments.slice(start).join("/");
+	if (start > 0) {
+		if (rootDir !== undefined && rootDir !== "") add(`${rootDir}/${rest}`);
+		add(`src/${rest}`);
+		add(rest);
+	} else {
+		add(`src/${rest}`);
+	}
+	return out;
+}

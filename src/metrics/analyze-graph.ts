@@ -20,7 +20,12 @@
  * - `graph.edges.unresolved` — local-intent edges that failed to resolve;
  *   count and located findings are always retained. The metric is
  *   `incomplete` only when an unknown edge could join two scored nodes;
- *   Python runtime-selected and absent targets are observed-only evidence.
+ *   non-literal `import(expr)` (unresolvable by design, counted in
+ *   `detail.unresolvableByDesign`) and Python runtime-selected and absent
+ *   targets are observed-only evidence.
+ * - Workspace entries whose declared build output is absent resolve through
+ *   source (`graph.workspace-source-fallback` finding, `sourceFallbacks`
+ *   count in `graph.edges.local` detail).
  *
  * State rules (SPEC §3.3 — the existing analyzer pattern): files with parse
  * diagnostics may hide import sites, so their presence makes every edge
@@ -45,7 +50,16 @@ import {
 	type ExternalPackage,
 	GRAPH_POLICY_VERSION,
 	type GraphEdge,
+	isUnresolvableByDesign,
 } from "./graph-types.ts";
+
+/** True when a workspace entry resolved through source because its declared build output was absent. */
+function hasSourceFallback(edge: GraphEdge): boolean {
+	return (
+		(edge.resolution.status === "local" || edge.resolution.status === "out-of-scope") &&
+		edge.resolution.sourceFallback !== undefined
+	);
+}
 
 /** Count edges by one predicate. */
 function countBy(edges: readonly GraphEdge[], keep: (edge: GraphEdge) => boolean): number {
@@ -111,6 +125,7 @@ function graphMetrics(graph: DependencyGraph, diagnosticFiles: number): MetricVa
 				reExports: countBy(local, (edge) => edge.kind === "re-export"),
 				dynamic: countBy(local, (edge) => edge.kind === "dynamic"),
 				outOfScope: countBy(edges, (edge) => edge.resolution.status === "out-of-scope"),
+				sourceFallbacks: countBy(edges, hasSourceFallback),
 			},
 		},
 		{
@@ -130,6 +145,7 @@ function graphMetrics(graph: DependencyGraph, diagnosticFiles: number): MetricVa
 				policyVersion: graph.policyVersion,
 				blockingEdges: blocking,
 				observedOnlyEdges: unresolved - blocking,
+				unresolvableByDesign: countBy(edges, isUnresolvableByDesign),
 			},
 		},
 	];
@@ -230,6 +246,34 @@ function resolvedDynamicFindings(edges: readonly GraphEdge[]): Finding[] {
 	});
 }
 
+/** Located evidence for every workspace entry resolved through source instead of build output. */
+function sourceFallbackFindings(edges: readonly GraphEdge[]): Finding[] {
+	return edges.flatMap((edge) => {
+		if (
+			(edge.resolution.status !== "local" && edge.resolution.status !== "out-of-scope") ||
+			edge.resolution.sourceFallback === undefined
+		)
+			return [];
+		const { target, sourceFallback } = edge.resolution;
+		return [
+			{
+				kind: "graph.workspace-source-fallback",
+				path: edge.from,
+				range: edge.range,
+				summary: `workspace entry '${sourceFallback.declared}' is absent; resolved '${edge.specifier}' to source ${target}`,
+				facts: {
+					specifier: edge.specifier,
+					declared: sourceFallback.declared,
+					packagePath: sourceFallback.packagePath,
+					target,
+					edgeKind: edge.kind,
+					typeOnly: edge.typeOnly,
+				},
+			},
+		];
+	});
+}
+
 /** A production dependency on test code stays visible outside the scored graph. */
 function productionTestFindings(graph: DependencyGraph): Finding[] {
 	const sourceSets = new Map(graph.nodes.map((node) => [node.path, node.sourceSet]));
@@ -305,6 +349,7 @@ export function analyzeDependencyGraph(
 		findings: [
 			...unresolvedFindings(edges),
 			...resolvedDynamicFindings(edges),
+			...sourceFallbackFindings(edges),
 			...productionTestFindings(graph),
 		],
 	};

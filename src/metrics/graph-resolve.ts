@@ -29,7 +29,15 @@
  *    `types`, then `index` at the package
  *    root. A package **with** an `exports` map encapsulates: a subpath with
  *    no matching entry is `unresolved` (`exports-encapsulation`), not a file
- *    probe. Each candidate then resolves like a relative specifier.
+ *    probe. Each candidate then resolves like a relative specifier. When no
+ *    declared entry resolves to a file (unbuilt `dist/` output — trellis never
+ *    builds), resolution falls back deterministically to source: every declared
+ *    target (any condition, `source`/`development`/`types` first, plus
+ *    `module`/`source` fields) maps through the package tsconfig's
+ *    `outDir`→`rootDir`, then conventional output directories
+ *    (`dist/`, `lib/`, …) →`src/` or the package root, with extensions and
+ *    `index` resolved as for relative specifiers. The edge records
+ *    `sourceFallback` (the declared entry) as evidence.
  * 4. **External** — anything else (including `node:` builtins) is an
  *    `external` edge recorded by package name, never resolved into.
  *
@@ -50,7 +58,14 @@ import type { SourceInventory } from "../discovery/index.ts";
 import type { ImportSite } from "../syntax/import-sites.ts";
 import { resolveAsset } from "./graph-assets.ts";
 import type { EdgeResolution, GraphConfig } from "./graph-types.ts";
-import { exportsCandidates, manifestCandidates, wildcardMatch } from "./graph-workspace.ts";
+import {
+	exportsCandidates,
+	exportsLeafCandidates,
+	manifestCandidates,
+	type OutputMapping,
+	sourceFallbackCandidates,
+	wildcardMatch,
+} from "./graph-workspace.ts";
 
 /** Options used when no tsconfig governs a file (and the base for alias lookup). */
 const DEFAULT_OPTIONS: ts.CompilerOptions = {
@@ -239,6 +254,43 @@ function resolvePackageCandidate(
 	return resolveModule(state, `./${cleaned}`, join(state.root, pkgPath, "package.json"), options);
 }
 
+/** The package's own `outDir`/`rootDir` mapping, relative to the package root (SPEC §5.4). */
+function packageOutputMapping(state: ResolverState, pkgPath: string): OutputMapping {
+	const options = governingOptions(state, join(state.root, pkgPath, "package.json"));
+	const pkgAbs = join(state.root, pkgPath);
+	const rel = (dir: string | undefined): string | undefined =>
+		dir === undefined ? undefined : relative(pkgAbs, dir).replace(/\\/g, "/");
+	return {
+		...(options.outDir === undefined ? {} : { outDir: rel(options.outDir) }),
+		...(options.rootDir === undefined ? {} : { rootDir: rel(options.rootDir) }),
+	};
+}
+
+/**
+ * Source fallback for a workspace entry whose declared file is absent (unbuilt
+ * clone; SPEC §5.4). Maps each declared entry back to source deterministically
+ * and records the declared entry as evidence. Reads local files only.
+ */
+function resolveSourceFallback(
+	state: ResolverState,
+	pkgPath: string,
+	declared: readonly string[],
+	options: ts.CompilerOptions,
+): EdgeResolution | null {
+	const mapping = packageOutputMapping(state, pkgPath);
+	for (const entry of declared) {
+		for (const candidate of sourceFallbackCandidates(entry, mapping)) {
+			const resolved = resolvePackageCandidate(state, pkgPath, candidate, options);
+			if (resolved === null) continue;
+			const classified = classifyTarget(state, resolved);
+			if (classified.status === "local" || classified.status === "out-of-scope") {
+				return { ...classified, sourceFallback: { declared: entry, packagePath: pkgPath } };
+			}
+		}
+	}
+	return null;
+}
+
 /** Resolve a bare specifier against the workspace package `pkgPath` (exports/main/types/index). */
 function resolveWorkspacePackage(
 	state: ResolverState,
@@ -247,10 +299,15 @@ function resolveWorkspacePackage(
 	options: ts.CompilerOptions,
 ): EdgeResolution {
 	const manifest = packageManifest(state, pkgPath);
+	const conditions = options.customConditions ?? [];
 	let candidates: string[];
+	let declared: string[];
 	if (manifest.exports !== undefined) {
-		const looked = exportsCandidates(manifest.exports, subpath, options.customConditions ?? []);
+		const looked = exportsCandidates(manifest.exports, subpath, conditions);
+		declared = exportsLeafCandidates(manifest.exports, subpath, conditions);
 		if ("failure" in looked) {
+			const fallback = resolveSourceFallback(state, pkgPath, declared, options);
+			if (fallback !== null) return fallback;
 			return {
 				status: "unresolved",
 				reason: looked.failure,
@@ -258,13 +315,24 @@ function resolveWorkspacePackage(
 			};
 		}
 		candidates = looked.candidates;
+		declared = [...candidates, ...declared];
 	} else {
 		candidates = manifestCandidates(manifest, subpath);
+		const extra = subpath === "" ? ["source", "module"] : [];
+		declared = [
+			...candidates,
+			...extra.flatMap((field) => {
+				const value = manifest[field];
+				return typeof value === "string" ? [value] : [];
+			}),
+		];
 	}
 	for (const candidate of candidates) {
 		const resolved = resolvePackageCandidate(state, pkgPath, candidate, options);
 		if (resolved !== null) return classifyTarget(state, resolved);
 	}
+	const fallback = resolveSourceFallback(state, pkgPath, declared, options);
+	if (fallback !== null) return fallback;
 	return {
 		status: "unresolved",
 		reason: "no-target",

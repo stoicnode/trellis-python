@@ -290,6 +290,20 @@ describe("analyzeCycles with unresolved graph coverage", () => {
 	});
 });
 
+describe("analyzeCycles with a non-literal dynamic import", () => {
+	test("keeps every cycle metric complete because the edge is unresolvable by design", async () => {
+		await put("src/a.ts", 'import { b } from "./b";\nexport const a = b;\n');
+		await put(
+			"src/b.ts",
+			'import { a } from "./a";\ndeclare const name: string;\nexport const b = [a, () => import(name)];\n',
+		);
+		const analysis = await analyze();
+		expectContractValid(analysis);
+		expect(analysis.groups.map((group) => group.id)).toEqual(["cycle-1"]);
+		for (const metric of analysis.metrics) expect(metric.state).toBe("complete");
+	});
+});
+
 describe("analyzeCycles determinism", () => {
 	test("produces byte-equal results across graph enumeration order", () => {
 		const nodes = ["m/a.ts", "m/b.ts", "m/c.ts", "m/d.ts"].map((path) => ({
