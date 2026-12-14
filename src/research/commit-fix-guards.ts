@@ -4,7 +4,13 @@
  * a removal, added behaviour is not depth, and a handler ratio helped by added code is not a fix.
  */
 
-import { callersRewired, commentedOut, isDefined, scanText } from "./commit-fix-defs.ts";
+import {
+	callersRewired,
+	commentedMethods,
+	commentedOut,
+	isDefined,
+	scanText,
+} from "./commit-fix-defs.ts";
 import type { SideFacts } from "./commit-fix-facts.ts";
 import type { CommitInput } from "./commit-fix-types.ts";
 import type { categoriseDesignFix } from "./design-fix.ts";
@@ -51,8 +57,9 @@ const unitText = (text: string, owner: string): string[] =>
  * Why a unit the categoriser calls fixed is not a fix at the commit level, or null when it is. A
  * commit can improve a ratio by adding code, by commenting code out, or by deleting code nothing
  * took over; none of those is a design fix, so each fixed unit must also pass:
- * - commented out: the lost code of the file merely became comments;
- * - shallow-module: the interface shrank, or the code added to the class was already in the
+ * - commented out: the lost code of the file, or most of the methods the class lost, merely
+ *   became comments;
+ * - shallow-module (fixed or merely near the margin): the interface shrank, or the code added to the class was already in the
  *   parent elsewhere (absorbed); depth gained by new methods or lines is feature work;
  * - exception-density: the handler count itself fell (a ratio helped by added non-handler code is
  *   not a fix), and the functions that held the removed handlers were rewired or absorbed rather
@@ -69,8 +76,10 @@ export function unfixed(
 	const home = result.evidence.latestPath ?? input.renames.get(unit.path) ?? unit.path;
 	const [before, after] = [input.parent.get(unit.path) ?? "", input.child.get(home) ?? ""];
 	if (commentedOut(unitText(before, unit.owner), after, before, input.child)) return COMMENTED;
-	if (result.category !== "fixed") return null;
+	if (unit.owner !== "module" && commentedMethods(unit.owner, before, after, input.child))
+		return COMMENTED;
 	if (unit.kind === "shallow-module") return shallowGrew(unit, home, parent, child, input);
+	if (result.category !== "fixed") return null;
 	return densityUnfixed(unit.path, home, parent, child, input);
 }
 

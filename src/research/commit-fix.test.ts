@@ -133,12 +133,12 @@ describe("moves are not fixes", () => {
 });
 
 describe("ambiguous and unmatched commits", () => {
-	test("a near-margin improvement is ambiguous and carries a capped packet", async () => {
+	test("a class that triage no longer records is ambiguous and carries a capped packet", async () => {
 		const repo = await newRepo();
 		await repo.commit({ "pkg/w.py": KLASS("Wrap", 12) }, "init");
 		const hash = await repo.commit(
-			{ "pkg/w.py": KLASS("Wrap", 12) + REAL(1) },
-			"add a real method",
+			{ "pkg/w.py": "class Wrap(Base):\n    def a(self):\n        return 1\n" },
+			"rebase the class",
 		);
 		const result = await categorise(repo, hash);
 		expect(result.category).toBe("ambiguous");

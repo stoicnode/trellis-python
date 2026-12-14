@@ -235,13 +235,40 @@ const commentText = (line: string): string | null => {
 	return t.startsWith("#") ? t.replace(/^#+\s*/, "").replace(/\s+/g, " ") : null;
 };
 
+const PY_KEYWORDS = new Set(
+	"and as assert async await break class continue def del elif else except finally for from global if import in is lambda None nonlocal not or pass raise return try while with yield True False".split(
+		" ",
+	),
+);
+
+/** A line with every name but the Python keywords masked: what stays when a variable is renamed. */
+export const skeleton = (line: string): string =>
+	line.replace(/[A-Za-z_]\w*/g, (w) => (PY_KEYWORDS.has(w) ? w : "_"));
+
+const tally = (lines: readonly string[]): Map<string, number> =>
+	lines.reduce((m, l) => m.set(l, (m.get(l) ?? 0) + 1), new Map<string, number>());
+
+/** The comment texts of `after` that are new there (absent from the parent's version of the file). */
+function newComments(after: string, parentText: string): Set<string> {
+	const old = new Set(parentText.split("\n").flatMap((l) => commentText(l) ?? []));
+	return new Set(
+		after
+			.split("\n")
+			.flatMap((l) => commentText(l) ?? [])
+			.filter((c) => !old.has(c)),
+	);
+}
+
 /**
  * Whether the code of `before` merely became comments. Lines that are code anywhere in the child
  * tree were moved or kept, not commented out; only comment lines that are new in the child's file
  * (absent from `parentText`, the parent's version of it) count as the commented copy. At least
- * `MERGE_SHARE` of the normalised code lines of `before` must have vanished from every code line
- * of the child and reappear as such new comment text. Commenting code out removes it from the
- * program and adds nothing, so it is a removal, never a consolidation or an absorption.
+ * `MERGE_SHARE` of the normalised code lines of `before` must have vanished (no other file holds
+ * them and this file holds fewer copies than before: a handler repeated in three places and
+ * commented out in two still leaves one) and reappear as such new comment text, exactly or up to the names in the line (code
+ * is often edited while it is commented out: `flat_input` becomes `flat_output` in the comment).
+ * Commenting code out removes it from the program and adds nothing, so it is a removal, never a
+ * consolidation or an absorption.
  */
 export function commentedOut(
 	before: readonly string[],
@@ -249,11 +276,48 @@ export function commentedOut(
 	parentText: string,
 	child: Tree,
 ): boolean {
-	const lines = after.split("\n");
-	const old = new Set(parentText.split("\n").flatMap((l) => commentText(l) ?? []));
-	const comments = new Set(lines.flatMap((l) => commentText(l) ?? []).filter((c) => !old.has(c)));
-	const code = new Set([...child.values()].flatMap((text) => normalise(text.split("\n"))));
+	const comments = newComments(after, parentText);
+	const masked = new Set([...comments].map(skeleton));
+	const elsewhere = new Set(
+		[...child.values()].flatMap((text) => (text === after ? [] : normalise(text.split("\n")))),
+	);
+	const [was, now] = [
+		tally(normalise(parentText.split("\n"))),
+		tally(normalise(after.split("\n"))),
+	];
 	const all = normalise(before);
-	const lost = all.filter((line) => !code.has(line) && comments.has(line));
+	const lost = all.filter(
+		(line) =>
+			!elsewhere.has(line) &&
+			(now.get(line) ?? 0) < (was.get(line) ?? 0) &&
+			(comments.has(line) || masked.has(skeleton(line))),
+	);
 	return all.length > 0 && lost.length / all.length >= MERGE_SHARE;
+}
+
+/**
+ * Whether the methods a class lost were mostly commented out: of the defs of class `owner` that
+ * no longer exist as code anywhere in the child, at least `MERGE_SHARE` reappear as new `def`
+ * comments in the class's file. A class can shed an interface by commenting its methods out while
+ * the rest of its text is rewritten, so the line share of {@link commentedOut} stays low.
+ */
+export function commentedMethods(
+	owner: string,
+	parentText: string,
+	after: string,
+	child: Tree,
+): boolean {
+	const kept = new Set(
+		[...child.values()].flatMap((t) =>
+			scanText(t)
+				.defs.filter((d) => d.cls === owner)
+				.map((d) => d.name),
+		),
+	);
+	const gone = scanText(parentText).defs.filter((d) => d.cls === owner && !kept.has(d.name));
+	const comments = newComments(after, parentText);
+	const hit = gone.filter((d) =>
+		[...comments].some((c) => new RegExp(`^(?:async )?def ${d.name}\\(`).test(c)),
+	);
+	return hit.length > 0 && hit.length / gone.length >= MERGE_SHARE;
 }

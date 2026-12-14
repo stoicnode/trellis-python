@@ -6,6 +6,7 @@
  */
 
 import { classInHome, commentedOut, isDefined } from "./commit-fix-defs.ts";
+import { renamedForwarder, stillForwards, stillThreaded } from "./commit-fix-disguise.ts";
 import type { FindingKind, KindFinding, SideFacts } from "./commit-fix-facts.ts";
 import {
 	absorbed,
@@ -83,11 +84,23 @@ function fateOfGone(p: KindFinding, input: CommitInput): [Fate, string] {
 		return ["skip", `${p.className} is gone: judged at class level`];
 	if (p.kind === "repeated-handler" && handlersRelocated(p.path, input.parent, input.child, home))
 		return ["moved", "the handlers reappear in other files"];
+	return fateOfVanished(p, input, home);
+}
+
+/** The fate of a finding whose file and class survive and whose handlers did not move. */
+function fateOfVanished(p: KindFinding, input: CommitInput, home: string): [Fate, string] {
+	const name = nameOf(p.owner);
+	if (stillThreaded(p, input))
+		return ["skip", `${name} is still passed through the same chain: not a fix`];
 	const lost = lostDefs(p, input);
+	const renamed = p.kind === "pass-through-method" && lost.length > 0 && renamedForwarder(p, input);
+	if (typeof renamed === "string") return ["moved", `${lost.join(", ")} was renamed to ${renamed}`];
 	if (lost.length > 0 && !absorbed(p.path, lost, input)) return ["skip", REMOVED(lost)];
 	if (p.kind === "pass-through-method" && stillDefined(p, input.child.get(home) ?? ""))
-		return ["uncertain", `${nameOf(p.owner)} is no longer a forwarder but still exists`];
-	return ["fixed", `${p.kind} ${nameOf(p.owner)} is gone from ${home}`];
+		return stillForwards(p, input)
+			? ["skip", `${name} still forwards: a forwarder that gained arguments is not a fix`]
+			: ["uncertain", `${name} is no longer a forwarder but still exists`];
+	return ["fixed", `${p.kind} ${name} is gone from ${home}`];
 }
 
 function stillDefined(p: KindFinding, text: string): boolean {
