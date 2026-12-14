@@ -131,52 +131,6 @@ export function manifestCandidates(manifest: Record<string, unknown>, subpath: s
 	return candidates.length > 0 ? candidates : ["index"];
 }
 
-/** Conditions that conventionally point at source, tried first among the fallback leaves. */
-const SOURCE_CONDITIONS = ["source", "development", "types"] as const;
-
-/** Every string leaf of an `exports` entry, source-ish conditions first (deterministic order). */
-function leafTargets(value: unknown, conditions: readonly string[]): string[] {
-	if (typeof value === "string") return [value];
-	if (Array.isArray(value)) return value.flatMap((item) => leafTargets(item, conditions));
-	if (typeof value !== "object" || value === null) return [];
-	const map = value as Record<string, unknown>;
-	const priority = [...conditions, ...SOURCE_CONDITIONS].filter((key) => key in map);
-	const keys = [...new Set([...priority, ...Object.keys(map)])];
-	return keys.flatMap((key) => leafTargets(map[key], conditions));
-}
-
-/** The raw `exports` entry value for `subpath` (wildcards substituted), or undefined. */
-function exportsEntry(exports: unknown, key: string): { value: unknown; middle?: string } | null {
-	if (typeof exports === "string") return key === "." ? { value: exports } : null;
-	if (typeof exports !== "object" || exports === null) return null;
-	const map = exports as Record<string, unknown>;
-	if (Array.isArray(exports) || !Object.keys(map).some((entry) => entry.startsWith("."))) {
-		return key === "." ? { value: exports } : null;
-	}
-	if (map[key] !== undefined) return { value: map[key] };
-	for (const [pattern, value] of Object.entries(map)) {
-		const middle = wildcardMatch(pattern, key);
-		if (middle !== null) return { value, middle };
-	}
-	return null;
-}
-
-/**
- * Every declared target of the `exports` entry for `subpath`, regardless of
- * condition or shape (used only after the primary candidates resolved to no file).
- */
-export function exportsLeafCandidates(
-	exports: unknown,
-	subpath: string,
-	customConditions: readonly string[] = [],
-): string[] {
-	const entry = exportsEntry(exports, subpath === "" ? "." : `./${subpath}`);
-	if (entry === null) return [];
-	const leaves = leafTargets(entry.value, activeConditions(customConditions));
-	const middle = entry.middle;
-	return middle === undefined ? leaves : leaves.map((leaf) => leaf.replace("*", middle));
-}
-
 /** Output directory names that conventionally hold build output. */
 const OUTPUT_DIRS = new Set([
 	"dist",
@@ -227,7 +181,7 @@ export function sourceFallbackCandidates(declared: string, mapping: OutputMappin
 	const outDir = normalizeDir(mapping.outDir);
 	const rootDir = normalizeDir(mapping.rootDir);
 	if (outDir !== undefined && outDir !== "" && (base === outDir || base.startsWith(`${outDir}/`))) {
-		const rest = base.slice(outDir.length);
+		const rest = base.slice(outDir.length + 1);
 		add(joinDir(rootDir, rest));
 		add(`src/${rest}`);
 		add(rest);
@@ -240,8 +194,6 @@ export function sourceFallbackCandidates(declared: string, mapping: OutputMappin
 		if (rootDir !== undefined && rootDir !== "") add(`${rootDir}/${rest}`);
 		add(`src/${rest}`);
 		add(rest);
-	} else {
-		add(`src/${rest}`);
 	}
 	return out;
 }

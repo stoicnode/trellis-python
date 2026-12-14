@@ -105,22 +105,13 @@ describe("createGraphResolver unbuilt workspace source fallback", () => {
 		});
 	});
 
-	test("falls back through unsupported exports shapes and main/types fields", async () => {
-		await put(
-			"packages/arr/package.json",
-			JSON.stringify({ name: "@acme/arr", exports: { ".": ["./dist/index.js"] } }),
-		);
-		await put("packages/arr/src/index.ts", "");
+	test("falls back through main/types fields", async () => {
 		await put(
 			"packages/plain/package.json",
 			JSON.stringify({ name: "@acme/plain", main: "./dist/index.js", types: "./dist/index.d.ts" }),
 		);
 		await put("packages/plain/src/index.ts", "");
 		const r = await resolver();
-		expect(r.resolve("src/app.ts", site("@acme/arr"))).toMatchObject({
-			status: "local",
-			target: "packages/arr/src/index.ts",
-		});
 		expect(r.resolve("src/app.ts", site("@acme/plain"))).toMatchObject({
 			status: "local",
 			target: "packages/plain/src/index.ts",
@@ -142,5 +133,29 @@ describe("createGraphResolver unbuilt workspace source fallback", () => {
 			status: "unresolved",
 			reason: "no-target",
 		});
+	});
+
+	test("never falls back through a null exports exclusion or an unmatched condition", async () => {
+		await put(
+			"packages/core/package.json",
+			JSON.stringify({
+				name: "@acme/core",
+				exports: { "./*": "./dist/*.js", "./internal/*": null, "./b": { browser: "./dist/b.js" } },
+			}),
+		);
+		await put("packages/core/src/internal/x.ts", "");
+		await put("packages/core/src/b.ts", "");
+		const r = await resolver();
+		expect(r.resolve("src/app.ts", site("@acme/core/internal/x"))).toMatchObject({
+			status: "unresolved",
+		});
+		expect(r.resolve("src/app.ts", site("@acme/core/b"))).toMatchObject({ status: "unresolved" });
+	});
+
+	test("does not invent src for declared paths that are not build output", async () => {
+		await put("packages/raw/package.json", JSON.stringify({ name: "@acme/raw" }));
+		await put("packages/raw/src/index.ts", "");
+		const r = await resolver();
+		expect(r.resolve("src/app.ts", site("@acme/raw"))).toMatchObject({ status: "unresolved" });
 	});
 });

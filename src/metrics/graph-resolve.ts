@@ -60,7 +60,6 @@ import { resolveAsset } from "./graph-assets.ts";
 import type { EdgeResolution, GraphConfig } from "./graph-types.ts";
 import {
 	exportsCandidates,
-	exportsLeafCandidates,
 	findSourceFallback,
 	manifestCandidates,
 	packageOutputMapping,
@@ -289,10 +288,8 @@ function resolveWorkspacePackage(
 	let declared: string[];
 	if (manifest.exports !== undefined) {
 		const looked = exportsCandidates(manifest.exports, subpath, conditions);
-		declared = exportsLeafCandidates(manifest.exports, subpath, conditions);
 		if ("failure" in looked) {
-			const fallback = resolveSourceFallback(state, pkgPath, declared, options);
-			if (fallback !== null) return fallback;
+			// No fallback here: a null exclusion, condition mismatch or encapsulation failure is not absent build output.
 			return {
 				status: "unresolved",
 				reason: looked.failure,
@@ -300,7 +297,7 @@ function resolveWorkspacePackage(
 			};
 		}
 		candidates = looked.candidates;
-		declared = [...candidates, ...declared];
+		declared = candidates;
 	} else {
 		candidates = manifestCandidates(manifest, subpath);
 		const extra = (subpath === "" ? ["source", "module"] : []).map((field) => manifest[field]);

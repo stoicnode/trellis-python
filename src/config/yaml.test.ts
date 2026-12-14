@@ -12,6 +12,14 @@ describe("parseYaml", () => {
 		expect(parseYaml("a: 1\nb: yes\n")).toEqual({ a: 1, b: "yes" });
 	});
 
+	test("keeps merge keys and treats bare document markers as empty", () => {
+		expect(parseYaml("base: &b {x: 1}\nuse:\n  <<: *b\n  y: 2\n")).toEqual({
+			base: { x: 1 },
+			use: { x: 1, y: 2 },
+		});
+		expect(parseYaml("---\n...\n")).toBeUndefined();
+	});
+
 	test("throws on malformed documents", () => {
 		expect(() => parseYaml("a: [1, 2\n")).toThrow();
 	});
