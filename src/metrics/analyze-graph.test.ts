@@ -268,7 +268,48 @@ describe("analyzeDependencyGraph incompleteness surfacing", () => {
 			edgeKind: "dynamic",
 			reason: "non-literal-dynamic",
 		});
-		expect(byId(analysis.metrics).get("graph.edges.unresolved")?.state).toBe("incomplete");
+		const unresolved = byId(analysis.metrics).get("graph.edges.unresolved");
+		expect(unresolved?.state).toBe("complete");
+		expect(unresolved?.value).toBe(1);
+		expect(unresolved?.detail).toMatchObject({
+			blockingEdges: 0,
+			observedOnlyEdges: 1,
+			unresolvableByDesign: 1,
+		});
+		expect(analysis.graph.completeness).toBe("complete");
+	});
+
+	test("a genuinely unresolved static edge still makes the graph incomplete beside a non-literal import", async () => {
+		await put(
+			"src/app.ts",
+			'import "./missing";\ndeclare const name: string;\nexport const lazy = () => import(name);\n',
+		);
+		const { analysis } = await analyze();
+		const unresolved = byId(analysis.metrics).get("graph.edges.unresolved");
+		expect(unresolved?.state).toBe("incomplete");
+		expect(unresolved?.detail).toMatchObject({ blockingEdges: 1, unresolvableByDesign: 1 });
+		expect(analysis.graph.completeness).toBe("incomplete");
+	});
+
+	test("an unbuilt workspace entry resolves to source with a located fallback finding", async () => {
+		await put("package.json", JSON.stringify({ name: "root", workspaces: ["packages/*"] }));
+		await put(
+			"packages/core/package.json",
+			JSON.stringify({ name: "@acme/core", exports: { ".": "./dist/index.js" } }),
+		);
+		await put("packages/core/src/index.ts", "export const core = 1;\n");
+		await put("src/app.ts", 'import { core } from "@acme/core";\nexport const x = core;\n');
+		const { analysis } = await analyze();
+		const metrics = byId(analysis.metrics);
+		expect(metrics.get("graph.edges.unresolved")?.value).toBe(0);
+		expect(metrics.get("graph.edges.local")?.detail).toMatchObject({ sourceFallbacks: 1 });
+		const finding = analysis.findings.find((f) => f.kind === "graph.workspace-source-fallback");
+		expect(finding?.path).toBe("src/app.ts");
+		expect(finding?.facts).toMatchObject({
+			declared: "./dist/index.js",
+			target: "packages/core/src/index.ts",
+		});
+		expect(analysis.graph.completeness).toBe("complete");
 	});
 
 	test("parse diagnostics make edge metrics incomplete with partial values", async () => {

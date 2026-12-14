@@ -367,6 +367,11 @@ Semantics fixed by this decision:
   it mis-tokenizes template literals without manual re-scan state
   (reproduced); the AST walk is correct by construction and needs no second
   parse.
+  Revision `token-stream: v2` (trellis-57aa) enforces this literally: JSDoc
+  comment nodes and empty `SyntaxList` containers are not tokens. The revision
+  is recorded in the duplication analyzer identity options (§16 provenance),
+  so older artifacts compare as noncomparable; effects are in
+  `docs/corpus-validation.md`.
 - **Exact/normalized semantics**: every identifier maps to one placeholder
   and every literal (string, numeric, bigint, regex, template part) maps to
   one placeholder; all other tokens contribute their `SyntaxKind`. This
@@ -580,6 +585,27 @@ versioned calibration (§16.5).
   Ambiguous owners remain blocking unknown edges. TypeScript unresolved local
   intent remains blocking. This scope change is graph policy 1.2.0 and scoring
   version 0.4.0-provisional; older baselines require a fresh comparison.
+
+  Graph policy 1.6.0 and scoring 0.10.0-provisional (trellis-42ad,
+  trellis-a98b) change two measurement rules. (1) A non-literal `import(expr)`
+  is **unresolvable by design** in every language: it stays a located
+  `graph.unresolved-import` finding (reason `non-literal-dynamic`) and is
+  counted in `graph.edges.unresolved` (`detail.unresolvableByDesign`,
+  `observedOnlyEdges`), but it never counts as a blocking unknown edge, so it
+  alone neither marks the graph or cycle metrics `incomplete` nor withholds
+  the cycle score. Unresolved relative, alias, workspace-package and
+  ambiguous edges still block. (2) When a workspace package's declared entry
+  (`exports` leaf of any condition, `main`, `types`, `module`, `source`)
+  resolves to no file because build output is absent, resolution falls back
+  deterministically to source: the package tsconfig `outDir`→`rootDir`, then
+  conventional output directories (`dist/`, `lib/`, `build/`, `out/`, `esm/`,
+  `cjs/`, `types/`) mapped to `src/` or the package root, with emitted
+  extensions (`.js/.mjs/.cjs/.d.ts`) mapped to source and `index` probing. The
+  edge carries `sourceFallback.declared`, a located
+  `graph.workspace-source-fallback` finding is emitted, and
+  `graph.edges.local` `detail.sourceFallbacks` counts them. A declared file
+  that exists always wins; exports encapsulation is unchanged; nothing is
+  built or executed (SPEC §1). Older baselines require a fresh comparison.
 
   Starting with analyzer 0.5.0, graph policy 1.3.0 and cycle policy 1.2.0,
   `import-cycle.{groups,modules,density}.production` measure the graph induced
@@ -892,7 +918,7 @@ older reports without the area remain valid, and its absence reads as
 ## 7. Scoring — the provisional formula
 
 Scoring is a **pure function** of structural raw metrics. The initial formula
-is **provisional** (`scoringVersion: 0.9.0-provisional`) pending calibration
+is **provisional** (`scoringVersion: 0.10.0-provisional`) pending calibration
 against the fixed corpus (§14); normalization thresholds and weights are
 documented in §7.1 (landed with `trellis-00d5`) and recalibrated only with a
 scoring-version bump.

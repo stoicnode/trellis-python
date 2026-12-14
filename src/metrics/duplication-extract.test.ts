@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import ts from "typescript";
 import { collectTokenStream, type TokenStream } from "./duplication.ts";
 import { extractCloneGroups } from "./duplication-extract.ts";
 import { finalizeCandidateGroups } from "./duplication-finalize.ts";
@@ -79,6 +80,27 @@ function parity(streams: TokenStream[]) {
 	expect(actual.groups).toEqual(legacy.groups);
 	return actual;
 }
+
+describe("collectTokenStream trivia (SPEC 5.3, trellis-57aa)", () => {
+	test("JSDoc comments never enter the token stream", () => {
+		const plain = collectTokenStream(sourceFile("a", "function x() { return 1; }\n"));
+		const documented = collectTokenStream(
+			sourceFile(
+				"a",
+				"/** docs */\nfunction x() { return 1; }\n/**\n * @param a text\n */\nconst y = 2;\n",
+			),
+		);
+		expect(documented.kinds.slice(0, plain.kinds.length)).toEqual(plain.kinds);
+		expect(documented.rawKinds).not.toContain(ts.SyntaxKind.JSDoc);
+		expect(documented.kinds).toHaveLength(plain.kinds.length + 5);
+	});
+
+	test("empty SyntaxList containers are not tokens", () => {
+		const tokens = collectTokenStream(sourceFile("a", "function x(){}"));
+		expect(tokens.rawKinds).not.toContain(ts.SyntaxKind.SyntaxList);
+		expect(tokens.kinds).toHaveLength(6);
+	});
+});
 
 describe("extractCloneGroups", () => {
 	test("preserves threshold, empty, boundary and same-file periodic semantics", () => {

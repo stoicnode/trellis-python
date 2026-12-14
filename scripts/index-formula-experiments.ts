@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
-import yaml from "js-yaml";
+import { parseYaml } from "../src/config/yaml.ts";
 import { auditConfigSchema, type MetricValue } from "../src/contract/index.ts";
 import { discoverSourceInventory } from "../src/discovery/index.ts";
 import { analyzeComplexity } from "../src/metrics/analyze.ts";
@@ -76,7 +76,7 @@ function scopeConfig(manifestPath: string, scope: Scope) {
 	if (scope.configPath === undefined)
 		return auditConfigSchema.parse(scope.source === undefined ? {} : { source: scope.source });
 	return auditConfigSchema.parse(
-		yaml.load(readFileSync(resolve(dirname(manifestPath), scope.configPath), "utf8")),
+		parseYaml(readFileSync(resolve(dirname(manifestPath), scope.configPath), "utf8")),
 	);
 }
 

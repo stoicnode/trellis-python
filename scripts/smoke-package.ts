@@ -109,6 +109,15 @@ export function verifyPackedMetadata(packageDir: string): void {
 	if (bin === undefined || !existsSync(join(packageDir, bin))) {
 		throw new Error(`packed package has no usable bin.trellis entry (got ${String(bin)})`);
 	}
+	// npm normalises bin paths on publish: a leading "./" is stripped with a
+	// "script name was cleaned" warning (older npm dropped the entry outright,
+	// trellis-689e). Require the canonical form so the packed bin is stable.
+	if (bin.startsWith("./") || bin.startsWith("/")) {
+		throw new Error(`bin.trellis must be a bare relative path without "./" (got ${bin})`);
+	}
+	if (!readFileSync(join(packageDir, bin), "utf8").startsWith("#!")) {
+		throw new Error(`bin.trellis (${bin}) must start with a shebang line`);
+	}
 	const missing = REQUIRED_DEPENDENCIES.filter((dep) => manifest.dependencies?.[dep] === undefined);
 	if (missing.length > 0) {
 		throw new Error(`packed package is missing runtime dependencies: ${missing.join(", ")}`);

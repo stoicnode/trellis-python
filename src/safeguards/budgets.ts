@@ -18,6 +18,12 @@
  *   CI `run:` command naming the budget file (or invoking `jscpd`, which reads
  *   `.jscpd.json` by convention) — and that reference is CI-reachable →
  *   `structurally-wired`;
+ * - for coverage and file-size budgets, one hop is followed from a
+ *   CI-reachable command to the local script file it runs
+ *   (`ci → package script → scripts/check-*.ts`); a literal reference to the
+ *   budget path or basename in that file's source is enforcement
+ *   (trellis-b412). Files are read as text only, never imported or executed;
+ *   a script file that is not CI-reachable proves nothing;
  * - an unparseable budget file, or coverage thresholds living only in an
  *   executable test-runner config (`vitest.config.ts`, `jest.config.js`), →
  *   `unknown`: executable configuration is never imported or guessed;
@@ -28,7 +34,7 @@
 import type { Finding } from "../contract/index.ts";
 import { extractLocalPaths } from "./shell.ts";
 import type { SafeguardContext, SurfaceEvidence } from "./types.ts";
-import { brokenPathFindings, ciReachableScripts } from "./wiring.ts";
+import { brokenPathFindings, ciReachableScripts, describeReach, type Reach } from "./wiring.ts";
 
 /** One budget kind's file surfaces and how its enforcing check is recognized. */
 interface BudgetSpec {
@@ -40,20 +46,29 @@ interface BudgetSpec {
 	 * config by convention.
 	 */
 	enforcedBy: (body: string, budgetPath: string) => boolean;
+	/**
+	 * True when one hop into a CI-reachable local script file counts: the file's
+	 * source naming the budget path (or its basename) is enforcement evidence
+	 * (trellis-b412). The file is read as text only, never imported or run.
+	 */
+	followScriptFiles: boolean;
 }
 
 const BUDGET_SPECS: Record<string, BudgetSpec> = {
 	"coverage-budget": {
 		files: ["scripts/coverage-budgets.json", "coverage-budgets.json"],
 		enforcedBy: (body, budgetPath) => body.includes(budgetPath),
+		followScriptFiles: true,
 	},
 	"file-size-budget": {
 		files: ["scripts/file-size-budgets.json", "file-size-budgets.json"],
 		enforcedBy: (body, budgetPath) => body.includes(budgetPath),
+		followScriptFiles: true,
 	},
 	"duplication-budget": {
 		files: [".jscpd.json"],
 		enforcedBy: (body) => /\bjscpd\b/.test(body),
+		followScriptFiles: false,
 	},
 };
 
@@ -65,24 +80,78 @@ const EXECUTABLE_COVERAGE_CONFIGS = [
 	"jest.config.js",
 ];
 
-/** True when `body` runs the check directly or via a `run` reference chain. */
+/** Script-file extensions whose source may name a budget (read as text only). */
+const SCRIPT_FILE_RE = /\.(?:[cm]?[jt]s|tsx|jsx|sh|bash|py)$/;
+
+/**
+ * One hop from a CI-reachable command body to a local script file it runs: a
+ * literal reference to the budget path or its basename in that file's source
+ * is enforcement. Returns the evidence note or `null`.
+ */
+async function scriptFileNamesBudget(
+	ctx: SafeguardContext,
+	body: string,
+	budgetPath: string,
+	origin: string,
+): Promise<string | null> {
+	const basename = budgetPath.slice(budgetPath.lastIndexOf("/") + 1);
+	for (const rel of extractLocalPaths(body)) {
+		if (rel === budgetPath || !SCRIPT_FILE_RE.test(rel)) continue;
+		const source = await ctx.readText(rel);
+		if (source === null) continue;
+		if (source.includes(budgetPath) || source.includes(basename)) {
+			return `${origin} → ${rel} → ${budgetPath}`;
+		}
+	}
+	return null;
+}
+
+/** One-hop search: CI commands, then CI-reachable scripts, running a file that names the budget. */
+async function budgetNamedInScriptFile(
+	ctx: SafeguardContext,
+	budgetPath: string,
+	reachable: ReadonlyMap<string, Reach>,
+): Promise<string | null> {
+	for (const workflow of ctx.workflows) {
+		for (const command of workflow.commands) {
+			const hit = await scriptFileNamesBudget(ctx, command.text, budgetPath, workflow.path);
+			if (hit !== null) return hit;
+		}
+	}
+	for (const script of ctx.manifest?.scripts ?? []) {
+		const via = reachable.get(script.name);
+		if (via === undefined) continue;
+		const origin = describeReach(script.name, via);
+		const hit = await scriptFileNamesBudget(ctx, script.body, budgetPath, origin);
+		if (hit !== null) return hit;
+	}
+	return null;
+}
+
+/**
+ * The evidence note when a CI-reachable command or script enforces the
+ * budget: by naming it, or (when the spec allows) through one hop into a
+ * local script file that names it. `null` when no CI-reachable evidence exists.
+ */
 async function budgetEnforced(
 	ctx: SafeguardContext,
 	spec: BudgetSpec,
 	budgetPath: string,
 ): Promise<string | null> {
 	const scripts = ctx.manifest?.scripts ?? [];
-	const direct = scripts.find((s) => spec.enforcedBy(s.body, budgetPath));
 	const ciDirect = ctx.workflows.some((w) =>
 		w.commands.some((c) => spec.enforcedBy(c.text, budgetPath)),
 	);
 	if (ciDirect) return "a CI workflow invokes the enforcing check";
-	if (direct === undefined) return null;
 	// ciReachableScripts computes the full run-reference closure, so a hit here
 	// covers direct and transitive wiring alike.
-	const via = ciReachableScripts(ctx).get(direct.name);
-	if (via !== undefined) return `script '${direct.name}' is reachable from ${via.workflow}`;
-	return null;
+	const reachable = ciReachableScripts(ctx);
+	const direct = scripts.find((s) => reachable.has(s.name) && spec.enforcedBy(s.body, budgetPath));
+	if (direct !== undefined) {
+		const via = reachable.get(direct.name);
+		if (via !== undefined) return `script '${direct.name}' is reachable from ${via.workflow}`;
+	}
+	return spec.followScriptFiles ? await budgetNamedInScriptFile(ctx, budgetPath, reachable) : null;
 }
 
 /** Inspect one budget kind. */

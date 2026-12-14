@@ -51,6 +51,12 @@ jobs:
             exit 1
           fi
 
+      # Auth note (trellis-689e): this uses a classic NPM_TOKEN. npm trusted
+      # publishing (OIDC) is a possible alternative: `id-token: write` is
+      # already granted above and Node 24 ships npm >= 11.5.1. It needs a
+      # trusted publisher registered for @os-eco/trellis-cli on npmjs.com
+      # (this repo + publish.yml); the token step could then be dropped.
+      # Not switched here: that is an owner decision on the npm package.
       - name: Publish to npm
         if: steps.version-check.outputs.publish == 'true'
         env:
