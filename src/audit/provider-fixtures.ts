@@ -8,7 +8,8 @@
  * pinned jscpd artifact exactly as the audit does, so provider tests skip
  * (never fabricate) where the pinned tool is not installed.
  */
-import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { afterEach, beforeEach } from "bun:test";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AuditConfig, AuditReport } from "../contract/index.ts";
@@ -68,7 +69,31 @@ export async function seedClonePair(root: string): Promise<void> {
 	await putFile(root, "src/clone-b.ts", CLONE_FN);
 }
 
-/** The number of trellis-owned staged scratch directories currently in tmpdir. */
+/**
+ * Give every test in the calling scope a private temp root. Staging creates its
+ * scratch under `os.tmpdir()`, which honours `TMPDIR` at call time, so pointing
+ * `TMPDIR` at a per-test directory makes {@link stagedScratchCount} count only
+ * this test's scratch — never another process's or file's staging in the shared
+ * system temp (trellis-3dfe). Call at file/describe scope, before any
+ * `beforeEach` that creates workspaces, so those land in the private root too.
+ */
+export function useIsolatedScratchRoot(): void {
+	let root: string | undefined;
+	let previous: string | undefined;
+	beforeEach(async () => {
+		previous = process.env.TMPDIR;
+		root = await mkdtemp(join(tmpdir(), "trellis-test-root-"));
+		process.env.TMPDIR = root;
+	});
+	afterEach(async () => {
+		if (previous === undefined) delete process.env.TMPDIR;
+		else process.env.TMPDIR = previous;
+		if (root !== undefined) await rm(root, { recursive: true, force: true });
+		root = undefined;
+	});
+}
+
+/** The number of trellis-owned staged scratch directories currently in tmpdir (see {@link useIsolatedScratchRoot}). */
 export async function stagedScratchCount(): Promise<number> {
 	const entries = await readdir(tmpdir());
 	return entries.filter((entry) => entry.startsWith("trellis-staged-")).length;

@@ -12,6 +12,7 @@ import {
 	providerEntry,
 	seedClonePair,
 	stagedScratchCount,
+	useIsolatedScratchRoot,
 } from "../../audit/provider-fixtures.ts";
 import { auditReportSchema } from "../../contract/index.ts";
 import { providerCapabilityStatus } from "../capabilities.ts";
@@ -39,6 +40,8 @@ import { PINNED_TOOLS, pinnedTool } from "../manifest.ts";
  */
 
 const PACKAGE_JSON = resolve(import.meta.dir, "../../../package.json");
+
+useIsolatedScratchRoot();
 
 let repo: string;
 

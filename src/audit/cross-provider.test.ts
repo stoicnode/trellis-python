@@ -12,6 +12,7 @@ import {
 	putFile,
 	seedClonePair,
 	TINY_FN,
+	useIsolatedScratchRoot,
 } from "./provider-fixtures.ts";
 import { runWorkspaceAudit } from "./run.ts";
 
@@ -29,6 +30,7 @@ const selection = {
 	},
 	sonarjs: {},
 };
+useIsolatedScratchRoot();
 let root: string;
 beforeEach(async () => {
 	root = await mkdtemp(join(tmpdir(), "trellis-cross-provider-"));

@@ -6,7 +6,12 @@ import { discoverSourceInventory } from "../discovery/index.ts";
 import { runKnipAnalysis } from "../providers/knip/analysis.ts";
 import { compileReachabilityPolicy } from "../providers/knip/policy.ts";
 import { resolvePinnedTool } from "../providers/resolve.ts";
-import { KNIP_TOOL_AVAILABLE, providerAuditConfig, seedClonePair } from "./provider-fixtures.ts";
+import {
+	KNIP_TOOL_AVAILABLE,
+	providerAuditConfig,
+	seedClonePair,
+	useIsolatedScratchRoot,
+} from "./provider-fixtures.ts";
 import { runProviderAnalyses } from "./providers.ts";
 
 /**
@@ -22,6 +27,7 @@ import { runProviderAnalyses } from "./providers.ts";
 /** Real-binary tests run only where the pinned knip resolved on this host. */
 const TOOL_AVAILABLE = KNIP_TOOL_AVAILABLE;
 
+useIsolatedScratchRoot();
 let repo: string;
 
 beforeEach(async () => {
