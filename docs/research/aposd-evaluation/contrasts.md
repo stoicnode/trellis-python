@@ -111,6 +111,49 @@ in the held-out aggregate, never in direction or the gate. The gate rules are un
 includes real-contrast) and on `real-contrast` alone, and the direction tables list real-contrast
 and injected rows separately.
 
+## Reproducing the real-contrast run on another machine
+
+Everything the run needs is in the repository except the history trees, which are re-exported
+from github.com at the exact commits `contrasts.json` records (`meta.pin`, `meta.tip`). The
+Source B files are committed under [`corpus/aposd-contrast-fixes/`](../../../corpus/aposd-contrast-fixes):
+`<unit-id>/{before,after}/<path>` is the single file per side (an exception-density unit needs
+nothing else for triage and packets; the packets were checked identical to the full-tree ones),
+and each `PROVENANCE.md` names the upstream repository, pinned commit, licence (full upstream
+text) and that the `after` file is modified by Claude Opus, cleanup only. Three of the seven
+authored fixes are committed, the three that survive the strict rule (sqlalchemy oracle
+`base.py`, dateutil `_parser.py`, click `testing.py`; licences MIT, Apache-2.0/BSD-3-Clause,
+BSD-3-Clause). The other four failed the strict rule and no contrast uses them.
+
+```bash
+# 1. History trees only (7 contrasts: numpy, tornado, click; one blobless clone each, https to
+#    github.com only, no target command). Pins are read from contrasts.json, never re-derived.
+bun scripts/aposd-contrast-trees.ts \
+  --contrasts docs/research/aposd-evaluation/data/contrasts/contrasts.json \
+  --tree-root /tmp/contrast-trees --clone-root /tmp/contrast-clones
+#    add --plan-only to list the exports without touching the network; manifests default to
+#    corpus/python-calibration/{manifest,survival-extra-manifest}.json
+
+# 2. Plan (no key, no model): expect 14 items for 7 contrasts, 70 requests, worst case about
+#    USD 0.13 per preamble setting (force-all, k=5)
+bun scripts/aposd-model-harness.ts --source real-contrast \
+  --contrasts docs/research/aposd-evaluation/data/contrasts/contrasts.json \
+  --prepared-root /tmp/contrast-trees --latest-root /tmp/contrast-trees \
+  --fixes-root corpus/aposd-contrast-fixes --arm force-all --preamble off --runs 5 --dry-run
+
+# 3. Live: --juror jev (OPENROUTER_API_KEY in the environment) or --juror claude-cli; run each
+#    preamble setting. Records and metrics must be outside the repository.
+bun scripts/aposd-model-harness.ts --source real-contrast \
+  --contrasts docs/research/aposd-evaluation/data/contrasts/contrasts.json \
+  --prepared-root /tmp/contrast-trees --latest-root /tmp/contrast-trees \
+  --fixes-root corpus/aposd-contrast-fixes --juror jev --arm force-all --preamble off --runs 5 \
+  --record /tmp/jev-contrast-off.json --json /tmp/jev-contrast-off.metrics.json
+#    repeat with --preamble on and a new --record/--json pair, then with --juror claude-cli
+```
+
+`--prepared-root` and `--latest-root` may be the same directory: old pins sit under
+`<repo>/<window>/<scope>` and tips under `<repo>/tip/<scope>`. The dry run over trees built this
+way printed byte-identical output to a run over the original session's trees.
+
 ## Run of 2026-12-14 (second dump, seed `contrast-1`)
 
 The first dump used a wrong held-out list (`click`, `numpy`, `requests`, `sniffio`) and was
