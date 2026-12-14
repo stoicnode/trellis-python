@@ -22,7 +22,9 @@
  * build outputs surface as documented `unresolved` (`no-target`) edges.
  */
 
-import type { UnresolvedReason } from "./graph-types.ts";
+import { relative } from "node:path";
+import type ts from "typescript";
+import type { EdgeResolution, UnresolvedReason } from "./graph-types.ts";
 
 /** Built-in conditions tried after a governing tsconfig's custom conditions. */
 const EXPORTS_CONDITIONS = ["import", "require", "default", "types"] as const;
@@ -242,4 +244,32 @@ export function sourceFallbackCandidates(declared: string, mapping: OutputMappin
 		add(`src/${rest}`);
 	}
 	return out;
+}
+
+/** The package's own `outDir`/`rootDir` mapping, relative to the package root (SPEC §5.4). */
+export function packageOutputMapping(pkgAbs: string, options: ts.CompilerOptions): OutputMapping {
+	const rel = (dir: string | undefined): string | undefined =>
+		dir === undefined ? undefined : relative(pkgAbs, dir).replace(/\\/g, "/");
+	return {
+		...(options.outDir === undefined ? {} : { outDir: rel(options.outDir) }),
+		...(options.rootDir === undefined ? {} : { rootDir: rel(options.rootDir) }),
+	};
+}
+
+/** First declared entry whose source-mapped candidates resolve; records the declared entry. */
+export function findSourceFallback(
+	declared: readonly string[],
+	mapping: OutputMapping,
+	pkgPath: string,
+	attempt: (candidate: string) => EdgeResolution | null,
+): EdgeResolution | null {
+	for (const entry of declared) {
+		for (const candidate of sourceFallbackCandidates(entry, mapping)) {
+			const classified = attempt(candidate);
+			if (classified?.status === "local" || classified?.status === "out-of-scope") {
+				return { ...classified, sourceFallback: { declared: entry, packagePath: pkgPath } };
+			}
+		}
+	}
+	return null;
 }

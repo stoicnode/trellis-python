@@ -61,9 +61,9 @@ import type { EdgeResolution, GraphConfig } from "./graph-types.ts";
 import {
 	exportsCandidates,
 	exportsLeafCandidates,
+	findSourceFallback,
 	manifestCandidates,
-	type OutputMapping,
-	sourceFallbackCandidates,
+	packageOutputMapping,
 	wildcardMatch,
 } from "./graph-workspace.ts";
 
@@ -254,22 +254,9 @@ function resolvePackageCandidate(
 	return resolveModule(state, `./${cleaned}`, join(state.root, pkgPath, "package.json"), options);
 }
 
-/** The package's own `outDir`/`rootDir` mapping, relative to the package root (SPEC §5.4). */
-function packageOutputMapping(state: ResolverState, pkgPath: string): OutputMapping {
-	const options = governingOptions(state, join(state.root, pkgPath, "package.json"));
-	const pkgAbs = join(state.root, pkgPath);
-	const rel = (dir: string | undefined): string | undefined =>
-		dir === undefined ? undefined : relative(pkgAbs, dir).replace(/\\/g, "/");
-	return {
-		...(options.outDir === undefined ? {} : { outDir: rel(options.outDir) }),
-		...(options.rootDir === undefined ? {} : { rootDir: rel(options.rootDir) }),
-	};
-}
-
 /**
  * Source fallback for a workspace entry whose declared file is absent (unbuilt
- * clone; SPEC §5.4). Maps each declared entry back to source deterministically
- * and records the declared entry as evidence. Reads local files only.
+ * clone; SPEC §5.4). Reads local files only.
  */
 function resolveSourceFallback(
 	state: ResolverState,
@@ -277,18 +264,16 @@ function resolveSourceFallback(
 	declared: readonly string[],
 	options: ts.CompilerOptions,
 ): EdgeResolution | null {
-	const mapping = packageOutputMapping(state, pkgPath);
-	for (const entry of declared) {
-		for (const candidate of sourceFallbackCandidates(entry, mapping)) {
+	const pkgAbs = join(state.root, pkgPath);
+	return findSourceFallback(
+		declared,
+		packageOutputMapping(pkgAbs, governingOptions(state, join(pkgAbs, "package.json"))),
+		pkgPath,
+		(candidate) => {
 			const resolved = resolvePackageCandidate(state, pkgPath, candidate, options);
-			if (resolved === null) continue;
-			const classified = classifyTarget(state, resolved);
-			if (classified.status === "local" || classified.status === "out-of-scope") {
-				return { ...classified, sourceFallback: { declared: entry, packagePath: pkgPath } };
-			}
-		}
-	}
-	return null;
+			return resolved === null ? null : classifyTarget(state, resolved);
+		},
+	);
 }
 
 /** Resolve a bare specifier against the workspace package `pkgPath` (exports/main/types/index). */
@@ -318,14 +303,8 @@ function resolveWorkspacePackage(
 		declared = [...candidates, ...declared];
 	} else {
 		candidates = manifestCandidates(manifest, subpath);
-		const extra = subpath === "" ? ["source", "module"] : [];
-		declared = [
-			...candidates,
-			...extra.flatMap((field) => {
-				const value = manifest[field];
-				return typeof value === "string" ? [value] : [];
-			}),
-		];
+		const extra = (subpath === "" ? ["source", "module"] : []).map((field) => manifest[field]);
+		declared = [...candidates, ...extra.filter((value) => typeof value === "string")];
 	}
 	for (const candidate of candidates) {
 		const resolved = resolvePackageCandidate(state, pkgPath, candidate, options);

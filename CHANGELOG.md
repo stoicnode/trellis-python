@@ -9,6 +9,19 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 
 ## [Unreleased]
 
+### Fixed
+- A non-literal `import(expr)` is now unresolvable-by-design evidence: still a located `graph.unresolved-import` finding, but it no longer marks the dependency graph or cycle metrics incomplete or withholds the cycle score (trellis-42ad). Graph policy 1.6.0, scoring 0.10.0-provisional; older baselines need a fresh comparison.
+- Workspace packages whose declared entry names absent build output now fall back deterministically to source (tsconfig `outDir`/`rootDir`, then `dist/`/`lib/`/... to `src/`), recording `sourceFallback` evidence (trellis-a98b).
+- coverage-budget and file-size-budget safeguards follow CI command, package script, then local script file and report `structurally-wired` when that file names the budget (trellis-b412).
+- Native duplication token stream is `token-stream: v2`: JSDoc and empty `SyntaxList` nodes no longer enter the stream; pre-v2 artifacts compare as noncomparable (trellis-57aa).
+- Provider tests use a private scratch root; `trellis report --repo` test seeds two repos and asserts real narrowing (trellis-3dfe, trellis-87d9).
+- The auto-merge workflow job is skipped when `AUTO_MERGE_APP_ID` is unset (trellis-0ee4).
+- `package.json` `bin` and `repository.url` are npm-canonical so `npm publish` no longer cleans them; package smoke guards bin path and shebang (trellis-689e).
+
+### Changed
+- Migrated to js-yaml 5.6 through a shared `parseYaml` helper (empty documents stay `undefined`); YAML now uses the 1.2 core schema (`yes`/`no`/`on`/`off` load as strings) (trellis-06cd).
+- Added `docs/research/typescript-7-migration.md`; runtime `typescript` stays pinned at 6.0.3 (trellis-ea21).
+
 ### Added
 
 - `trellis review --design-review-cache <dir>` (alias `--haiku-cache`): caches finished,
