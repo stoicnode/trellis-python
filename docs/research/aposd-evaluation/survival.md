@@ -1,6 +1,6 @@
 # Commit-history survival test
 
-Generated 2026-12-13; seed `survival-1`. Research only: nothing here feeds scoring.
+Generated 2026-12-14; seed `survival-1`. Research only: nothing here feeds scoring.
 
 Question: are units that triage flagged or routed to a model at an old pin more often gone or substantially changed at the latest default-branch checkout than matched unflagged units of the same repository? Gone-or-changed means removed, renamed or moved, merged or inlined, or substantially changed (normalised line Jaccard under 0.5 or a changed public set).
 
@@ -63,6 +63,49 @@ Only the `one control each` row is independent. The other rows keep every matche
 | sqlalchemy | 2.32 [1.43, 3.87] (b=58, c=25, p=0.000) | 31 | 3.00 [1.37, 7.25] (b=27, c=9, p=0.004) |
 | tornado | 1.22 [0.83, 1.80] (b=62, c=51, p=0.347) | 41 | 1.21 [0.68, 2.17] (b=29, c=24, p=0.583) |
 | werkzeug | 1.40 [0.95, 2.07] (b=67, c=48, p=0.093) | 38 | 1.30 [0.73, 2.35] (b=30, c=23, p=0.410) |
+
+## Design-fixed outcome (second outcome; defined post hoc)
+
+**Status.** This outcome was defined after the gone-or-changed results above came back null and inconclusive, so it is post hoc with respect to that history, and it is not pre-registered. The definition (rules, margin, tie handling and primary row) was written before the data run, but this is not independently verifiable from the history: the rules, the code and the results landed in one commit. The rules were then revised after a review of those first results (the triage band was removed from the verdict, the fixed rule gained guards against renames, file splits and reformatting, and the sensitivity and net rows below were added), so the final definition is not blind to the data. The gone-or-changed outcome and its numbers are unchanged.
+
+Gone-or-changed is undirected churn: a reformat or an unrelated rewrite counts like a design fix. Design-fixed asks the directed question: did the unit's own rule metric move to the healthy side by at least a fixed margin (shallow-module: implementation per interface member, with the interface or decisions changed, or the class inlined into functions or an existing class; exception-density: handlers per module line, with the handler count itself down by the margin and the handlers not simply moved to another file). One definition is applied to flagged cases and to exempt controls, and the triage band is recorded as evidence but never enters the verdict. Evidence that conflicts or sits near the margin is `ambiguous` and gets a model packet (written to JSONL; no model is called here). Ambiguous units count as not fixed in the primary row; the ambiguous-dropped and ambiguous-counted-as-fixed rows bound that choice.
+
+| slice | flagged design-fixed | control design-fixed | conditional odds ratio (exact 95%) | min detectable flagged rate |
+| --- | --- | --- | --- | --- |
+| independent: one case per file, one control each (PRIMARY) | 3/43 = 7.0% | 5/43 = 11.6% | 0.50 [0.05, 3.49] (b=2, c=4, p=0.688) | 37.3% |
+| independent, baseline-matched: control in the worst quartile of its kind and repository | 2/26 = 7.7% | 1/26 = 3.8% | 2.00 [0.10, 117.99] (b=2, c=1, p=1.000) | 33.4% |
+| independent, baseline-matched fallback: matched control nearest the flag boundary | 3/43 = 7.0% | 3/43 = 7.0% | 1.00 [0.13, 7.47] (b=3, c=3, p=1.000) | 30.2% |
+| independent, ambiguous pairs dropped | 3/39 = 7.7% | 5/39 = 12.8% | 0.50 [0.05, 3.49] (b=2, c=4, p=0.688) | 40.5% |
+| independent, ambiguous counted as fixed | 4/43 = 9.3% | 8/43 = 18.6% | 0.43 [0.07, 1.88] (b=3, c=7, p=0.344) | 46.6% |
+| pooled over nested windows (not independent) | 6/113 = 5.3% | 13/275 = 4.7% | 1.00 [0.37, 2.68] (b=10, c=10, p=1.000) | 16.1% |
+| independent, shallow-module only (exploratory) | 2/11 = 18.2% | 1/11 = 9.1% | inf [0.03, inf] (b=1, c=0, p=1.000) | 63.6% |
+| independent, exception-density only (exploratory) | 1/32 = 3.1% | 4/32 = 12.5% | 0.25 [0.01, 2.53] (b=1, c=4, p=0.375) | 43.4% |
+
+Interpretation: 6 discordant pairs (b=2, c=4) and a minimum detectable flagged rate of 37.3%; with fewer than 10 discordant pairs this row is uninformative, not evidence of no effect.
+
+Ambiguous because the triage record vanished at the latest checkout, among the primary row's independent pairs: 0 flagged and 0 control units (counted as not fixed).
+
+**Regression to the mean.** Flagged cases were selected for an extreme (unhealthy) metric value at the pin, while controls were matched on size and path depth only, not on the metric. Extreme units tend to move back toward the middle with no design change, so cases have more room to improve and controls more room to worsen; that favours the flagged arm in the fixed comparison, and the fixed and worsened counts below show whether the arms differ in that direction. Applying one definition to both arms makes the rule symmetric in form, not in effect: it does not remove this bias. The rows here are partial checks, not corrections. The baseline-matched rows compare each case with a control from the unhealthy end of its exempt group (or, in the fallback, nearest the flag boundary), and the net rows compare fixed minus worsened per arm, which regression to the mean alone would be expected to push in opposite directions for the two arms. Neither can show the effect is absent, and neither identifies a causal design effect.
+
+Baseline-matched construction (deterministic, seed `survival-1`). The pin metric of every unit (depthRatio for shallow-module, handlers per module line for exception-density) is read as a badness, higher meaning worse. Within one repository window and kind, the worst quartile of exempt units starts at the nearest-rank 75th percentile of that badness. The strict row keeps the independent pairs whose paired control is strictly above it, in a group of at least 4 exempt units (26 of 43 pairs). A plain at-or-above rule would also have admitted 0 pairs only because their group is smaller than 4 and 1 only because the control ties the cutoff. That is fewer than 30 pairs, so the fallback row is also shown and is the one to read: it keeps every independent case and replaces its control with the one of the case's matched controls (up to three, within 25% size and the same depth) whose pin metric is nearest the flag boundary, taken as the healthiest pin metric among the flagged units of that kind and repository window; ties go to the seeded hash (43 pairs).
+
+Directional net (fixed minus worsened) per arm over the same pairs. The sign test counts pairs where the flagged unit's net score (+1 fixed, -1 worsened, 0 otherwise) is higher or lower than its control's, ties dropped; fixed and worsened counts are shown side by side because a gain in one that is matched by a loss in the other is not a design effect.
+
+| slice | flagged | control | pairs where flagged net is higher / lower / equal | sign-test p |
+| --- | --- | --- | --- | --- |
+| independent (PRIMARY pairs) | 3 fixed, 1 worsened, net +2 of 43 | 5 fixed, 2 worsened, net +3 of 43 | 4 / 5 / 34 | 1.000 |
+| independent, baseline-matched fallback | 3 fixed, 1 worsened, net +2 of 43 | 3 fixed, 5 worsened, net -2 of 43 | 8 / 4 / 31 | 0.388 |
+
+Category counts per arm (independent pairs, then every matched unit across nested windows):
+
+| set | arm | units | fixed | worsened | unrelated-change | removed | unchanged | ambiguous |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| independent | flagged | 43 | 3 | 1 | 15 | 4 | 19 | 1 |
+| independent | control | 43 | 5 | 2 | 10 | 8 | 15 | 3 |
+| pooled | flagged | 113 | 6 | 3 | 27 | 9 | 65 | 3 |
+| pooled | control | 275 | 13 | 23 | 45 | 23 | 161 | 10 |
+
+Ambiguous: 4 of 86 independent units and 13 of 388 pooled units. Units whose triage record vanished at the latest checkout (an interface shrinking below the shallow-module minimum, a class made private) are ambiguous too: 0 flagged and 0 control independent units (0 flagged and 0 control pooled), of the ambiguous counts in the table above. Their packets are in `docs/research/aposd-evaluation/data/design-fix-packets.jsonl`.
 
 ## Per window (EXPLORATORY, post-hoc)
 
@@ -166,7 +209,7 @@ Commits between the old pin and the tip that touch the unit's file (for a class,
 
 ## Checkouts and commits
 
-Each repository is one blobless clone under the work directory; old trees and the latest tree are exported from it with `git archive`. Latest is the default-branch tip at clone time.
+Each repository is one blobless clone under the work directory; old trees and the latest tree are exported from it with `git archive`. Latest is the commit pinned for each repository in the tips file (re-run with the same file for the same checkouts).
 
 | repository | cohort | window | scope | old pin | latest | months elapsed | cases |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -182,9 +225,9 @@ Each repository is one blobless clone under the work directory; old trees and th
 | rich | manifest | 24m | rich | 349042fd89 2024-05-01 | 3a109ccdff 2026-11-07 | 30.2 | 3 cases / 0 unmatched |
 | rich | manifest | 12m | rich | 2b0234ee83 2025-06-21 | 3a109ccdff 2026-11-07 | 16.6 | 2 cases / 1 unmatched |
 | rich | manifest | 3m | rich | 9d8f9a372c 2026-06-23 | 3a109ccdff 2026-11-07 | 4.5 | 3 cases / 0 unmatched |
-| numpy | manifest | 24m | numpy | ff1c4e61b7 2024-09-21 | 6f2fae69dd 2026-12-13 | 26.7 | 10 cases / 2 unmatched |
-| numpy | manifest | 12m | numpy | c8c3ea4464 2025-09-21 | 6f2fae69dd 2026-12-13 | 14.7 | 10 cases / 2 unmatched |
-| numpy | manifest | 3m | numpy | 0714bda057 2026-09-22 | 6f2fae69dd 2026-12-13 | 2.7 | 5 cases / 6 unmatched |
+| numpy | manifest | 24m | numpy | ff1c4e61b7 2024-09-21 | e3e07bf9b5 2026-12-13 | 26.7 | 10 cases / 2 unmatched |
+| numpy | manifest | 12m | numpy | c8c3ea4464 2025-09-21 | e3e07bf9b5 2026-12-13 | 14.7 | 10 cases / 2 unmatched |
+| numpy | manifest | 3m | numpy | 0714bda057 2026-09-22 | e3e07bf9b5 2026-12-13 | 2.7 | 5 cases / 6 unmatched |
 | sqlalchemy | manifest | 24m | lib/sqlalchemy | a32b917a88 2024-09-19 | 9a038afe71 2026-12-10 | 26.7 | 12 cases / 0 unmatched |
 | sqlalchemy | manifest | 12m | lib/sqlalchemy | fb3243475e 2025-09-20 | 9a038afe71 2026-12-10 | 14.6 | 12 cases / 0 unmatched |
 | sqlalchemy | manifest | 3m | lib/sqlalchemy | 6e870776cb 2026-09-21 | 9a038afe71 2026-12-10 | 2.6 | 11 cases / 1 unmatched |

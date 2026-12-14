@@ -1,5 +1,6 @@
 /** Aggregation of survival outcomes: arms, Wilson intervals, matched odds, file clusters. */
 
+import type { DesignFix } from "./design-fix.ts";
 import { type Matching, type Unit, unitId } from "./survival.ts";
 import {
 	type ConditionalOdds,
@@ -15,6 +16,8 @@ export interface UnitOutcome {
 	outcome: string;
 	/** Matching simplifying commits; null when history was unavailable for this unit. */
 	actRef: ActHit[] | null;
+	/** The design-fix result (src/research/design-fix.ts); absent without a latest triage scan. */
+	design?: DesignFix;
 }
 
 export interface ActHit {

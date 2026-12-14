@@ -27,6 +27,15 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 
 ### Added
 
+- Survival test (research only): a second, directed outcome `design-fixed` beside gone-or-changed.
+  A deterministic categoriser (`src/research/design-fix.ts`) labels each unit fixed, worsened,
+  unrelated-change, removed, unchanged or ambiguous from its own APOSD rule metric, with one fixed
+  margin applied to flagged cases and controls alike; ambiguous units are written as yes/no model
+  packets (`--packets`), and no model is called. See `docs/research/aposd-evaluation/design-fix.md`.
+  Review follow-up: the triage band no longer enters the verdict; `fixed` is guarded against
+  rename plus move, file splits, reformatting and one-handler changes; the report adds a
+  baseline-matched sensitivity row, a directional net row, a regression-to-the-mean caveat and a
+  generated interpretation sentence; the survival script gains `--tips` and `--tips-out`.
 - `trellis review --design-review-cache <dir>` (alias `--haiku-cache`): caches finished,
   quote-verified design-review requests by a hash of provider, model, rubric and masked request;
   refusals and failures are never stored. `--jev-cache` and `--haiku-cache` now reject a path that

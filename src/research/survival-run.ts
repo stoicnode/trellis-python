@@ -3,6 +3,7 @@
 import { readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import type { TriageScan } from "./aposd-triage.ts";
+import { categoriseDesignFix, pinBadness } from "./design-fix.ts";
 import { type Matching, matchControls, type Unit, unitId, unitsOf } from "./survival.ts";
 import type { UnitOutcome } from "./survival-analysis.ts";
 import { actRefHits, type DeepenFn, renameMap } from "./survival-history.ts";
@@ -39,6 +40,8 @@ export interface RepoInput {
 	pinTree: Tree;
 	latestTree: Tree;
 	scan: TriageScan;
+	/** Triage of the latest tree; without it the design-fixed outcome is not computed. */
+	latestScan?: TriageScan;
 }
 
 export interface RepoRun {
@@ -50,6 +53,8 @@ export interface RepoRun {
 	units: Unit[];
 	matching: Matching;
 	outcomes: Map<string, UnitOutcome>;
+	/** Pin metric of every unit as a badness (higher is worse); units triage cannot measure are absent. */
+	pinBadness: Map<string, number>;
 	history: { available: boolean; reason: string | null; tip: string | null };
 }
 
@@ -72,6 +77,7 @@ export async function evaluateRepo(
 			units: [],
 			matching: empty,
 			outcomes: new Map(),
+			pinBadness: new Map(),
 			history: NO_HISTORY,
 		};
 	const units = unitsOf(input.id, input.scan, input.pinTree);
@@ -105,7 +111,23 @@ export async function evaluateRepo(
 						unit.owner,
 					)
 				: null;
-		outcomes.set(unitId(unit), { outcome, goneOrChanged: goneOrChanged(outcome), actRef });
+		const design =
+			input.latestScan === undefined
+				? undefined
+				: categoriseDesignFix({
+						unit,
+						pin: input.pinTree,
+						latest: input.latestTree,
+						pinScan: input.scan,
+						latestScan: input.latestScan,
+						renames,
+					});
+		outcomes.set(unitId(unit), {
+			outcome,
+			goneOrChanged: goneOrChanged(outcome),
+			actRef,
+			...(design === undefined ? {} : { design }),
+		});
 	}
 	return {
 		id: input.id,
@@ -115,6 +137,12 @@ export async function evaluateRepo(
 		units,
 		matching,
 		outcomes,
+		pinBadness: new Map(
+			units.flatMap((u) => {
+				const b = pinBadness(u, input.pinTree, input.scan);
+				return b === null ? [] : [[unitId(u), b] as [string, number]];
+			}),
+		),
 		history: {
 			available: deep?.ok === true,
 			reason: deep === null ? NO_HISTORY.reason : deep.reason,

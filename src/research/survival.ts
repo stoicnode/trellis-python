@@ -77,7 +77,8 @@ export interface Matching {
 }
 
 export const CONTROLS_PER_CASE = 3;
-const SLOC_TOLERANCE = 0.25;
+/** Size tolerance of matching; the design-fix margin reuses it (src/research/design-fix.ts). */
+export const SLOC_TOLERANCE = 0.25;
 
 /**
  * Up to three same-repository, same-kind, unflagged controls per case within +-25% sloc and the

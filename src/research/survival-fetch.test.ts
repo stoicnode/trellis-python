@@ -269,4 +269,32 @@ describe("survival fetch", () => {
 		const unreachable = await runRepoWindows({ ...spec, pin: "1".repeat(40) }, options);
 		expect(unreachable.failures[0]).toMatchObject({ step: "reference", class: "no-such-commit" });
 	});
+
+	test("measures at a pinned latest commit instead of the clone's tip", async () => {
+		const { root, shas } = await history();
+		const work = temp();
+		mkdirSync(join(work, "c"), { recursive: true });
+		await localClone(root, join(work, "c"), "r");
+		const options = {
+			seed: "s",
+			cloneRoot: join(work, "c"),
+			treeRoot: join(work, "t"),
+			windows: [{ label: "3m", months: 0 }],
+			history: false,
+			git: offlineGit,
+		};
+		const spec = {
+			id: "r",
+			remote: REMOTE,
+			cohort: "extra",
+			scopes: ["pkg"],
+			pin: shas[0] as string,
+		};
+		const pinned = await runRepoWindows(spec, { ...options, tips: { r: shas[1] as string } });
+		expect(pinned.runs.map((r) => r.input.latestSha)).toEqual([shas[1] as string]);
+		const free = await runRepoWindows(spec, options);
+		expect(free.runs.map((r) => r.input.latestSha)).toEqual([shas[2] as string]);
+		const missing = await runRepoWindows(spec, { ...options, tips: { r: "1".repeat(40) } });
+		expect(missing.failures[0]).toMatchObject({ step: "pinned tip", class: "no-such-commit" });
+	});
 });

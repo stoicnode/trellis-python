@@ -2,6 +2,7 @@
 
 import { unitId } from "./survival.ts";
 import type { SliceResult } from "./survival-analysis.ts";
+import { renderDesignFixed } from "./survival-design-report.ts";
 import type { DedupedWindow, RunFailure } from "./survival-orchestrate.ts";
 import {
 	buildPooled,
@@ -215,6 +216,8 @@ export interface PooledHeader {
 	failures: readonly RunFailure[];
 	/** Windows whose old pin repeated an earlier window's and so were not run twice. */
 	deduped?: readonly DedupedWindow[];
+	/** The latest commits were pinned from a tips file, not read as the default-branch tip. */
+	tipsPinned?: boolean;
 }
 
 export function renderPooledSurvival(runs: readonly RepoRun[], header: PooledHeader): string {
@@ -266,6 +269,7 @@ export function renderPooledSurvival(runs: readonly RepoRun[], header: PooledHea
 		"",
 		looTable(p),
 		"",
+		renderDesignFixed(runs, p, header.seed),
 		"## Per window (EXPLORATORY, post-hoc)",
 		"",
 		"Window labels name how the old pin was chosen; the span is how far before the tip the pins actually sit, which differs by repository. The 3m window is the manifest pin itself, so its span is the pin's own age.",
@@ -294,7 +298,7 @@ export function renderPooledSurvival(runs: readonly RepoRun[], header: PooledHea
 		"",
 		"## Checkouts and commits",
 		"",
-		"Each repository is one blobless clone under the work directory; old trees and the latest tree are exported from it with `git archive`. Latest is the default-branch tip at clone time.",
+		`Each repository is one blobless clone under the work directory; old trees and the latest tree are exported from it with \`git archive\`. ${header.tipsPinned === true ? "Latest is the commit pinned for each repository in the tips file (re-run with the same file for the same checkouts)." : "Latest is the default-branch tip at clone time."}`,
 		"",
 		checkouts(runs),
 		"",

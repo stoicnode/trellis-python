@@ -31,6 +31,8 @@ export interface Pooled {
 	clustered: SliceResult[];
 	leaveOneOut: Array<{ left: string; pooled: SliceResult; clustered: SliceResult }>;
 	spikes: Spike[];
+	/** The independent pairs (one case per file, one control each) behind the primary estimate. */
+	independent: Matched[];
 }
 
 /** Controls at least this gone-or-changed, and this many times the other repositories', spike. */
@@ -108,7 +110,12 @@ export function buildPooled(
 	const windows = labels((x) => x.window).sort((a, b) => windowRank(b) - windowRank(a));
 	const cohorts = labels((x) => x.cohort);
 	const repoNames = labels((x) => x.repo);
+	const independent = keepOnePerFile(rows).map((m) => ({
+		unit: m.unit,
+		controls: m.controls.slice(0, 1),
+	}));
 	return {
+		independent,
 		primary: slice("all windows, all repositories", () => true),
 		cohorts: cohorts.map((c) => slice(`${c} repositories`, (x) => x.cohort === c)),
 		windows: windows.flatMap((w) => [
@@ -120,11 +127,7 @@ export function buildPooled(
 		repos: repoNames.map((r) => slice(r, (x) => x.repo === r)),
 		clustered: [
 			clusteredOf("one case per file, all", () => true),
-			analyseSlice(
-				"one case per file, one control each",
-				keepOnePerFile(rows).map((m) => ({ unit: m.unit, controls: m.controls.slice(0, 1) })),
-				outcomes,
-			),
+			analyseSlice("one case per file, one control each", independent, outcomes),
 			...cohorts.map((c) => clusteredOf(`one case per file, ${c}`, (x) => x.cohort === c)),
 		],
 		leaveOneOut: repoNames.map((left) => ({

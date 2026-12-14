@@ -7,7 +7,7 @@
 
 import { join } from "node:path";
 import { z } from "zod";
-import { triageRecordsIn } from "./aposd-triage.ts";
+import { type TriageScan, triageRecordsIn } from "./aposd-triage.ts";
 import {
 	cloneBlobless,
 	commitAtOrBefore,
@@ -77,6 +77,8 @@ export interface RunOptions {
 	treeRoot: string;
 	windows: readonly WindowSpec[];
 	history: boolean;
+	/** Pinned latest commit per repository id; a repository without an entry uses the clone's tip. */
+	tips?: Readonly<Record<string, string>>;
 	/** The git runner (tests inject one); the default is the hardened runner. */
 	git?: GitRunner;
 }
@@ -100,6 +102,7 @@ interface WindowJob {
 	cloned: Cloned;
 	reference: { sha: string; date: string };
 	latestTree: Map<string, string>;
+	latestScan: TriageScan;
 	options: RunOptions;
 	/** Old pins already used for this scope, by commit, with the window that used each. */
 	seen: Map<string, string>;
@@ -153,6 +156,7 @@ async function runWindow(job: WindowJob): Promise<RepoRun | RunFailure | Deduped
 			latestSha: cloned.tip,
 			pinTree: await readPyTree(dir.dir),
 			latestTree: job.latestTree,
+			latestScan: job.latestScan,
 			scan: await triageRecordsIn(dir.dir),
 		},
 		{ seed: options.seed, deepen: options.history ? deepen : null, workDir: options.cloneRoot },
@@ -177,6 +181,13 @@ async function open(input: RepoSpec, options: RunOptions): Promise<Opened | RunF
 	const git = options.git ?? hardenedGit;
 	const cloned = await cloneBlobless(spec.remote, options.cloneRoot, spec.id, git);
 	if (!cloned.ok) return failure(spec.id, "clone", cloned.failure);
+	const pinned = options.tips?.[spec.id];
+	if (pinned !== undefined) {
+		const tip = await commitInfo(cloned.root, pinned, git);
+		if (!tip.ok) return failure(spec.id, "pinned tip", tip.failure);
+		cloned.tip = tip.sha;
+		cloned.tipDate = tip.date;
+	}
 	const reference =
 		spec.pin === null
 			? await commitAtOrBefore(
@@ -187,6 +198,19 @@ async function open(input: RepoSpec, options: RunOptions): Promise<Opened | RunF
 				)
 			: await commitInfo(cloned.root, spec.pin, git);
 	if (!reference.ok) return failure(spec.id, "reference", reference.failure);
+	if (pinned !== undefined) {
+		const ancestry = await git(cloned.root, [
+			"merge-base",
+			"--is-ancestor",
+			reference.sha,
+			cloned.tip,
+		]);
+		if (!ancestry.ok)
+			return failure(spec.id, "pinned tip", {
+				class: "no-such-commit",
+				message: `pinned tip ${cloned.tip.slice(0, 10)} does not descend from the pin ${reference.sha.slice(0, 10)}`,
+			});
+	}
 	return { spec, cloned, reference };
 }
 
@@ -206,6 +230,7 @@ async function runScope(opened: Opened, scope: string, options: RunOptions): Pro
 		return result;
 	}
 	const latestTree = await readPyTree(tipDir.dir);
+	const latestScan = await triageRecordsIn(tipDir.dir);
 	const seen = new Map<string, string>();
 	for (const window of options.windows) {
 		const done = await runWindow({
@@ -215,6 +240,7 @@ async function runScope(opened: Opened, scope: string, options: RunOptions): Pro
 			cloned,
 			reference,
 			latestTree,
+			latestScan,
 			options,
 			seen,
 		});
