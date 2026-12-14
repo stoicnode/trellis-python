@@ -9,6 +9,10 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 
 ## [Unreleased]
 
+### Fixed
+
+- The Claude CLI provider's environment allow-list now includes `USER` and `LOGNAME`; without them the CLI cannot find its macOS Keychain login and every call failed as `auth`.
+
 ### Added
 
 - `trellis review --design-review-cache <dir>` (alias `--haiku-cache`): caches finished,
