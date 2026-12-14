@@ -66,29 +66,44 @@ Only the `one control each` row is independent. The other rows keep every matche
 
 ## Design-fixed outcome (second outcome; defined post hoc)
 
-**Pre-registration status.** This outcome was defined after the gone-or-changed results above came back null and inconclusive, so it is post hoc with respect to that history. Its definition (rules, margin, tie handling and primary row) was fixed in `src/research/design-fix.ts` and `docs/research/aposd-evaluation/design-fix.md` before it was run on this data, and was not tuned afterwards. The gone-or-changed outcome and its numbers are unchanged.
+**Status.** This outcome was defined after the gone-or-changed results above came back null and inconclusive, so it is post hoc with respect to that history, and it is not pre-registered. The definition (rules, margin, tie handling and primary row) was written before the data run, but this is not independently verifiable from the history: the rules, the code and the results landed in one commit. The rules were then revised after a review of those first results (the triage band was removed from the verdict, the fixed rule gained guards against renames, file splits and reformatting, and the sensitivity and net rows below were added), so the final definition is not blind to the data. The gone-or-changed outcome and its numbers are unchanged.
 
-Gone-or-changed is undirected churn: a reformat or an unrelated rewrite counts like a design fix. Design-fixed asks the directed question: did the unit's own rule metric move to the healthy side by at least a fixed margin (shallow-module: implementation per interface member, or the class inlined into other code; exception-density: handlers per module line, with handlers actually removed). The same rule is applied to flagged cases and to exempt controls, so a control that improves by the same margin counts too. Evidence that conflicts or sits near the margin is `ambiguous` and gets a model packet (written to JSONL; no model is called here). Ambiguous units count as not fixed in the primary row; the two rows below it bound that choice.
+Gone-or-changed is undirected churn: a reformat or an unrelated rewrite counts like a design fix. Design-fixed asks the directed question: did the unit's own rule metric move to the healthy side by at least a fixed margin (shallow-module: implementation per interface member, with the interface or decisions changed, or the class inlined into functions or an existing class; exception-density: handlers per module line, with the handler count itself down by the margin and the handlers not simply moved to another file). One definition is applied to flagged cases and to exempt controls, and the triage band is recorded as evidence but never enters the verdict. Evidence that conflicts or sits near the margin is `ambiguous` and gets a model packet (written to JSONL; no model is called here). Ambiguous units count as not fixed in the primary row; the ambiguous-dropped and ambiguous-counted-as-fixed rows bound that choice.
 
 | slice | flagged design-fixed | control design-fixed | conditional odds ratio (exact 95%) | min detectable flagged rate |
 | --- | --- | --- | --- | --- |
-| independent: one case per file, one control each (PRIMARY) | 6/43 = 14.0% | 5/43 = 11.6% | 1.25 [0.27, 6.30] (b=5, c=4, p=1.000) | 37.3% |
-| independent, ambiguous pairs dropped | 6/39 = 15.4% | 5/39 = 12.8% | 1.25 [0.27, 6.30] (b=5, c=4, p=1.000) | 40.5% |
-| independent, ambiguous counted as fixed | 7/43 = 16.3% | 8/43 = 18.6% | 0.86 [0.24, 2.98] (b=6, c=7, p=1.000) | 46.6% |
-| pooled over nested windows (not independent) | 10/113 = 8.8% | 14/275 = 5.1% | 1.36 [0.59, 3.28] (b=15, c=11, p=0.557) | 16.7% |
+| independent: one case per file, one control each (PRIMARY) | 2/43 = 4.7% | 4/43 = 9.3% | 0.33 [0.01, 4.15] (b=1, c=3, p=0.625) | 33.9% |
+| independent, baseline-matched: control in the worst quartile of its kind and repository | 1/27 = 3.7% | 1/27 = 3.7% | 1.00 [0.01, 78.50] (b=1, c=1, p=1.000) | 32.4% |
+| independent, baseline-matched fallback: matched control nearest the flag boundary | 2/43 = 4.7% | 3/43 = 7.0% | 0.67 [0.06, 5.82] (b=2, c=3, p=1.000) | 30.2% |
+| independent, ambiguous pairs dropped | 2/41 = 4.9% | 4/41 = 9.8% | 0.33 [0.01, 4.15] (b=1, c=3, p=0.625) | 35.3% |
+| independent, ambiguous counted as fixed | 3/43 = 7.0% | 5/43 = 11.6% | 0.50 [0.05, 3.49] (b=2, c=4, p=0.688) | 37.3% |
+| pooled over nested windows (not independent) | 5/113 = 4.4% | 11/275 = 4.0% | 0.89 [0.30, 2.60] (b=8, c=9, p=1.000) | 14.9% |
 | independent, shallow-module only (exploratory) | 2/11 = 18.2% | 1/11 = 9.1% | inf [0.03, inf] (b=1, c=0, p=1.000) | 63.6% |
-| independent, exception-density only (exploratory) | 4/32 = 12.5% | 4/32 = 12.5% | 1.00 [0.19, 5.37] (b=4, c=4, p=1.000) | 43.4% |
+| independent, exception-density only (exploratory) | 0/32 = 0.0% | 3/32 = 9.4% | 0.00 [0.00, 2.42] (b=0, c=3, p=0.250) | 38.8% |
+
+Interpretation: 4 discordant pairs (b=1, c=3) and a minimum detectable flagged rate of 33.9%; with fewer than 10 discordant pairs this row is uninformative, not evidence of no effect.
+
+**Regression to the mean.** Flagged cases were selected for an extreme (unhealthy) metric value at the pin, while controls were matched on size and path depth only, not on the metric. Extreme units tend to move back toward the middle with no design change, so cases have more room to improve and controls more room to worsen; that favours the flagged arm in the fixed comparison, and the asymmetry in worsened counts below is its signature. Applying one definition to both arms makes the rule symmetric in form, not in effect: it does not remove this bias. The rows here are partial checks, not corrections. The baseline-matched rows compare each case with a control whose pin metric is also unhealthy, and the net rows compare fixed minus worsened per arm, which a pure drift toward the middle pushes in opposite directions for the two arms. Neither can show the effect is absent, and neither identifies a causal design effect.
+
+Baseline-matched construction (deterministic, seed `survival-1`). The pin metric of every unit (depthRatio for shallow-module, handlers per module line for exception-density) is read as a badness, higher meaning worse. Within one repository window and kind, the worst quartile of exempt units starts at the nearest-rank 75th percentile of that badness. The strict row keeps the independent pairs whose paired control is at or above it (27 of 43 pairs). That is fewer than 30 pairs, so the fallback row is also shown and is the one to read: it keeps every independent case and replaces its control with the one of the case's matched controls (up to three, within 25% size and the same depth) whose pin metric is nearest the flag boundary, taken as the healthiest pin metric among the flagged units of that kind and repository window; ties go to the seeded hash (43 pairs).
+
+Directional net (fixed minus worsened) per arm over the same pairs. The sign test counts pairs where the flagged unit's net score (+1 fixed, -1 worsened, 0 otherwise) is higher or lower than its control's, ties dropped; fixed and worsened counts are shown side by side because a gain in one that is matched by a loss in the other is not a design effect.
+
+| slice | flagged | control | pairs where flagged net is higher / lower / equal | sign-test p |
+| --- | --- | --- | --- | --- |
+| independent (PRIMARY pairs) | 2 fixed, 1 worsened, net +1 of 43 | 4 fixed, 1 worsened, net +3 of 43 | 2 / 4 / 37 | 0.688 |
+| independent, baseline-matched fallback | 2 fixed, 1 worsened, net +1 of 43 | 3 fixed, 3 worsened, net +0 of 43 | 5 / 4 / 34 | 1.000 |
 
 Category counts per arm (independent pairs, then every matched unit across nested windows):
 
 | set | arm | units | fixed | worsened | unrelated-change | removed | unchanged | ambiguous |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| independent | flagged | 43 | 6 | 1 | 13 | 4 | 18 | 1 |
-| independent | control | 43 | 5 | 2 | 10 | 8 | 15 | 3 |
-| pooled | flagged | 113 | 10 | 3 | 24 | 9 | 64 | 3 |
-| pooled | control | 275 | 14 | 23 | 44 | 23 | 161 | 10 |
+| independent | flagged | 43 | 2 | 1 | 16 | 4 | 19 | 1 |
+| independent | control | 43 | 4 | 1 | 11 | 8 | 18 | 1 |
+| pooled | flagged | 113 | 5 | 3 | 28 | 9 | 65 | 3 |
+| pooled | control | 275 | 11 | 17 | 48 | 23 | 171 | 5 |
 
-Ambiguous: 4 of 86 independent units and 13 of 388 pooled units. Their packets are in `docs/research/aposd-evaluation/data/design-fix-packets.jsonl`.
+Ambiguous: 2 of 86 independent units and 8 of 388 pooled units. Their packets are in `docs/research/aposd-evaluation/data/design-fix-packets.jsonl`.
 
 ## Per window (EXPLORATORY, post-hoc)
 

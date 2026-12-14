@@ -48,6 +48,7 @@ function fakeRun(repo: string, window: string, flagged: boolean[], controls: boo
 		units: [],
 		matching: { matched, unmatched: [] },
 		outcomes,
+		pinBadness: new Map(),
 		history: { available: false, reason: null, tip: null },
 	};
 }

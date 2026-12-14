@@ -4,16 +4,20 @@
  * usage: aposd-survival.ts --manifest <manifest.json> [--extra-manifest <survival-extra-manifest.json>]
  *        --out <survival.md> [--clone-root <dir>] [--tree-root <dir>] [--seed <text>]
  *        [--only <id,id>] [--no-history] [--packets <design-fix-packets.jsonl>]
+ *        [--tips <tips.json>] [--tips-out <tips.json>]
  * Every repository is fetched with `git clone --filter=blob:none --no-checkout` into the clone
  * root (an existing clone is fetched first); windows and the latest tree are exported with
  * `git archive`. Entries are validated (id, https github.com URL, commit hex, scope) and git runs
  * hardened (no prompts, https only, no hooks, timeouts). Without --clone-root/--tree-root the
  * work directories are fresh private temp directories; given ones must not exist or be yours.
+ * --tips pins each repository's latest commit (a JSON object of repository id to commit hex) so
+ * a re-run measures the same tips; --tips-out writes the latest commit each repository used.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { z } from "zod";
 import { designPackets } from "../src/research/survival-design-report.ts";
-import { prepareWorkDir } from "../src/research/survival-fetch.ts";
+import { commitSchema, prepareWorkDir, repoIdSchema } from "../src/research/survival-fetch.ts";
 import {
 	DEFAULT_WINDOWS,
 	type DedupedWindow,
@@ -31,6 +35,8 @@ function argument(args: string[], name: string, fallback?: string): string {
 	if (fallback !== undefined) return fallback;
 	throw new Error(`missing ${name}`);
 }
+
+const tipsSchema = z.record(repoIdSchema, commitSchema);
 
 type Entry = {
 	id: string;
@@ -61,6 +67,12 @@ function specs(args: string[]): RepoSpec[] {
 	return only === null ? all : all.filter((s) => only.includes(s.id));
 }
 
+/** The latest commit each repository was measured at, as JSON (sorted, so a re-run diffs cleanly). */
+function tipsUsed(runs: readonly RepoRun[]): string {
+	const tips = new Map(runs.map((r) => [r.meta.repo, r.input.latestSha] as const));
+	return `${JSON.stringify(Object.fromEntries([...tips].sort(([a], [b]) => a.localeCompare(b))), null, "\t")}\n`;
+}
+
 async function main(): Promise<void> {
 	const args = process.argv.slice(2);
 	const seed = argument(args, "--seed", "survival-1");
@@ -72,6 +84,9 @@ async function main(): Promise<void> {
 		args.includes("--tree-root") ? argument(args, "--tree-root") : undefined,
 		"survival-trees",
 	);
+	const tips = args.includes("--tips")
+		? tipsSchema.parse(JSON.parse(readFileSync(resolve(argument(args, "--tips")), "utf8")))
+		: undefined;
 	const runs: RepoRun[] = [];
 	const failures: RunFailure[] = [];
 	const deduped: DedupedWindow[] = [];
@@ -82,6 +97,7 @@ async function main(): Promise<void> {
 			treeRoot,
 			windows: DEFAULT_WINDOWS,
 			history: !args.includes("--no-history"),
+			...(tips === undefined ? {} : { tips }),
 		});
 		runs.push(...result.runs);
 		failures.push(...result.failures);
@@ -93,6 +109,8 @@ async function main(): Promise<void> {
 	}
 	if (args.includes("--packets"))
 		writeFileSync(resolve(argument(args, "--packets")), designPackets(runs));
+	if (args.includes("--tips-out"))
+		writeFileSync(resolve(argument(args, "--tips-out")), tipsUsed(runs));
 	writeFileSync(
 		resolve(argument(args, "--out")),
 		renderPooledSurvival(runs, {

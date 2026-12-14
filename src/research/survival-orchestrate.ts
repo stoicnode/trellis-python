@@ -77,6 +77,8 @@ export interface RunOptions {
 	treeRoot: string;
 	windows: readonly WindowSpec[];
 	history: boolean;
+	/** Pinned latest commit per repository id; a repository without an entry uses the clone's tip. */
+	tips?: Readonly<Record<string, string>>;
 	/** The git runner (tests inject one); the default is the hardened runner. */
 	git?: GitRunner;
 }
@@ -179,6 +181,13 @@ async function open(input: RepoSpec, options: RunOptions): Promise<Opened | RunF
 	const git = options.git ?? hardenedGit;
 	const cloned = await cloneBlobless(spec.remote, options.cloneRoot, spec.id, git);
 	if (!cloned.ok) return failure(spec.id, "clone", cloned.failure);
+	const pinned = options.tips?.[spec.id];
+	if (pinned !== undefined) {
+		const tip = await commitInfo(cloned.root, pinned, git);
+		if (!tip.ok) return failure(spec.id, "pinned tip", tip.failure);
+		cloned.tip = tip.sha;
+		cloned.tipDate = tip.date;
+	}
 	const reference =
 		spec.pin === null
 			? await commitAtOrBefore(

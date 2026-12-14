@@ -16,8 +16,8 @@ export interface UnitOutcome {
 	outcome: string;
 	/** Matching simplifying commits; null when history was unavailable for this unit. */
 	actRef: ActHit[] | null;
-	/** The design-fix category (src/research/design-fix.ts); null without a latest triage scan. */
-	design?: DesignFix | null;
+	/** The design-fix result (src/research/design-fix.ts); absent without a latest triage scan. */
+	design?: DesignFix;
 }
 
 export interface ActHit {

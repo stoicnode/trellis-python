@@ -1,144 +1,24 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { triageRecordsIn } from "./aposd-triage.ts";
+import { describe, expect, test } from "bun:test";
+import {
+	DEEP,
+	density,
+	FORWARDER,
+	handlers,
+	MIDDLE,
+	PLAIN,
+	shallow,
+	side,
+} from "./design-fix.fixtures.ts";
 import {
 	categoriseDesignFix,
 	DESIGN_MARGIN,
-	type DesignFix,
+	guarded,
+	type Measured,
 	movement,
 	packetsJsonl,
 	SNIPPET_LINES,
 	verdict,
 } from "./design-fix.ts";
-import type { UnitKind } from "./survival.ts";
-import { readPyTree } from "./survival-run.ts";
-
-const roots: string[] = [];
-afterEach(() => {
-	for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
-});
-
-async function side(files: Record<string, string>) {
-	const root = mkdtempSync(join(tmpdir(), "design-fix-"));
-	roots.push(root);
-	for (const [path, text] of Object.entries(files)) {
-		mkdirSync(dirname(join(root, path)), { recursive: true });
-		writeFileSync(join(root, path), text);
-	}
-	return { tree: await readPyTree(root), scan: await triageRecordsIn(root) };
-}
-
-const FORWARDER = `class Wrap:
-    def __init__(self, x):
-        self.x = x
-
-    def a(self, v):
-        return self.x.a(v)
-
-    def b(self, v):
-        return self.x.b(v)
-
-    def c(self, v):
-        return self.x.c(v)
-
-    def d(self, v):
-        return self.x.d(v)
-`;
-
-const DEEP = `class Wrap:
-    def __init__(self, x):
-        self.x = x
-        self.cache = {}
-
-    def a(self, v):
-        if v in self.cache:
-            return self.cache[v]
-        out = self._load(v)
-        self.cache[v] = out
-        return out
-
-    def _load(self, v):
-        total = 0
-        for item in self.x.items(v):
-            if item.ok:
-                total += item.size
-            else:
-                total -= 1
-        return total
-
-    def b(self, v):
-        rows = []
-        for item in self.x.items(v):
-            if item.ok:
-                rows.append(item.name)
-        return sorted(rows)
-`;
-
-const MIDDLE = `class Wrap:
-    def __init__(self, x):
-        self.x = x
-        self.cache = {}
-
-    def a(self, v):
-        if v in self.cache:
-            return self.cache[v]
-        out = self.x.items(v)
-        self.cache[v] = out
-        return out
-
-    def b(self, v):
-        return sorted(self.x.items(v))
-`;
-
-const reader = (i: number): string => `def read_${i}(path):
-    try:
-        with open(path) as handle:
-            return handle.read()
-    except OSError:
-        return None
-`;
-
-const handlers = (n: number): string => Array.from({ length: n }, (_, i) => reader(i)).join("\n\n");
-
-const PLAIN = `def read(path):
-    with open(path) as handle:
-        return handle.read()
-
-${Array.from({ length: 8 }, (_, i) => `def use_${i}(path):\n    return read(path).strip() + "${i}"`).join("\n\n")}
-
-def safe(path):
-    try:
-        return read(path)
-    except OSError:
-        return None
-`;
-
-async function run(
-	kind: UnitKind,
-	owner: string,
-	pin: Record<string, string>,
-	latest: Record<string, string>,
-	renames: ReadonlyMap<string, string> = new Map(),
-	path = owner === "module" ? "m.py" : "w.py",
-): Promise<DesignFix> {
-	const before = await side(pin);
-	const after = await side(latest);
-	return categoriseDesignFix({
-		unit: { repository: "r", kind, path, owner },
-		pin: before.tree,
-		latest: after.tree,
-		pinScan: before.scan,
-		latestScan: after.scan,
-		renames,
-	});
-}
-
-const shallow = (pin: string, latest: Record<string, string>) =>
-	run("shallow-module", "Wrap", { "w.py": pin }, latest);
-const density = (pin: string, latest: Record<string, string>, renames?: Map<string, string>) =>
-	run("exception-density", "module", { "m.py": pin }, latest, renames);
 
 describe("movement", () => {
 	test("reads the margin in both directions from one constant", () => {
@@ -158,12 +38,44 @@ describe("movement", () => {
 		expect(movement(0, 2, "higher")).toBe("better");
 	});
 
-	test("a better movement that triage still flags is a question, not a fix", () => {
-		expect(verdict("better", "exempt")[0]).toBe("fixed");
-		expect(verdict("better", "flag")[0]).toBe("ambiguous");
-		expect(verdict("near-better", "exempt")[0]).toBe("ambiguous");
-		expect(verdict("worse", "exempt")[0]).toBe("worsened");
-		expect(verdict("flat", "flag")[0]).toBe("unrelated-change");
+	test("reads the verdict from the movement alone, with no band argument", () => {
+		expect(verdict("better")[0]).toBe("fixed");
+		expect(verdict("near-better")[0]).toBe("ambiguous");
+		expect(verdict("worse")[0]).toBe("worsened");
+		expect(verdict("flat")[0]).toBe("unrelated-change");
+		expect(verdict.length).toBe(1);
+	});
+});
+
+describe("guarded", () => {
+	const at = (count: number | null, shape: string | null): Measured => ({
+		value: 0,
+		count,
+		shape,
+		band: "exempt",
+		path: "m.py",
+	});
+
+	test("lets a rate move only when its count moved the same way by the margin", () => {
+		expect(guarded("better", at(8, null), at(6, null))).toBe("better");
+		expect(guarded("better", at(8, null), at(7, null))).toBe("flat");
+		expect(guarded("better", at(8, null), at(9, null))).toBe("flat");
+		expect(guarded("near-better", at(9, null), at(8, null))).toBe("near-better");
+		expect(guarded("near-better", at(10, null), at(10, null))).toBe("flat");
+	});
+
+	test("guards the worse side too: a rate only worsens when its count rose by the margin", () => {
+		expect(guarded("worse", at(4, null), at(6, null))).toBe("worse");
+		expect(guarded("worse", at(4, null), at(4, null))).toBe("flat");
+		expect(guarded("worse", at(8, null), at(7, null))).toBe("flat");
+		expect(guarded("worse", at(8, null), at(9, null))).toBe("flat");
+	});
+
+	test("needs the structure to have changed in either direction", () => {
+		expect(guarded("better", at(null, "4/5/0"), at(null, "4/5/0"))).toBe("flat");
+		expect(guarded("worse", at(null, "4/5/0"), at(null, "4/5/0"))).toBe("flat");
+		expect(guarded("better", at(null, "4/5/0"), at(null, "2/3/0"))).toBe("better");
+		expect(guarded("flat", at(null, "4/5/0"), at(null, "2/3/0"))).toBe("flat");
 	});
 });
 

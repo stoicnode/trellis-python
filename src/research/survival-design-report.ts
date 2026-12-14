@@ -1,20 +1,43 @@
 /**
  * Report section for the design-fixed outcome (research only): the matched odds of a design fix
- * beside gone-or-changed, category counts per arm, and the ambiguous count. The outcome is the
- * same rule for flagged cases and controls (src/research/design-fix.ts).
+ * beside gone-or-changed, a baseline-matched sensitivity row and a directional net row against
+ * regression to the mean, category counts per arm, and the ambiguous count. The outcome is one
+ * definition for flagged cases and controls (src/research/design-fix.ts).
  */
 
+import { createHash } from "node:crypto";
 import { CATEGORIES, type Category, packetsJsonl } from "./design-fix.ts";
 import { type Matching, type Unit, unitId } from "./survival.ts";
 import { analyseSlice, type SliceResult, type UnitOutcome } from "./survival-analysis.ts";
 import type { Pooled } from "./survival-pooled.ts";
 import { oddsCell, pct } from "./survival-report.ts";
 import type { RepoRun } from "./survival-run.ts";
+import { conditionalOdds } from "./survival-stats.ts";
 
 type Matched = Matching["matched"][number];
 
 const categoryOf = (u: Unit, outcomes: ReadonlyMap<string, UnitOutcome>): Category | null =>
 	outcomes.get(unitId(u))?.design?.category ?? null;
+
+/** Fewer discordant pairs than this cannot carry an estimate. */
+export const MIN_DISCORDANT = 10;
+/** A minimum detectable flagged rate above this is too coarse to read a null as no effect. */
+export const COARSE_DETECTABLE_RATE = 0.25;
+/** The baseline-matched strict row needs this many pairs, else the fallback row is used. */
+export const MIN_BASELINE_PAIRS = 30;
+const WORST_QUANTILE = 0.75;
+
+/** The sentence beside the primary row, generated from its numbers. */
+export function interpretation(s: SliceResult): string {
+	const discordant = s.odds.caseOnly + s.odds.controlOnly;
+	const detectable = s.minimumDetectableRate;
+	const few = discordant < MIN_DISCORDANT;
+	const coarse = detectable === null || detectable > COARSE_DETECTABLE_RATE;
+	const seen = `${discordant} discordant pair${discordant === 1 ? "" : "s"} (b=${s.odds.caseOnly}, c=${s.odds.controlOnly}) and a minimum detectable flagged rate of ${pct(detectable)}`;
+	if (few || coarse)
+		return `Interpretation: ${seen}; with ${few ? `fewer than ${MIN_DISCORDANT} discordant pairs` : "a coarse minimum detectable rate"} this row is uninformative, not evidence of no effect.`;
+	return `Interpretation: ${seen}; enough pairs to read the interval as an estimate, subject to the regression-to-the-mean caveat below.`;
+}
 
 /** Outcomes where `goneOrChanged` carries the design-fixed flag; units without a design result are absent. */
 function fixedOutcomes(
@@ -81,12 +104,140 @@ export function designPackets(runs: readonly RepoRun[]): string {
 		runs.flatMap((r) =>
 			[...r.outcomes]
 				.filter(([id]) => matched.has(id))
-				.flatMap(([, o]) => (o.design === null || o.design === undefined ? [] : [o.design])),
+				.flatMap(([, o]) => (o.design === undefined ? [] : [o.design])),
 		),
 	);
 }
 
-export function renderDesignFixed(runs: readonly RepoRun[], p: Pooled): string {
+const seededHash = (seed: string, a: string, b: string): string =>
+	createHash("sha256").update(`${seed}\0${a}\0${b}`).digest("hex");
+
+const groupKey = (u: Unit): string => `${u.repository}\0${u.kind}`;
+
+export interface BaselineMatched {
+	/** Pairs whose control sits in the worst quartile of exempt units of its kind and repository. */
+	strict: Matched[];
+	/** Each case with the matched control nearest the flag boundary on the pin metric. */
+	fallback: Matched[];
+}
+
+/**
+ * Baseline-matched sensitivity pairs against regression to the mean. Units are ordered by their pin
+ * metric as a badness (higher is worse) within one repository window and kind. The worst quartile
+ * of exempt units starts at the nearest-rank 75th percentile of badness. The flag boundary is the
+ * healthiest pin metric among the flagged units of that group. The fallback picks, from the case's
+ * matched controls (up to three, same size band and depth), the one nearest that boundary, ties by
+ * seeded hash, so the whole construction is deterministic.
+ */
+export function baselineMatched(
+	runs: readonly RepoRun[],
+	independent: readonly Matched[],
+	all: readonly Matched[],
+	seed: string,
+): BaselineMatched {
+	const badness = new Map(runs.flatMap((r) => [...r.pinBadness]));
+	const exempt = new Map<string, number[]>();
+	const boundary = new Map<string, number>();
+	for (const unit of runs.flatMap((r) => r.units)) {
+		const b = badness.get(unitId(unit));
+		if (b === undefined) continue;
+		if (unit.band === "exempt")
+			exempt.set(groupKey(unit), [...(exempt.get(groupKey(unit)) ?? []), b]);
+		else boundary.set(groupKey(unit), Math.min(boundary.get(groupKey(unit)) ?? b, b));
+	}
+	const threshold = (u: Unit): number | undefined => {
+		const sorted = [...(exempt.get(groupKey(u)) ?? [])].sort((x, y) => x - y);
+		return sorted[Math.ceil(WORST_QUANTILE * sorted.length) - 1];
+	};
+	const matchedControls = new Map(all.map((m) => [unitId(m.unit), m.controls]));
+	const strict = independent.filter((m) => {
+		const control = m.controls[0];
+		const b = control === undefined ? undefined : badness.get(unitId(control));
+		const cut = control === undefined ? undefined : threshold(control);
+		return b !== undefined && cut !== undefined && b >= cut;
+	});
+	const fallback = independent.flatMap((m): Matched[] => {
+		const edge = boundary.get(groupKey(m.unit));
+		const near = (matchedControls.get(unitId(m.unit)) ?? m.controls)
+			.filter((c) => badness.has(unitId(c)))
+			.sort(
+				(a, b) =>
+					Math.abs((badness.get(unitId(a)) ?? 0) - (edge ?? 0)) -
+						Math.abs((badness.get(unitId(b)) ?? 0) - (edge ?? 0)) ||
+					(seededHash(seed, unitId(m.unit), unitId(a)) < seededHash(seed, unitId(m.unit), unitId(b))
+						? -1
+						: 1),
+			);
+		const pick = near[0];
+		return edge === undefined || pick === undefined ? [] : [{ unit: m.unit, controls: [pick] }];
+	});
+	return { strict, fallback };
+}
+
+interface Tally {
+	n: number;
+	fixed: number;
+	worsened: number;
+}
+
+const tally = (units: readonly Unit[], outcomes: ReadonlyMap<string, UnitOutcome>): Tally => ({
+	n: units.length,
+	fixed: units.filter((u) => categoryOf(u, outcomes) === "fixed").length,
+	worsened: units.filter((u) => categoryOf(u, outcomes) === "worsened").length,
+});
+
+const score = (u: Unit, outcomes: ReadonlyMap<string, UnitOutcome>): number => {
+	const c = categoryOf(u, outcomes);
+	return c === "fixed" ? 1 : c === "worsened" ? -1 : 0;
+};
+
+/**
+ * Directional net per arm (fixed minus worsened) and a sign test over the per-pair net score
+ * (case score minus control score, each +1 fixed, -1 worsened, 0 otherwise).
+ */
+function netTable(
+	rows: ReadonlyArray<{ label: string; pairs: readonly Matched[] }>,
+	outcomes: ReadonlyMap<string, UnitOutcome>,
+): string {
+	const arm = (t: Tally) =>
+		`${t.fixed} fixed, ${t.worsened} worsened, net ${t.fixed - t.worsened >= 0 ? "+" : ""}${t.fixed - t.worsened} of ${t.n}`;
+	return [
+		"| slice | flagged | control | pairs where flagged net is higher / lower / equal | sign-test p |",
+		"| --- | --- | --- | --- | --- |",
+		...rows.map(({ label, pairs }) => {
+			const known = pairs.filter(
+				(m) => outcomes.has(unitId(m.unit)) && m.controls.every((c) => outcomes.has(unitId(c))),
+			);
+			let up = 0;
+			let down = 0;
+			for (const m of known)
+				for (const c of m.controls) {
+					const d = score(m.unit, outcomes) - score(c, outcomes);
+					if (d > 0) up++;
+					if (d < 0) down++;
+				}
+			const total = known.reduce((a, m) => a + m.controls.length, 0);
+			const p = conditionalOdds(up, down).pValue;
+			return `| ${label} | ${arm(
+				tally(
+					known.map((m) => m.unit),
+					outcomes,
+				),
+			)} | ${arm(
+				tally(
+					known.flatMap((m) => m.controls),
+					outcomes,
+				),
+			)} | ${up} / ${down} / ${total - up - down} | ${p === null ? "n/a" : p.toFixed(3)} |`;
+		}),
+	].join("\n");
+}
+
+export function renderDesignFixed(
+	runs: readonly RepoRun[],
+	p: Pooled,
+	seed = "survival-1",
+): string {
 	const live = runs.filter((r) => r.excluded === null);
 	const primary = fixedOutcomes(live, false);
 	const upper = fixedOutcomes(live, true);
@@ -98,12 +249,29 @@ export function renderDesignFixed(runs: readonly RepoRun[], p: Pooled): string {
 	});
 	const known = (m: readonly Matched[]) => m.filter((x) => primary.has(unitId(x.unit)));
 	const kind = (k: Unit["kind"]) => independent.filter((m) => m.unit.kind === k);
+	const base = baselineMatched(live, known(independent), known(all), seed);
+	const strictShort = base.strict.length < MIN_BASELINE_PAIRS;
+	const main = analyseSlice(
+		"independent: one case per file, one control each (PRIMARY)",
+		known(independent),
+		primary,
+	);
 	const slices = [
+		main,
 		analyseSlice(
-			"independent: one case per file, one control each (PRIMARY)",
-			known(independent),
+			"independent, baseline-matched: control in the worst quartile of its kind and repository",
+			base.strict,
 			primary,
 		),
+		...(strictShort
+			? [
+					analyseSlice(
+						"independent, baseline-matched fallback: matched control nearest the flag boundary",
+						base.fallback,
+						primary,
+					),
+				]
+			: []),
 		analyseSlice(
 			"independent, ambiguous pairs dropped",
 			withoutAmbiguous(known(independent), primary),
@@ -130,11 +298,32 @@ export function renderDesignFixed(runs: readonly RepoRun[], p: Pooled): string {
 	return [
 		"## Design-fixed outcome (second outcome; defined post hoc)",
 		"",
-		"**Pre-registration status.** This outcome was defined after the gone-or-changed results above came back null and inconclusive, so it is post hoc with respect to that history. Its definition (rules, margin, tie handling and primary row) was fixed in `src/research/design-fix.ts` and `docs/research/aposd-evaluation/design-fix.md` before it was run on this data, and was not tuned afterwards. The gone-or-changed outcome and its numbers are unchanged.",
+		"**Status.** This outcome was defined after the gone-or-changed results above came back null and inconclusive, so it is post hoc with respect to that history, and it is not pre-registered. The definition (rules, margin, tie handling and primary row) was written before the data run, but this is not independently verifiable from the history: the rules, the code and the results landed in one commit. The rules were then revised after a review of those first results (the triage band was removed from the verdict, the fixed rule gained guards against renames, file splits and reformatting, and the sensitivity and net rows below were added), so the final definition is not blind to the data. The gone-or-changed outcome and its numbers are unchanged.",
 		"",
-		"Gone-or-changed is undirected churn: a reformat or an unrelated rewrite counts like a design fix. Design-fixed asks the directed question: did the unit's own rule metric move to the healthy side by at least a fixed margin (shallow-module: implementation per interface member, or the class inlined into other code; exception-density: handlers per module line, with handlers actually removed). The same rule is applied to flagged cases and to exempt controls, so a control that improves by the same margin counts too. Evidence that conflicts or sits near the margin is `ambiguous` and gets a model packet (written to JSONL; no model is called here). Ambiguous units count as not fixed in the primary row; the two rows below it bound that choice.",
+		"Gone-or-changed is undirected churn: a reformat or an unrelated rewrite counts like a design fix. Design-fixed asks the directed question: did the unit's own rule metric move to the healthy side by at least a fixed margin (shallow-module: implementation per interface member, with the interface or decisions changed, or the class inlined into functions or an existing class; exception-density: handlers per module line, with the handler count itself down by the margin and the handlers not simply moved to another file). One definition is applied to flagged cases and to exempt controls, and the triage band is recorded as evidence but never enters the verdict. Evidence that conflicts or sits near the margin is `ambiguous` and gets a model packet (written to JSONL; no model is called here). Ambiguous units count as not fixed in the primary row; the ambiguous-dropped and ambiguous-counted-as-fixed rows bound that choice.",
 		"",
 		table(slices),
+		"",
+		interpretation(main),
+		"",
+		"**Regression to the mean.** Flagged cases were selected for an extreme (unhealthy) metric value at the pin, while controls were matched on size and path depth only, not on the metric. Extreme units tend to move back toward the middle with no design change, so cases have more room to improve and controls more room to worsen; that favours the flagged arm in the fixed comparison, and the asymmetry in worsened counts below is its signature. Applying one definition to both arms makes the rule symmetric in form, not in effect: it does not remove this bias. The rows here are partial checks, not corrections. The baseline-matched rows compare each case with a control whose pin metric is also unhealthy, and the net rows compare fixed minus worsened per arm, which a pure drift toward the middle pushes in opposite directions for the two arms. Neither can show the effect is absent, and neither identifies a causal design effect.",
+		"",
+		`Baseline-matched construction (deterministic, seed \`${seed}\`). The pin metric of every unit (depthRatio for shallow-module, handlers per module line for exception-density) is read as a badness, higher meaning worse. Within one repository window and kind, the worst quartile of exempt units starts at the nearest-rank 75th percentile of that badness. The strict row keeps the independent pairs whose paired control is at or above it (${base.strict.length} of ${known(independent).length} pairs). ${strictShort ? `That is fewer than ${MIN_BASELINE_PAIRS} pairs, so the fallback row is also shown and is the one to read: it keeps every independent case and replaces its control with the one of the case's matched controls (up to three, within 25% size and the same depth) whose pin metric is nearest the flag boundary, taken as the healthiest pin metric among the flagged units of that kind and repository window; ties go to the seeded hash (${base.fallback.length} pairs).` : "It has enough pairs, so the fallback row is not used."}`,
+		"",
+		"Directional net (fixed minus worsened) per arm over the same pairs. The sign test counts pairs where the flagged unit's net score (+1 fixed, -1 worsened, 0 otherwise) is higher or lower than its control's, ties dropped; fixed and worsened counts are shown side by side because a gain in one that is matched by a loss in the other is not a design effect.",
+		"",
+		netTable(
+			[
+				{ label: "independent (PRIMARY pairs)", pairs: known(independent) },
+				{
+					label: strictShort
+						? "independent, baseline-matched fallback"
+						: "independent, baseline-matched",
+					pairs: strictShort ? base.fallback : base.strict,
+				},
+			],
+			primary,
+		),
 		"",
 		"Category counts per arm (independent pairs, then every matched unit across nested windows):",
 		"",

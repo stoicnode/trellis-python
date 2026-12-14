@@ -2,63 +2,38 @@
  * Design-fix categoriser for the survival test (research only; no model, no scoring input): did a
  * unit's own APOSD rule metric move to the healthy side between the pin and the latest checkout,
  * by a design change, rather than merely churn? The outcome is defined by metric movement only, so
- * it applies identically to flagged cases and exempt controls; the band is evidence, never a
- * precondition. Cases the rules cannot settle become `ambiguous` and carry a model packet (the
- * packet is only data here: nothing in this module calls a model).
+ * it applies identically to flagged cases and exempt controls. The triage band is recorded as
+ * evidence and never enters the verdict: only a flagged case can still be flagged, so a band rule
+ * would treat the arms differently. Units the rules cannot settle become `ambiguous` and carry a
+ * model packet (the packet is only data here: nothing in this module calls a model).
  */
 
 import type { Triage } from "../metrics/aposd-types.ts";
 import type { TriageScan } from "./aposd-triage.ts";
-import { type Band, SLOC_TOLERANCE, type Unit, type UnitKind } from "./survival.ts";
+import { handlersRelocated } from "./design-fix-handlers.ts";
+import {
+	CATEGORIES,
+	type Category,
+	DESIGN_MARGIN,
+	type Direction,
+	guarded,
+	type Measured,
+	type Movement,
+	movement,
+	NEAR_MARGIN_SHARE,
+	verdict,
+} from "./design-fix-movement.ts";
+import type { Band, Unit, UnitKind } from "./survival.ts";
 import {
 	absorbingFile,
 	classifyUnit,
 	classSpan,
+	MERGE_SHARE,
 	moduleSloc,
+	normalise,
 	type Outcome,
 	type Tree,
 } from "./survival-text.ts";
-
-/**
- * The one margin: a metric must move by a factor of at least 1 + 0.25 (higher-is-better) or
- * 1 / (1 + 0.25) (lower-is-better) to count as better or worse. It is the survival test's own
- * size tolerance (`SLOC_TOLERANCE`), the existing definition of "materially the same size" that
- * matches controls to cases, so no new constant is introduced: a unit changes materially in the
- * same sense it is matched materially alike. Fixed here before the rule was run on the data.
- */
-export const DESIGN_MARGIN = SLOC_TOLERANCE;
-
-/** A movement of at least this share of the margin, but short of it, is too close to call. */
-export const NEAR_MARGIN_SHARE = 0.5;
-
-export const CATEGORIES = [
-	"fixed",
-	"worsened",
-	"unrelated-change",
-	"removed",
-	"unchanged",
-	"ambiguous",
-] as const;
-export type Category = (typeof CATEGORIES)[number];
-
-export type Movement = "better" | "near-better" | "worse" | "flat";
-type Direction = "higher" | "lower";
-
-/** How far `after` moved toward the healthy side, as a factor above 1 for better. */
-function gain(before: number, after: number, direction: Direction): number {
-	const [good, bad] = direction === "higher" ? [after, before] : [before, after];
-	if (bad === 0) return good > 0 ? Number.POSITIVE_INFINITY : 1;
-	return good / bad;
-}
-
-/** Movement of one metric against the margin. */
-export function movement(before: number, after: number, direction: Direction): Movement {
-	const g = gain(before, after, direction);
-	if (g >= 1 + DESIGN_MARGIN) return "better";
-	if (g >= 1 + DESIGN_MARGIN * NEAR_MARGIN_SHARE) return "near-better";
-	if (g <= 1 / (1 + DESIGN_MARGIN)) return "worse";
-	return "flat";
-}
 
 export interface DesignEvidence {
 	/** Rule name and the problem it stands for. */
@@ -93,14 +68,6 @@ export interface DesignInput {
 	renames: ReadonlyMap<string, string>;
 }
 
-interface Measured {
-	value: number;
-	/** Count the metric is a rate of; a better or worse reading needs it to move the same way. */
-	count: number | null;
-	band: Band;
-	path: string;
-}
-
 interface KindRule {
 	name: string;
 	/** The design problem the question names. */
@@ -110,6 +77,8 @@ interface KindRule {
 	/** Whether a unit absorbed into another file is a fix of this problem (Inline Class). */
 	absorbedIsFix: boolean;
 	measure(input: DesignInput, scan: "pin" | "latest", home: string | null): Measured | null;
+	/** Whether a reading that looks like a fix only moved the measured thing to another file. */
+	relocated?(input: DesignInput, home: string | null): boolean;
 }
 
 const bandOf = (triage: Triage): Band => triage.band;
@@ -126,9 +95,11 @@ const SHALLOW: KindRule = {
 		const here = same.find((r) => r.path === (home ?? unit.path));
 		const found = here ?? (scan === "latest" && same.length === 1 ? same[0] : undefined);
 		if (found === undefined) return null;
+		const f = found.facts;
 		return {
-			value: found.facts.depthRatio,
+			value: f.depthRatio,
 			count: null,
+			shape: `${f.publicMethods}/${f.interfaceParams}/${f.restDecisions}`,
 			band: bandOf(found.triage),
 			path: found.path,
 		};
@@ -141,6 +112,7 @@ const DENSITY: KindRule = {
 	metric: "handler density (try/except handlers per module sloc)",
 	direction: "lower",
 	absorbedIsFix: false,
+	relocated: ({ unit, pin, latest }, home) => handlersRelocated(unit.path, pin, latest, home),
 	measure({ unit, pin, latest, pinScan, latestScan }, scan, home) {
 		const path = scan === "pin" ? unit.path : (home ?? unit.path);
 		const record = (scan === "pin" ? pinScan : latestScan).density.find((r) => r.path === path);
@@ -149,6 +121,7 @@ const DENSITY: KindRule = {
 		return {
 			value: record.facts.handlers / sloc,
 			count: record.facts.handlers,
+			shape: null,
 			band: bandOf(record.triage),
 			path,
 		};
@@ -263,27 +236,6 @@ export function packetsJsonl(results: readonly DesignFix[]): string {
 		.join("");
 }
 
-type Verdict = [Category, string];
-
-/** The category and reason of a measured movement; the band only ever turns a fix into a question. */
-export function verdict(move: Movement, bandAfter: Band): Verdict {
-	if (move === "worse") return ["worsened", "metric moved past the margin away from healthy"];
-	if (move === "near-better") return ["ambiguous", "improvement inside the margin boundary zone"];
-	if (move === "better" && bandAfter === "flag")
-		return ["ambiguous", "metric improved past the margin but triage still flags the unit"];
-	if (move === "better") return ["fixed", "metric improved past the margin"];
-	return ["unrelated-change", "metric did not cross the margin"];
-}
-
-/** A rate only counts as moved when its count moved the same way (growth dilutes, shrinkage concentrates). */
-function guarded(move: Movement, before: Measured, after: Measured): Movement {
-	if (before.count === null || after.count === null) return move;
-	const improved = move === "better" || move === "near-better";
-	if (improved && after.count >= before.count) return "flat";
-	if (move === "worse" && after.count <= before.count) return "flat";
-	return move;
-}
-
 function result(input: DesignInput, rule: KindRule, category: Category, e: DesignEvidence) {
 	const packet = category === "ambiguous" ? ambiguityPacket(input, rule.problem, e) : null;
 	return { category, evidence: e, packet };
@@ -310,6 +262,11 @@ function shortcut(input: DesignInput, rule: KindRule, outcome: Outcome): DesignF
 	if (outcome !== "merged") return null;
 	const into = absorbingFile(unitLines(input), latest, renames.get(unit.path) ?? unit.path);
 	const where = into ?? "another file";
+	if (rule.absorbedIsFix && into !== null && heldByNewClass(input, into))
+		return result(input, rule, "unrelated-change", {
+			...plain(`a class new in ${into} holds the body: a renamed or moved copy, not Inline Class`),
+			latestPath: into,
+		});
 	const note = rule.absorbedIsFix
 		? `absorbed into ${where}: Inline Class evidence`
 		: `absorbed into ${where}: the handler metric cannot be attributed across files`;
@@ -317,6 +274,27 @@ function shortcut(input: DesignInput, rule: KindRule, outcome: Outcome): DesignF
 		...plain(note),
 		latestPath: into,
 	});
+}
+
+/**
+ * A class of the absorbing file that is not a class of the pin and holds at least `MERGE_SHARE` of
+ * the body is the same class under a new name (rename plus move). Inline Class spreads the body
+ * into functions or into a class that already existed.
+ */
+function heldByNewClass(input: DesignInput, into: string): boolean {
+	const body = new Set(normalise(unitLines(input)));
+	const text = input.latest.get(into) ?? "";
+	const existed = (name: string) =>
+		[...input.pin.values()].some((source) => classSpan(source, name) !== null);
+	for (const m of text.matchAll(/^\s*class\s+(\w+)/gm)) {
+		const name = m[1] ?? "";
+		if (existed(name)) continue;
+		const lines = new Set(normalise(classSpan(text, name) ?? []));
+		let hit = 0;
+		for (const line of body) if (lines.has(line)) hit++;
+		if (hit / body.size >= MERGE_SHARE) return true;
+	}
+	return false;
 }
 
 function settle(input: DesignInput, rule: KindRule): DesignFix {
@@ -334,11 +312,13 @@ function settle(input: DesignInput, rule: KindRule): DesignFix {
 		return result(input, rule, "ambiguous", evidenceOf(rule, outcome, why));
 	}
 	const move = guarded(movement(before.value, after.value, rule.direction), before, after);
-	const [verdictCategory, note] = verdict(move, after.band);
-	const category =
-		verdictCategory === "unrelated-change" && outcome === "unchanged"
-			? "unchanged"
-			: verdictCategory;
+	const [verdictCategory, verdictNote] = verdict(move);
+	const moved = verdictCategory === "fixed" && rule.relocated?.(input, after.path) === true;
+	const note = moved
+		? "the handlers that left the module reappear in other files: a move, not a fix"
+		: verdictNote;
+	const unchanged = verdictCategory === "unrelated-change" && outcome === "unchanged";
+	const category: Category = moved ? "unrelated-change" : unchanged ? "unchanged" : verdictCategory;
 	return result(input, rule, category, {
 		...evidenceOf(rule, outcome, note),
 		before: before.value,
@@ -354,3 +334,27 @@ function settle(input: DesignInput, rule: KindRule): DesignFix {
 export function categoriseDesignFix(input: DesignInput): DesignFix {
 	return settle(input, KIND_RULES[input.unit.kind]);
 }
+
+/**
+ * The pin metric of a unit as a badness (higher is worse, whichever way the metric points), or
+ * null when triage has no record of it: what the baseline-matched sensitivity row orders by.
+ */
+export function pinBadness(unit: DesignInput["unit"], pin: Tree, scan: TriageScan): number | null {
+	const rule = KIND_RULES[unit.kind];
+	const input = { unit, pin, latest: pin, pinScan: scan, latestScan: scan, renames: new Map() };
+	const measured = rule.measure(input, "pin", null);
+	if (measured === null) return null;
+	return rule.direction === "higher" ? -measured.value : measured.value;
+}
+
+export {
+	CATEGORIES,
+	type Category,
+	DESIGN_MARGIN,
+	guarded,
+	type Measured,
+	type Movement,
+	movement,
+	NEAR_MARGIN_SHARE,
+	verdict,
+};

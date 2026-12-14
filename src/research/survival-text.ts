@@ -8,7 +8,7 @@ export type Tree = ReadonlyMap<string, string>;
 export const OUTCOMES = ["removed", "renamed", "merged", "changed", "unchanged"] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 
-const MERGE_SHARE = 0.6;
+export const MERGE_SHARE = 0.6;
 const JACCARD_FLOOR = 0.5;
 const MIN_BODY_LINES = 3;
 
