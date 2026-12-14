@@ -12,7 +12,7 @@ Nothing here changes retention behavior. It records measurements and proposals.
 |---|---|
 | Peak memory footprint | 1,198 to 1,240 MiB (six runs) |
 | Peak resident set | 896 to 1,192 MiB |
-| Wall time | 3.2 s on a lightly loaded machine (6.7 to 16.7 s in earlier runs under load) |
+| Wall time | 3.2 s at a load average of about 5 on 10 cores (6.7 to 16.7 s in earlier, busier runs) |
 | Report, pretty JSON | 4.0 MiB (2.8 MiB compact), 1,251 findings |
 
 For comparison, the issue recorded Warren (1,603 files, 23,092 functions) at
@@ -79,10 +79,10 @@ block.
 | Measure | Before | After |
 |---|---|---|
 | Parse-only footprint | 606 to 618 MiB | 444 MiB (one run) |
-| Whole-audit footprint, alternating runs | 1,222 to 1,240 MiB | 1,063 to 1,176 MiB |
+| Whole-audit footprint, alternating runs | 1,222 to 1,240 MiB | 1,063 to 1,184 MiB (four runs) |
 
 The saving after parse is about 170 MiB. The whole-audit saving is smaller and
-noisier, about 5 to 14 percent, because the duplication tokenizer
+noisier, about 4 to 14 percent, because the duplication tokenizer
 (`src/metrics/duplication.ts`) and `clone-semantics.ts` call `getChildren` again.
 
 ## Proposals, in order

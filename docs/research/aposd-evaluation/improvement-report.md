@@ -58,7 +58,8 @@ reads for something other than returning it.
 | Tune, fresh 130 expansion (v4) | 44 / 0 / 3 | 44 / 0 / 3 |
 | Held-out | 4 / 3 / 1 | 4 / 0 / 1 |
 
-Corpus flags went from 191 to 187: 6 removed (the 3 above, two twins of them in
+Corpus flags went from 191 to 187, counting test files (186 to 183 in the
+scorer's production-only count): 6 removed (the 3 above, two twins of them in
 the same files, one in a test file) and 2 added in SQLAlchemy, where a
 `set(states)` that used to leave a chain unconfirmed now counts as a use. The 2
 added flags are unlabelled.
