@@ -1,0 +1,109 @@
+/**
+ * Per-side APOSD facts of one commit (research only; no model, no scoring input): the touched
+ * Python files of one version are written to a private temp directory, parsed once, and read for
+ * the triage records (shallow classes, exception density) and the findings of the four
+ * finding-only kinds. The facts see only the touched files, so a cross-file effect on an untouched
+ * file is invisible (a documented limit).
+ */
+
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { effectiveAposdConfig } from "../contract/index.ts";
+import { discoverSourceInventory } from "../discovery/index.ts";
+import { analyzeAposd, fileFacts } from "../metrics/aposd.ts";
+import { ClassIndex } from "../metrics/aposd-bases.ts";
+import { exceptionalNames } from "../metrics/aposd-exceptions.ts";
+import { densityRecord } from "../metrics/aposd-handlers.ts";
+import { shallowRecords } from "../metrics/aposd-shallow.ts";
+import { buildSyntaxInventory } from "../syntax/index.ts";
+import type { TriageScan } from "./aposd-triage.ts";
+import type { Tree } from "./survival-text.ts";
+
+/** The finding-only kinds (the two triaged kinds are read from the triage records). */
+export const FINDING_KINDS = [
+	"pass-through-method",
+	"pass-through-class",
+	"pass-through-variable",
+	"repeated-handler",
+] as const;
+export type FindingKind = (typeof FINDING_KINDS)[number];
+
+export interface KindFinding {
+	kind: FindingKind;
+	path: string;
+	/** The analyzer's own unit identity (`class:Wrap/function:a`, `handler:<digest>`). */
+	owner: string;
+	line: number;
+	endLine: number;
+	/** A magnitude of the finding when it has one (forwarders, functions, intermediates). */
+	size: number | null;
+	/** Enclosing class name for member findings, else null. */
+	className: string | null;
+}
+
+export interface SideFacts {
+	tree: Tree;
+	scan: TriageScan;
+	findings: KindFinding[];
+}
+
+const PREFIX = "aposd.";
+
+function sizeOf(kind: FindingKind, facts: Record<string, unknown>): number | null {
+	if (kind === "pass-through-class" && Array.isArray(facts.forwarders))
+		return facts.forwarders.length;
+	if (kind === "repeated-handler" && typeof facts.functions === "number") return facts.functions;
+	if (kind === "pass-through-variable" && typeof facts.intermediates === "number")
+		return facts.intermediates;
+	return null;
+}
+
+const classOf = (owner: string): string | null => owner.match(/^class:([^/]+)/)?.[1] ?? null;
+
+/** Write `tree` under a fresh temp directory (the caller removes it). */
+function materialise(tree: Tree): string {
+	const root = mkdtempSync(join(tmpdir(), "commit-fix-"));
+	for (const [path, text] of tree) {
+		mkdirSync(dirname(join(root, path)), { recursive: true });
+		writeFileSync(join(root, path), text);
+	}
+	return root;
+}
+
+/** Facts of one version of the touched files. */
+export async function scanSide(tree: Tree): Promise<SideFacts> {
+	if (tree.size === 0) return { tree, scan: { shallow: [], density: [] }, findings: [] };
+	const root = materialise(tree);
+	try {
+		const inventory = await buildSyntaxInventory(await discoverSourceInventory(root, {}));
+		const files = fileFacts(inventory);
+		const production = files.filter((entry) => entry.sourceSet === "production");
+		const exceptions = exceptionalNames(production);
+		const scan: TriageScan = {
+			shallow: shallowRecords(production, new ClassIndex(files), exceptions),
+			density: production.flatMap((entry) => densityRecord(entry, exceptions) ?? []),
+		};
+		const found = analyzeAposd(inventory, effectiveAposdConfig({ enabled: true })).findings;
+		const findings = found.flatMap((f): KindFinding[] => {
+			const kind = FINDING_KINDS.find((k) => `${PREFIX}${k}` === f.kind);
+			const facts = f.facts ?? {};
+			if (kind === undefined || facts.sourceSet !== "production") return [];
+			const owner = typeof facts.ownerKey === "string" ? facts.ownerKey : "";
+			return [
+				{
+					kind,
+					path: f.path,
+					owner,
+					line: f.range.start.line,
+					endLine: f.range.end.line,
+					size: sizeOf(kind, facts),
+					className: classOf(owner),
+				},
+			];
+		});
+		return { tree, scan, findings };
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
+}

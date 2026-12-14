@@ -1,0 +1,36 @@
+/** The design section of the commit-fix report: categories, rules, guards, input formats, limits. */
+
+const LINES = [
+	"## Design",
+	"",
+	"### Categories",
+	"",
+	"The WHY categories are the trellis checker's finding kinds: `shallow-module`, `pass-through-method`, `pass-through-variable`, `pass-through-class`, `exception-density` and `repeated-handler`, plus `no-design-problem` (pure rename, move, reformat or feature work), `mixed` and `ambiguous`. Existing refactoring tools and datasets (PyRef, Python RefactoringMiner, pyref2, ActRef) label what a refactoring did, never why; this tool adds the why next to a cheap what.",
+	"",
+	"### Rules",
+	"",
+	"1. For one commit, the parent and child versions of the touched production `.py` files are measured with the checker (triage records plus the four finding-only kinds). Per kind the report keeps findings before and after, removed, added, moved and uncertain.",
+	"2. A kind is **fixed** when a parent finding or unit is absent or materially improved in the child and no finding of the kind was added. The two triaged kinds (shallow-module, exception-density) go unit by unit through the survival test's design-fix categoriser, so its margin (`DESIGN_MARGIN`, 25%), near-margin zone, reformat guard, structure guard, count guard, Inline Class rule and handler-relocation guard apply unchanged. The finding-only kinds are matched by the analyzer's unit identity; a sized finding (forwarders in a class, functions sharing a handler, intermediates in a chain) counts as improved only when it shrinks by the same margin.",
+	"3. A removal is not a fix when the unit only moved or was renamed (same identity in another file, or the same body with its own name masked), when its file or class was deleted with no absorbing code (feature removal), or when handlers reappear in other files.",
+	"4. Overlap: when a specific kind is fixed in a file, the general kind fixed in the same file is the same change seen coarsely and is not counted (pass-through-class and pass-through-method over shallow-module, pass-through-variable over pass-through-method, repeated-handler over exception-density).",
+	"5. Decision: nothing fixed and nothing uncertain is `no-design-problem`; one kind fixed alone is that kind; two or more fixed is `mixed` (listing the kinds); anything uncertain, near the margin, or fixed beside a kind that got worse is `ambiguous`. Text identical up to whitespace and trailing commas, or an identical file under `git mv`, is `no-design-problem` before any metric is read.",
+	"6. WHAT labels are narrow textual rules (Inline Class, Inline Method, Remove Parameter, Rename Method, Rename Class, Extract Method, Move Class, Move File, Reformat); this is not a refactoring detector and a commit may carry none.",
+	"",
+	"### Packets",
+	"",
+	"Only `ambiguous` commits are written with `--packets` as JSON Lines: a yes/no question, the reason, the per-kind deltas and capped before and after text (60 lines, 3 files). The unit packet of the design-fix categoriser rides along when it produced the ambiguity. No model is called here.",
+	"",
+	"### Input formats",
+	"",
+	"Mined commits come from the survival repositories (manifest and extra manifest). `--actref <file>` reads an ActRef-style file, JSON (an array of rows, an object holding one, or JSON Lines) or CSV with a header. Column names are matched ignoring case and punctuation: repository from `repo`, `repository`, `repo_url`, `url`, `project`; commit from `commit`, `hash`, `sha`, `commit_hash`; optional labels from `refactoring_type`, `refactoring_types`, `refactorings`, `types`, `labels` (a list, or one string split on `;`, `|` or `,`). A repository is `owner/name` or an https GitHub URL; anything else, or a non-hex commit, rejects that row (counted in the report). ActRef itself is fetched by the operator and is not downloaded here.",
+	"",
+	"### Limits",
+	"",
+	"- Only the touched files are measured, so a cross-file effect on an untouched file (a caller, a base class) is invisible, and class-hierarchy facts see only the touched files.",
+	"- Commits touching more than 12 production files, or files over 300 kB, are skipped; test files are never measured.",
+	"- The overlap and ambiguity rules are judgement calls written before the run and not tuned on its output; the structural arm selector is regex-based and noisy by design (a class rename also removes a class name).",
+	"- The WHAT labels are cheap and incomplete; a missing label is not evidence that no refactoring happened.",
+	"- Python only, and only the findings the checker has; a design problem outside those kinds is `no-design-problem`.",
+];
+
+export const commitDesignSection = (): string => LINES.join("\n");
