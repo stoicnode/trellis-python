@@ -63,6 +63,11 @@ export interface Measured {
 	 * physical lines moves when code is re-wrapped, so a reading only counts when this changed.
 	 */
 	shape: string | null;
+	/**
+	 * The unit's text with whitespace and trailing commas removed. Identical content on both sides
+	 * is a reformat, whatever the counts say; any real statement change makes it differ.
+	 */
+	content?: string | null;
 	band: Band;
 	path: string;
 }
@@ -84,10 +89,17 @@ export function verdict(move: Movement): Verdict {
  * worse one to rise by the margin). A ratio over physical lines needs its structure (interface
  * members and decisions) to have changed, so re-wrapping or reformatting the same code is flat.
  */
-export function guarded(move: Movement, before: Measured, after: Measured): Movement {
-	if (move === "flat") return move;
-	if (before.shape !== null && before.shape === after.shape) return "flat";
-	if (before.count === null || after.count === null) return move;
+export function guardedBy(
+	move: Movement,
+	before: Measured,
+	after: Measured,
+): [Movement, string | null] {
+	if (move === "flat") return [move, null];
+	if (before.content != null && before.content === after.content)
+		return ["flat", "reformat guard (normalised content identical)"];
+	if (before.content == null && before.shape !== null && before.shape === after.shape)
+		return ["flat", "structure guard (interface and decisions unchanged)"];
+	if (before.count === null || after.count === null) return [move, null];
 	const count = movement(before.count, after.count, "lower");
 	const holds =
 		move === "better"
@@ -95,5 +107,17 @@ export function guarded(move: Movement, before: Measured, after: Measured): Move
 			: move === "near-better"
 				? count === "better" || count === "near-better"
 				: count === "worse";
-	return holds ? move : "flat";
+	return holds ? [move, null] : ["flat", "count guard (handler count did not move by the margin)"];
+}
+
+export function guarded(move: Movement, before: Measured, after: Measured): Movement {
+	return guardedBy(move, before, after)[0];
+}
+
+/** Whitespace-free, trailing-comma-free text: equal for re-wrapped code, different for new code. */
+export function normalisedContent(lines: readonly string[]): string {
+	return lines
+		.join("\n")
+		.replace(/\s+/g, "")
+		.replace(/,([)\]}])/g, "$1");
 }

@@ -198,6 +198,19 @@ async function open(input: RepoSpec, options: RunOptions): Promise<Opened | RunF
 				)
 			: await commitInfo(cloned.root, spec.pin, git);
 	if (!reference.ok) return failure(spec.id, "reference", reference.failure);
+	if (pinned !== undefined) {
+		const ancestry = await git(cloned.root, [
+			"merge-base",
+			"--is-ancestor",
+			reference.sha,
+			cloned.tip,
+		]);
+		if (!ancestry.ok)
+			return failure(spec.id, "pinned tip", {
+				class: "no-such-commit",
+				message: `pinned tip ${cloned.tip.slice(0, 10)} does not descend from the pin ${reference.sha.slice(0, 10)}`,
+			});
+	}
 	return { spec, cloned, reference };
 }
 

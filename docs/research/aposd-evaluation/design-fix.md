@@ -55,7 +55,7 @@ would treat the arms differently.
   A fix is not counted when the handlers that left the module reappear in other files of the
   latest tree (a file split or move): the removed handlers are the pin's handler multiset minus the
   module's latest one, and a removed handler reappears when its normalised `except` block is a
-  handler in another file or its function name is defined in another file. When at least 60% of
+  handler in another file or its function name is defined in another file of the latest tree and in no other file of the pin (names both trees already define, such as `run` or `__init__`, show no move). When at least 60% of
   them reappear the unit is an `unrelated-change`. A module absorbed into another file is
   `ambiguous` (the metric cannot be attributed across files).
 - **pass-through-method, pass-through-variable, pass-through-class, repeated-handler** are not
@@ -65,10 +65,11 @@ would treat the arms differently.
 
 ### Reformatting
 
-`depthRatio` counts physical lines, so re-wrapping the same code moves it. Logical statements are
-not in the triage facts, so the guard is structural: a shallow-module movement (better or worse)
-only counts when the public method count, interface parameter count or decision count changed
-between the pin and the latest checkout. A pure reformat leaves all three alone and is flat.
+`depthRatio` counts physical lines, so re-wrapping the same code moves it. The guard compares
+the unit's normalised text (whitespace and trailing commas removed): a shallow-module movement
+(better or worse) is flattened only when that text is identical at the pin and the latest checkout.
+Any real statement change, such as forwarders turned into methods with private helpers, still counts.
+When a guard flattens a crossing, the evidence note names the guard.
 
 ## Margin
 
@@ -86,16 +87,16 @@ removed, merged, then the metric.
 Cases are selected for an extreme (unhealthy) metric value at the pin, and controls are matched on
 size and path depth only, not on the metric. Extreme units move back toward the middle with no
 design change, so cases have more room to improve and controls more room to worsen. That biases the
-fixed comparison toward the flagged arm, and a higher `worsened` rate among controls is its
-signature. Applying one definition to both arms makes the rule symmetric in form, not in effect, so
+fixed comparison toward the flagged arm, and the `worsened` counts per arm show whether the arms differ in that direction. Applying one definition to both arms makes the rule symmetric in form, not in effect, so
 "same rule" is not evidence of symmetry. The report carries two partial checks, neither a
 correction and neither able to show the effect is absent:
 
 - **Baseline-matched sensitivity.** The pin metric of every unit is a badness (higher is worse;
   `-depthRatio` for shallow-module, handler density for exception-density). Within one repository
   window and kind, the worst quartile of exempt units starts at the nearest-rank 75th percentile of
-  badness. The strict row keeps the independent pairs whose paired control is at or above that
-  cutoff. If fewer than `MIN_BASELINE_PAIRS = 30` pairs remain, a fallback row keeps every
+  badness. The strict row keeps the independent pairs whose paired control is strictly above that
+  cutoff, in a group of at least `MIN_EXEMPT_GROUP = 4` exempt units; the report counts the pairs a
+  plain at-or-above rule would have admitted only through a small group or a tie. If fewer than `MIN_BASELINE_PAIRS = 30` pairs remain, a fallback row keeps every
   independent case and swaps its control for the one of the case's matched controls (up to three,
   within 25% size, same depth) whose pin metric is nearest the flag boundary, defined as the
   healthiest pin metric among the flagged units of that kind and repository window; ties go to the

@@ -273,3 +273,48 @@ describe("baselineMatched on several units", () => {
 		expect(g).toBeDefined();
 	});
 });
+
+describe("baselineMatched strictness", () => {
+	const unit = (n: string, band: "flag" | "exempt"): Unit => ({
+		repository: "r@3m",
+		kind: "shallow-module",
+		path: `${n}.py`,
+		owner: n,
+		band,
+		sloc: 10,
+		handlerModule: false,
+	});
+	const build = async (exemptBadness: number[]) => {
+		const base = await runOf(true);
+		const exempt = exemptBadness.map((_, i) => unit(`e${i}`, "exempt"));
+		const flagged = unit("x", "flag");
+		const badness = new Map<string, number>([
+			...exempt.map((u, i): [string, number] => [unitId(u), exemptBadness[i] ?? 0]),
+			[unitId(flagged), 5],
+		]);
+		const run: RepoRun = { ...base, units: [flagged, ...exempt], pinBadness: badness };
+		const top = exempt.reduce((a, u) =>
+			(badness.get(unitId(u)) ?? 0) >= (badness.get(unitId(a)) ?? 0) ? u : a,
+		);
+		const pairs = [{ unit: flagged, controls: [top] }];
+		return baselineMatched([run], pairs, pairs, "s");
+	};
+
+	test("drops a pair from a group too small to define a worst quartile and counts it", async () => {
+		const out = await build([1, 2, 3]);
+		expect(out.strict).toHaveLength(0);
+		expect(out.droppedBySmallGroup).toBe(1);
+	});
+
+	test("drops a control that only ties the cutoff and counts it", async () => {
+		const out = await build([4, 4, 4, 4]);
+		expect(out.strict).toHaveLength(0);
+		expect(out.droppedByTies).toBe(1);
+	});
+
+	test("keeps a control strictly above the cutoff in a large enough group", async () => {
+		const out = await build([1, 2, 3, 9]);
+		expect(out.strict).toHaveLength(1);
+		expect(out.droppedBySmallGroup + out.droppedByTies).toBe(0);
+	});
+});

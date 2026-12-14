@@ -6,7 +6,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { CATEGORIES, type Category, packetsJsonl } from "./design-fix.ts";
+import { CATEGORIES, type Category, packetsJsonl, VANISHED_NOTE } from "./design-fix.ts";
 import { type Matching, type Unit, unitId } from "./survival.ts";
 import { analyseSlice, type SliceResult, type UnitOutcome } from "./survival-analysis.ts";
 import type { Pooled } from "./survival-pooled.ts";
@@ -26,6 +26,8 @@ export const COARSE_DETECTABLE_RATE = 0.25;
 /** The baseline-matched strict row needs this many pairs, else the fallback row is used. */
 export const MIN_BASELINE_PAIRS = 30;
 const WORST_QUANTILE = 0.75;
+/** A quantile over fewer exempt units than this is degenerate: the group cannot define a worst quartile. */
+export const MIN_EXEMPT_GROUP = 4;
 
 /** The sentence beside the primary row, generated from its numbers. */
 export function interpretation(s: SliceResult): string {
@@ -117,6 +119,9 @@ const groupKey = (u: Unit): string => `${u.repository}\0${u.kind}`;
 export interface BaselineMatched {
 	/** Pairs whose control sits in the worst quartile of exempt units of its kind and repository. */
 	strict: Matched[];
+	/** Pairs the old at-or-above rule admitted that the group-size and strict-tie rules drop. */
+	droppedBySmallGroup: number;
+	droppedByTies: number;
 	/** Each case with the matched control nearest the flag boundary on the pin metric. */
 	fallback: Matched[];
 }
@@ -124,7 +129,9 @@ export interface BaselineMatched {
 /**
  * Baseline-matched sensitivity pairs against regression to the mean. Units are ordered by their pin
  * metric as a badness (higher is worse) within one repository window and kind. The worst quartile
- * of exempt units starts at the nearest-rank 75th percentile of badness. The flag boundary is the
+ * of exempt units starts at the nearest-rank 75th percentile of badness; a group needs at least
+ * `MIN_EXEMPT_GROUP` exempt units and a control must sit strictly above that cutoff, so ties and
+ * tiny groups cannot qualify a pair. The flag boundary is the
  * healthiest pin metric among the flagged units of that group. The fallback picks, from the case's
  * matched controls (up to three, same size band and depth), the one nearest that boundary, ties by
  * seeded hash, so the whole construction is deterministic.
@@ -145,16 +152,21 @@ export function baselineMatched(
 			exempt.set(groupKey(unit), [...(exempt.get(groupKey(unit)) ?? []), b]);
 		else boundary.set(groupKey(unit), Math.min(boundary.get(groupKey(unit)) ?? b, b));
 	}
-	const threshold = (u: Unit): number | undefined => {
+	const threshold = (u: Unit): { cut: number | undefined; size: number } => {
 		const sorted = [...(exempt.get(groupKey(u)) ?? [])].sort((x, y) => x - y);
-		return sorted[Math.ceil(WORST_QUANTILE * sorted.length) - 1];
+		return { cut: sorted[Math.ceil(WORST_QUANTILE * sorted.length) - 1], size: sorted.length };
 	};
+	let droppedBySmallGroup = 0;
+	let droppedByTies = 0;
 	const matchedControls = new Map(all.map((m) => [unitId(m.unit), m.controls]));
 	const strict = independent.filter((m) => {
 		const control = m.controls[0];
 		const b = control === undefined ? undefined : badness.get(unitId(control));
-		const cut = control === undefined ? undefined : threshold(control);
-		return b !== undefined && cut !== undefined && b >= cut;
+		const { cut, size } = control === undefined ? { cut: undefined, size: 0 } : threshold(control);
+		if (b === undefined || cut === undefined || b < cut) return false;
+		if (size < MIN_EXEMPT_GROUP) droppedBySmallGroup++;
+		else if (b === cut) droppedByTies++;
+		return size >= MIN_EXEMPT_GROUP && b > cut;
 	});
 	const fallback = independent.flatMap((m): Matched[] => {
 		const edge = boundary.get(groupKey(m.unit));
@@ -171,7 +183,7 @@ export function baselineMatched(
 		const pick = near[0];
 		return edge === undefined || pick === undefined ? [] : [{ unit: m.unit, controls: [pick] }];
 	});
-	return { strict, fallback };
+	return { strict, droppedBySmallGroup, droppedByTies, fallback };
 }
 
 interface Tally {
@@ -294,6 +306,18 @@ export function renderDesignFixed(
 		const u = units(m);
 		return [...u.cases, ...u.controls].filter((x) => categoryOf(x, primary) === "ambiguous").length;
 	};
+	const vanished = (m: readonly Matched[]) => {
+		const u = units(m);
+		const gone = (xs: readonly Unit[]) =>
+			xs.filter(
+				(x) =>
+					categoryOf(x, primary) === "ambiguous" &&
+					runs.some((r) => r.outcomes.get(unitId(x))?.design?.evidence.note === VANISHED_NOTE),
+			).length;
+		return { flagged: gone(u.cases), control: gone(u.controls) };
+	};
+	const gone = vanished(known(independent));
+	const goneAll = vanished(all);
 	const total = units(all).cases.length + units(all).controls.length;
 	return [
 		"## Design-fixed outcome (second outcome; defined post hoc)",
@@ -306,9 +330,11 @@ export function renderDesignFixed(
 		"",
 		interpretation(main),
 		"",
-		"**Regression to the mean.** Flagged cases were selected for an extreme (unhealthy) metric value at the pin, while controls were matched on size and path depth only, not on the metric. Extreme units tend to move back toward the middle with no design change, so cases have more room to improve and controls more room to worsen; that favours the flagged arm in the fixed comparison, and the asymmetry in worsened counts below is its signature. Applying one definition to both arms makes the rule symmetric in form, not in effect: it does not remove this bias. The rows here are partial checks, not corrections. The baseline-matched rows compare each case with a control whose pin metric is also unhealthy, and the net rows compare fixed minus worsened per arm, which a pure drift toward the middle pushes in opposite directions for the two arms. Neither can show the effect is absent, and neither identifies a causal design effect.",
+		`Ambiguous because the triage record vanished at the latest checkout, among the primary row's independent pairs: ${gone.flagged} flagged and ${gone.control} control units (counted as not fixed).`,
 		"",
-		`Baseline-matched construction (deterministic, seed \`${seed}\`). The pin metric of every unit (depthRatio for shallow-module, handlers per module line for exception-density) is read as a badness, higher meaning worse. Within one repository window and kind, the worst quartile of exempt units starts at the nearest-rank 75th percentile of that badness. The strict row keeps the independent pairs whose paired control is at or above it (${base.strict.length} of ${known(independent).length} pairs). ${strictShort ? `That is fewer than ${MIN_BASELINE_PAIRS} pairs, so the fallback row is also shown and is the one to read: it keeps every independent case and replaces its control with the one of the case's matched controls (up to three, within 25% size and the same depth) whose pin metric is nearest the flag boundary, taken as the healthiest pin metric among the flagged units of that kind and repository window; ties go to the seeded hash (${base.fallback.length} pairs).` : "It has enough pairs, so the fallback row is not used."}`,
+		"**Regression to the mean.** Flagged cases were selected for an extreme (unhealthy) metric value at the pin, while controls were matched on size and path depth only, not on the metric. Extreme units tend to move back toward the middle with no design change, so cases have more room to improve and controls more room to worsen; that favours the flagged arm in the fixed comparison, and the fixed and worsened counts below show whether the arms differ in that direction. Applying one definition to both arms makes the rule symmetric in form, not in effect: it does not remove this bias. The rows here are partial checks, not corrections. The baseline-matched rows compare each case with a control from the unhealthy end of its exempt group (or, in the fallback, nearest the flag boundary), and the net rows compare fixed minus worsened per arm, which regression to the mean alone would be expected to push in opposite directions for the two arms. Neither can show the effect is absent, and neither identifies a causal design effect.",
+		"",
+		`Baseline-matched construction (deterministic, seed \`${seed}\`). The pin metric of every unit (depthRatio for shallow-module, handlers per module line for exception-density) is read as a badness, higher meaning worse. Within one repository window and kind, the worst quartile of exempt units starts at the nearest-rank 75th percentile of that badness. The strict row keeps the independent pairs whose paired control is strictly above it, in a group of at least ${MIN_EXEMPT_GROUP} exempt units (${base.strict.length} of ${known(independent).length} pairs). A plain at-or-above rule would also have admitted ${base.droppedBySmallGroup} pair${base.droppedBySmallGroup === 1 ? "" : "s"} only because their group is smaller than ${MIN_EXEMPT_GROUP} and ${base.droppedByTies} only because the control ties the cutoff. ${strictShort ? `That is fewer than ${MIN_BASELINE_PAIRS} pairs, so the fallback row is also shown and is the one to read: it keeps every independent case and replaces its control with the one of the case's matched controls (up to three, within 25% size and the same depth) whose pin metric is nearest the flag boundary, taken as the healthiest pin metric among the flagged units of that kind and repository window; ties go to the seeded hash (${base.fallback.length} pairs).` : "It has enough pairs, so the fallback row is not used."}`,
 		"",
 		"Directional net (fixed minus worsened) per arm over the same pairs. The sign test counts pairs where the flagged unit's net score (+1 fixed, -1 worsened, 0 otherwise) is higher or lower than its control's, ties dropped; fixed and worsened counts are shown side by side because a gain in one that is matched by a loss in the other is not a design effect.",
 		"",
@@ -335,7 +361,7 @@ export function renderDesignFixed(
 			primary,
 		),
 		"",
-		`Ambiguous: ${ambiguous(independent)} of ${units(independent).cases.length + units(independent).controls.length} independent units and ${ambiguous(all)} of ${total} pooled units. Their packets are in \`docs/research/aposd-evaluation/data/design-fix-packets.jsonl\`.`,
+		`Ambiguous: ${ambiguous(independent)} of ${units(independent).cases.length + units(independent).controls.length} independent units and ${ambiguous(all)} of ${total} pooled units. Units whose triage record vanished at the latest checkout (an interface shrinking below the shallow-module minimum, a class made private) are ambiguous too: ${gone.flagged} flagged and ${gone.control} control independent units (${goneAll.flagged} flagged and ${goneAll.control} control pooled), of the ambiguous counts in the table above. Their packets are in \`docs/research/aposd-evaluation/data/design-fix-packets.jsonl\`.`,
 		"",
 	].join("\n");
 }

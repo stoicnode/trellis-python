@@ -216,6 +216,8 @@ export interface PooledHeader {
 	failures: readonly RunFailure[];
 	/** Windows whose old pin repeated an earlier window's and so were not run twice. */
 	deduped?: readonly DedupedWindow[];
+	/** The latest commits were pinned from a tips file, not read as the default-branch tip. */
+	tipsPinned?: boolean;
 }
 
 export function renderPooledSurvival(runs: readonly RepoRun[], header: PooledHeader): string {
@@ -296,7 +298,7 @@ export function renderPooledSurvival(runs: readonly RepoRun[], header: PooledHea
 		"",
 		"## Checkouts and commits",
 		"",
-		"Each repository is one blobless clone under the work directory; old trees and the latest tree are exported from it with `git archive`. Latest is the default-branch tip at clone time.",
+		`Each repository is one blobless clone under the work directory; old trees and the latest tree are exported from it with \`git archive\`. ${header.tipsPinned === true ? "Latest is the commit pinned for each repository in the tips file (re-run with the same file for the same checkouts)." : "Latest is the default-branch tip at clone time."}`,
 		"",
 		checkouts(runs),
 		"",

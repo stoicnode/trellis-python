@@ -6,6 +6,7 @@ import {
 	forwarders,
 	MIDDLE,
 	mixed,
+	plainFunction,
 	reader,
 	realMethods,
 	run,
@@ -118,6 +119,63 @@ describe("fixed does not fire on non-design changes", () => {
 	test("does not call added handlers worsened when the count barely rose", async () => {
 		const result = await density(mixed(8, 8), { "m.py": mixed(9, 0) });
 		expect(result.evidence.movement).toBe("flat");
+		expect(result.category).toBe("unrelated-change");
+	});
+});
+
+describe("guards flatten only what they should", () => {
+	test("counts forwarders turned into methods with private helpers as deepening", async () => {
+		const deepened = Array.from(
+			{ length: 4 },
+			(_, i) =>
+				`\n    def m${i}(self, v):\n        rows = self._rows${i}(v)\n        total = 0\n        for r in rows:\n            total += r\n        return total\n\n    def _rows${i}(self, v):\n        out = []\n        for i in self.x.items(v):\n            out.append(i)\n        return out\n`,
+		).join("");
+		const result = await shallow(forwarders(4), {
+			"w.py": `class Wrap:\n    def __init__(self, x):\n        self.x = x\n${deepened}`,
+		});
+		expect(result.evidence.movement).toBe("better");
+		expect(result.category).toBe("fixed");
+	});
+
+	test("names the guard that flattened a crossing", async () => {
+		const result = await shallow(forwarders(12), { "w.py": wrapped(12) });
+		expect(result.category).toBe("unrelated-change");
+		expect(result.evidence.note).toContain("reformat guard");
+	});
+
+	test("does not read common function names defined elsewhere as a move", async () => {
+		const pad = [0, 1, 2, 3, 4, 5, 6, 7].map(plainFunction).join("\n\n");
+		const names = `${[0, 1, 2, 3, 4, 5, 6, 7]
+			.map((i) => reader(i).replace(`read_${i}`, `run${i}`))
+			.join("\n\n")}\n\n${pad}`;
+		const other = [0, 1, 2, 3].map((i) => `def run${i}():\n    return ${i}\n`).join("\n");
+		const kept = `${[4, 5, 6, 7].map((i) => reader(i).replace(`read_${i}`, `run${i}`)).join("\n\n")}\n\n${pad}`;
+		const fixed = await run(
+			"exception-density",
+			"module",
+			{ "m.py": names, "o.py": other },
+			{ "m.py": kept, "o.py": other },
+		);
+		expect(fixed.category).toBe("fixed");
+		const moved = await run(
+			"exception-density",
+			"module",
+			{ "m.py": names },
+			{
+				"m.py": kept,
+				"n.py": [0, 1, 2, 3]
+					.map((i) => reader(i).replace(`read_${i}`, `run${i}`).replace("return None", "return ''"))
+					.join("\n\n"),
+			},
+		);
+		expect(moved.category).toBe("unrelated-change");
+	});
+
+	test("does not call an unlocatable merge a fix when a new class holds the body", async () => {
+		const result = await shallow(FORWARDER, {
+			"moved.py": FORWARDER.replace("class Wrap", "class Relay"),
+			"other.py": "x = 1\n",
+		});
 		expect(result.category).toBe("unrelated-change");
 	});
 });

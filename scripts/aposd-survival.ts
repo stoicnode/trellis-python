@@ -118,6 +118,7 @@ async function main(): Promise<void> {
 			generated: new Date().toISOString().slice(0, 10),
 			failures,
 			deduped,
+			tipsPinned: tips !== undefined,
 		}),
 	);
 }

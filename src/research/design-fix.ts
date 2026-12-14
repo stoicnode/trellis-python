@@ -17,10 +17,12 @@ import {
 	DESIGN_MARGIN,
 	type Direction,
 	guarded,
+	guardedBy,
 	type Measured,
 	type Movement,
 	movement,
 	NEAR_MARGIN_SHARE,
+	normalisedContent,
 	verdict,
 } from "./design-fix-movement.ts";
 import type { Band, Unit, UnitKind } from "./survival.ts";
@@ -89,7 +91,7 @@ const SHALLOW: KindRule = {
 	metric: "depthRatio (closure sloc per public method and caller parameter)",
 	direction: "higher",
 	absorbedIsFix: true,
-	measure({ unit, pinScan, latestScan }, scan, home) {
+	measure({ unit, pin, latest, pinScan, latestScan }, scan, home) {
 		const records = (scan === "pin" ? pinScan : latestScan).shallow;
 		const same = records.filter((r) => r.className === unit.owner);
 		const here = same.find((r) => r.path === (home ?? unit.path));
@@ -100,6 +102,9 @@ const SHALLOW: KindRule = {
 			value: f.depthRatio,
 			count: null,
 			shape: `${f.publicMethods}/${f.interfaceParams}/${f.restDecisions}`,
+			content: normalisedContent(
+				classSpan((scan === "pin" ? pin : latest).get(found.path) ?? "", unit.owner) ?? [],
+			),
 			band: bandOf(found.triage),
 			path: found.path,
 		};
@@ -262,10 +267,11 @@ function shortcut(input: DesignInput, rule: KindRule, outcome: Outcome): DesignF
 	if (outcome !== "merged") return null;
 	const into = absorbingFile(unitLines(input), latest, renames.get(unit.path) ?? unit.path);
 	const where = into ?? "another file";
-	if (rule.absorbedIsFix && into !== null && heldByNewClass(input, into))
+	const copy = rule.absorbedIsFix ? heldByNewClass(input, into) : null;
+	if (copy !== null)
 		return result(input, rule, "unrelated-change", {
-			...plain(`a class new in ${into} holds the body: a renamed or moved copy, not Inline Class`),
-			latestPath: into,
+			...plain(`a class new in ${copy} holds the body: a renamed or moved copy, not Inline Class`),
+			latestPath: copy,
 		});
 	const note = rule.absorbedIsFix
 		? `absorbed into ${where}: Inline Class evidence`
@@ -281,21 +287,36 @@ function shortcut(input: DesignInput, rule: KindRule, outcome: Outcome): DesignF
  * the body is the same class under a new name (rename plus move). Inline Class spreads the body
  * into functions or into a class that already existed.
  */
-function heldByNewClass(input: DesignInput, into: string): boolean {
+function heldByNewClass(input: DesignInput, into: string | null): string | null {
 	const body = new Set(normalise(unitLines(input)));
-	const text = input.latest.get(into) ?? "";
-	const existed = (name: string) =>
-		[...input.pin.values()].some((source) => classSpan(source, name) !== null);
-	for (const m of text.matchAll(/^\s*class\s+(\w+)/gm)) {
-		const name = m[1] ?? "";
-		if (existed(name)) continue;
-		const lines = new Set(normalise(classSpan(text, name) ?? []));
-		let hit = 0;
-		for (const line of body) if (lines.has(line)) hit++;
-		if (hit / body.size >= MERGE_SHARE) return true;
-	}
-	return false;
+	if (body.size === 0) return null;
+	const skip = input.renames.get(input.unit.path) ?? input.unit.path;
+	const atPin = classNames([...input.pin.values()]);
+	const files = [...input.latest].filter(([p]) => (into === null ? p !== skip : p === into));
+	for (const [path, text] of files)
+		for (const name of classNames([text]))
+			if (!atPin.has(name) && shares(body, classSpan(text, name) ?? [])) return path;
+	return null;
 }
+
+function classNames(sources: readonly string[]): Set<string> {
+	const names = new Set<string>();
+	for (const source of sources)
+		for (const m of source.matchAll(/^\s*class\s+(\w+)/gm)) names.add(m[1] ?? "");
+	return names;
+}
+
+/** The lines hold at least `MERGE_SHARE` of the body. */
+function shares(body: ReadonlySet<string>, lines: readonly string[]): boolean {
+	const there = new Set(normalise(lines));
+	let hit = 0;
+	for (const line of body) if (there.has(line)) hit++;
+	return hit / body.size >= MERGE_SHARE;
+}
+
+/** The note of an ambiguous unit whose triage record is gone at the latest checkout. */
+export const VANISHED_NOTE =
+	"the unit survives but triage no longer records it (metric unmeasurable)";
 
 function settle(input: DesignInput, rule: KindRule): DesignFix {
 	const { unit, pin, latest, renames } = input;
@@ -305,14 +326,18 @@ function settle(input: DesignInput, rule: KindRule): DesignFix {
 	const before = rule.measure(input, "pin", null);
 	const after = rule.measure(input, "latest", homeOf(input));
 	if (before === null || after === null) {
-		const why =
-			before === null
-				? "the unit has no triage record at the pin"
-				: "the unit survives but triage no longer records it (metric unmeasurable)";
+		const why = before === null ? "the unit has no triage record at the pin" : VANISHED_NOTE;
 		return result(input, rule, "ambiguous", evidenceOf(rule, outcome, why));
 	}
-	const move = guarded(movement(before.value, after.value, rule.direction), before, after);
-	const [verdictCategory, verdictNote] = verdict(move);
+	const raw = movement(before.value, after.value, rule.direction);
+	const [move, guard] = guardedBy(raw, before, after);
+	const [verdictCategory, verdictNote] =
+		guard === null
+			? verdict(move)
+			: ([
+					"unrelated-change",
+					`metric crossed the margin (${raw}) but the ${guard} flattened it`,
+				] as const);
 	const moved = verdictCategory === "fixed" && rule.relocated?.(input, after.path) === true;
 	const note = moved
 		? "the handlers that left the module reappear in other files: a move, not a fix"
@@ -352,9 +377,11 @@ export {
 	type Category,
 	DESIGN_MARGIN,
 	guarded,
+	guardedBy,
 	type Measured,
 	type Movement,
 	movement,
 	NEAR_MARGIN_SHARE,
+	normalisedContent,
 	verdict,
 };

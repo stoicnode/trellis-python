@@ -12,6 +12,8 @@ interface HandlerRef {
 	fn: string | null;
 }
 
+const DEF = /^\s*(?:async\s+)?def\s+(\w+)/gm;
+
 const indentOf = (line: string): number => (line.match(/^\s*/)?.[0] ?? "").length;
 
 /** The name of the function whose body holds line `at` (a `def` indented less than the line). */
@@ -41,11 +43,20 @@ function handlersOf(text: string): HandlerRef[] {
 	});
 }
 
+/** Names of the functions defined in the files of a tree that pass `keep`. */
+function definedNames(tree: Tree, keep: (file: string) => boolean): Set<string> {
+	const names = new Set<string>();
+	for (const [file, text] of tree)
+		if (keep(file)) for (const m of text.matchAll(DEF)) names.add(m[1] ?? "");
+	return names;
+}
+
 /**
  * The handlers that left the module reappear in other files of the latest tree (a file split or
  * move, not consolidation): the removed handlers are the pin's handler multiset minus the module's
  * latest one, and one reappears when its normalised text is a handler in another file or its
- * function name is defined in another file. At least `MERGE_SHARE` of them must reappear.
+ * function name is defined in another file of the latest tree and in no other file of the pin (a
+ * name both trees already define elsewhere, like `run` or `__init__`, shows no move). At least `MERGE_SHARE` of them must reappear.
  */
 export function handlersRelocated(
 	path: string,
@@ -61,12 +72,11 @@ export function handlersRelocated(
 	const removed = [...left.values()].flat();
 	if (removed.length === 0) return false;
 	const blocks = new Set<string>();
-	const defined = new Set<string>();
-	for (const [path, text] of latest) {
-		if (path === here) continue;
-		for (const h of handlersOf(text)) blocks.add(h.block);
-		for (const m of text.matchAll(/^\s*(?:async\s+)?def\s+(\w+)/gm)) defined.add(m[1] ?? "");
-	}
-	const moved = removed.filter((h) => blocks.has(h.block) || (h.fn !== null && defined.has(h.fn)));
+	const defined = definedNames(latest, (file) => file !== here);
+	for (const [file, text] of latest)
+		if (file !== here) for (const h of handlersOf(text)) blocks.add(h.block);
+	const atPin = definedNames(pin, (file) => file !== path);
+	const named = (h: HandlerRef) => h.fn !== null && defined.has(h.fn) && !atPin.has(h.fn);
+	const moved = removed.filter((h) => blocks.has(h.block) || named(h));
 	return moved.length / removed.length >= MERGE_SHARE;
 }
