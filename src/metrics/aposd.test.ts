@@ -237,6 +237,13 @@ describe("aposd pass-through variables a layer converts", () => {
 		expect(await flagged(middle, ["def spare(source):", "    pass"])).toEqual(["source"]);
 	});
 
+	test("does not flag when every conversion site is used, and still flags when one is not", async () => {
+		const all = ["    a = read(source)", "    b = read(source)", "    return a + b"];
+		expect(await flagged(["def mid(source):", ...all])).toEqual([]);
+		const mixed = ["    a = read(source)", "    return read(source) + a"];
+		expect(await flagged(["def mid(source):", ...mixed])).toEqual(["source"]);
+	});
+
 	test("still flags when the call also takes another input of the layer", async () => {
 		const middle = [
 			"def mid(source, mode=1):",

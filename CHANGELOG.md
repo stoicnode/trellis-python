@@ -20,6 +20,8 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 - The Claude CLI provider's environment allow-list now includes `USER` and `LOGNAME`; without them the CLI cannot find its macOS Keychain login and every call failed as `auth`.
 
 ### Changed
+- APOSD `aposd.pass-through-variable`: a middle layer that converts the value (binds the callee's result and goes on to use it) now ends the chain, removing false flags such as numpy `nanstd` -> `nanvar`; findings change for anyone with `aposd.enabled` (6 flags removed and 2 added on the corpus), and the `trellis.aposd` analyzer identity gains `pass-through-variable: v2`, so older baselines compare as noncomparable. Held-out numbers are no longer independent; see `docs/research/aposd-evaluation/improvement-report.md`.
+- Added `docs/research/native-audit-memory.md` (trellis-92b4): measured native-audit memory profile and retention proposals; no behavior change.
 - Migrated to js-yaml 5.6 through a shared `parseYaml` helper (empty documents stay `undefined`); YAML uses the 1.2 core schema plus `<<` merge keys (timestamps load as strings; `!!binary`/`!!omap` are no longer accepted) (trellis-06cd).
 - Added `docs/research/typescript-7-migration.md`; runtime `typescript` stays pinned at 6.0.3 (trellis-ea21).
 

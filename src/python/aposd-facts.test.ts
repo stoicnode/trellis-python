@@ -95,6 +95,13 @@ describe("python aposd facts", () => {
 		]);
 	});
 
+	test("marks a pass whose result the function goes on to use as converting", () => {
+		const [fn] = facts("def f(a, b):\n    v = g(a)\n    h(b)\n    return v + 1\n").callables;
+		const uses = Object.fromEntries((fn?.paramUses ?? []).map((u) => [u.param, u]));
+		expect(uses.a?.passes.map((p) => p.converts)).toEqual([true]);
+		expect(uses.b?.passes.map((p) => p.converts)).toEqual([false]);
+	});
+
 	test("maps call arguments for parameters that are only passed along", () => {
 		const [fn] = facts(
 			"def f(a, b, c, d, e):\n    g(a, b=b)\n    g(*c)\n    g(d + 1)\n    h(e)\n    return e.x\n",
