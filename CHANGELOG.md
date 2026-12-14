@@ -11,6 +11,7 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 
 ### Added
 
+- Commit categoriser (research only, `scripts/aposd-commit-fix.ts`): labels one commit by the APOSD design problem it fixed (WHY) beside a cheap WHAT label, from trellis facts at parent and child with the design-fix guards; mines survival-repo commits or reads an ActRef-style file; ambiguous commits become model packets, no model is called. See `docs/research/aposd-evaluation/commit-fix-design.md`.
 - Survival test (research only): a second, directed outcome `design-fixed` beside gone-or-changed.
   A deterministic categoriser (`src/research/design-fix.ts`) labels each unit fixed, worsened,
   unrelated-change, removed, unchanged or ambiguous from its own APOSD rule metric, with one fixed
