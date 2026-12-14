@@ -4,9 +4,9 @@ name: auto-merge
 # one of the deployment's dedicated bot accounts, named by the repo
 # variable AUTO_MERGE_BOT_LOGIN (unset → owner-only; a comma-separated
 # list with no spaces, e.g. `warren-run-bot`) — so they merge as soon
-# as the `ci` required check passes (requires branch protection on `main`
-# that requires `ci`; without it GitHub merges immediately, so the job
-# refuses to arm). Other authors' PRs still run CI
+# as the `ci` required check passes (the job only arms when `main` requires the
+# `ci` check, via branch protection or a ruleset; otherwise the PR could
+# merge before CI finishes). Other authors' PRs still run CI
 # but require a manual `gh pr merge` (or click). Squash is the chosen
 # merge method — keeps main history linear, drops the warren/run_xxx
 # branch noise from agent-opened PRs.
@@ -51,12 +51,24 @@ jobs:
         run: |
           set -uo pipefail
 
-          if [ "$(gh api "repos/$GH_REPO" --jq .allow_auto_merge)" != "true" ]; then
-            echo "::warning::'Allow auto-merge' is off for this repo — not arming."
+          if ! aam="$(gh api "repos/$GH_REPO" --jq '.allow_auto_merge')"; then
+            echo "::error::cannot read repository settings (API or permission error)."
+            exit 1
+          fi
+          if [ "$aam" != "true" ]; then
+            echo "::warning::'Allow auto-merge' is off for this repo (got '$aam') — not arming."
             exit 0
           fi
-          if [ "$(gh api "repos/$GH_REPO/branches/main" --jq .protected)" != "true" ]; then
-            echo "::warning::main has no branch protection / required checks; arming would merge before CI finishes — not arming."
+          # Arm only when main actually requires the `ci` check (classic
+          # branch protection or a ruleset); otherwise GitHub would merge
+          # before CI finishes.
+          if ! classic="$(gh api "repos/$GH_REPO/branches/main" --jq '.protection.required_status_checks.contexts[]?')" ||
+             ! rules="$(gh api "repos/$GH_REPO/rules/branches/main" --jq '.[] | select(.type=="required_status_checks") | .parameters.required_status_checks[].context')"; then
+            echo "::error::cannot read main's required checks (API or permission error)."
+            exit 1
+          fi
+          if ! printf '%s\n%s\n' "$classic" "$rules" | grep -qx 'ci'; then
+            echo "::warning::main does not require the 'ci' check — not arming."
             exit 0
           fi
 
