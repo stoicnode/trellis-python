@@ -15,7 +15,7 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 - coverage-budget and file-size-budget safeguards follow CI command, package script, then local script file and report `structurally-wired` when that file names the budget (trellis-b412).
 - Native duplication token stream is `token-stream: v2`: JSDoc and empty `SyntaxList` nodes no longer enter the stream; pre-v2 artifacts compare as noncomparable (trellis-57aa).
 - Provider tests use a private scratch root; `trellis report --repo` test seeds two repos and asserts real narrowing (trellis-3dfe, trellis-87d9).
-- The auto-merge workflow job is skipped when `AUTO_MERGE_APP_ID` is unset (trellis-0ee4).
+- The auto-merge workflow now uses the built-in `GITHUB_TOKEN` instead of a GitHub App token; "Allow auto-merge" must be enabled in repo settings (trellis-0ee4).
 - `package.json` `bin` and `repository.url` are npm-canonical so `npm publish` no longer cleans them; package smoke guards bin path and shebang (trellis-689e).
 - The Claude CLI provider's environment allow-list now includes `USER` and `LOGNAME`; without them the CLI cannot find its macOS Keychain login and every call failed as `auth`.
 
