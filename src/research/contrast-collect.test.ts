@@ -47,6 +47,7 @@ const run = (pin: string, window: string, excluded: string | null = null): RepoR
 			{ outcome: "changed", goneOrChanged: true, actRef: null },
 		],
 	]),
+	pinBadness: new Map(),
 	history: { available: true, reason: null, tip: null },
 });
 
