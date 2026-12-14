@@ -40,7 +40,7 @@ export type ProcessRunner = (call: {
 
 /**
  * The environment variables the child may see: no API credential. The proxy and certificate
- * variables let a corporate network work; CLAUDE_CONFIG_DIR keeps a relocated login findable.
+ * variables let a corporate network work; CLAUDE_CONFIG_DIR keeps a relocated login findable. USER and LOGNAME are needed on macOS, where the CLI reads its login from the Keychain by account name (without them it reports "Not logged in").
  */
 export const CLI_ENV_ALLOWLIST = [
 	"PATH",
@@ -48,6 +48,8 @@ export const CLI_ENV_ALLOWLIST = [
 	"LANG",
 	"TERM",
 	"TMPDIR",
+	"USER",
+	"LOGNAME",
 	"HTTPS_PROXY",
 	"HTTP_PROXY",
 	"NO_PROXY",

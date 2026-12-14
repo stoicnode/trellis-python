@@ -17,6 +17,7 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 - Provider tests use a private scratch root; `trellis report --repo` test seeds two repos and asserts real narrowing (trellis-3dfe, trellis-87d9).
 - The auto-merge workflow job is skipped when `AUTO_MERGE_APP_ID` is unset (trellis-0ee4).
 - `package.json` `bin` and `repository.url` are npm-canonical so `npm publish` no longer cleans them; package smoke guards bin path and shebang (trellis-689e).
+- The Claude CLI provider's environment allow-list now includes `USER` and `LOGNAME`; without them the CLI cannot find its macOS Keychain login and every call failed as `auth`.
 
 ### Changed
 - Migrated to js-yaml 5.6 through a shared `parseYaml` helper (empty documents stay `undefined`); YAML uses the 1.2 core schema plus `<<` merge keys (timestamps load as strings; `!!binary`/`!!omap` are no longer accepted) (trellis-06cd).
