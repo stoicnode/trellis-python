@@ -1,0 +1,39 @@
+{
+	"candidates": [
+		{
+			"source": "fixes",
+			"kind": "exception-density",
+			"heldout": false,
+			"pairs": 7,
+			"routed": 7
+		},
+		{
+			"source": "history",
+			"kind": "exception-density",
+			"heldout": false,
+			"pairs": 21,
+			"routed": 21
+		},
+		{
+			"source": "history",
+			"kind": "exception-density",
+			"heldout": true,
+			"pairs": 5,
+			"routed": 5
+		},
+		{
+			"source": "history",
+			"kind": "shallow-module",
+			"heldout": false,
+			"pairs": 2,
+			"routed": 1
+		}
+	],
+	"candidatesBeforeDedup": 56,
+	"skips": {
+		"noTarget": 0,
+		"ambiguousMerge": 0
+	},
+	"unlocatable": 0,
+	"blindItems": 70
+}

@@ -62,6 +62,9 @@ const SPEC: FlagSpec = {
 		"--prepared-root",
 		"--manifest",
 		"--routed",
+		"--contrasts",
+		"--latest-root",
+		"--fixes-root",
 		"--juror",
 		"--model",
 		"--arm",
@@ -85,7 +88,7 @@ const positive = (name: string) =>
 		.number({ error: `${name} must be a finite positive number` })
 		.refine((n) => Number.isFinite(n) && n > 0, `${name} must be a finite positive number`);
 
-const SOURCES = ["devised", "injected", "real", "routed-real"] as const;
+const SOURCES = ["devised", "injected", "real", "routed-real", "real-contrast"] as const;
 
 const argsSchema = z.object({
 	source: z.array(z.enum(SOURCES)),
@@ -97,6 +100,9 @@ const argsSchema = z.object({
 	preparedRoot: z.string().optional(),
 	manifest: z.string().optional(),
 	routed: z.string().optional(),
+	contrasts: z.string().optional(),
+	latestRoot: z.string().optional(),
+	fixesRoot: z.string().optional(),
 	juror: z.enum(["jev", "claude-cli"]),
 	model: z.string().min(1),
 	arm: z.enum(["triage", "force-all"]),
@@ -150,6 +156,9 @@ export function parseArgs(args: readonly string[]): HarnessArgs {
 		preparedRoot: raw("--prepared-root"),
 		manifest: raw("--manifest"),
 		routed: raw("--routed"),
+		contrasts: raw("--contrasts"),
+		latestRoot: raw("--latest-root"),
+		fixesRoot: raw("--fixes-root"),
 		juror: raw("--juror"),
 		model: raw("--model"),
 		arm: raw("--arm"),

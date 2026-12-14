@@ -1,0 +1,2606 @@
+[
+	{
+		"id": "456ba99b1fe5aa1d",
+		"pairId": "pc-c89f075ff758",
+		"side": "violation",
+		"source": "history",
+		"repo": "tornado",
+		"path": "util.py",
+		"kind": "shallow-module",
+		"contrast": {
+			"pairId": "pc-c89f075ff758",
+			"kind": "shallow-module",
+			"source": "history",
+			"cluster": "tornado:tornado/util.py",
+			"heldout": false,
+			"violation": {
+				"repo": "tornado",
+				"dir": "tornado/24m/tornado",
+				"path": "util.py",
+				"owner": "GzipDecompressor",
+				"line": 68,
+				"band": "flag"
+			},
+			"clean": {
+				"repo": "tornado",
+				"dir": "tornado/tip/tornado",
+				"path": "util.py",
+				"owner": "GzipDecompressor",
+				"line": 65
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "1f8b2d78fee5e5a15e686815e0285d4a3c831a2c",
+				"tip": "3e051be75c64f2cb4610d9cb20a06f10609a3446",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "5ffd01b7e11a15d5",
+		"pairId": "pc-519f9bc67e52",
+		"side": "violation",
+		"source": "history",
+		"repo": "httpx",
+		"path": "_utils.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-519f9bc67e52",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "httpx:httpx/_utils.py",
+			"heldout": false,
+			"violation": {
+				"repo": "httpx",
+				"dir": "httpx/24m/httpx",
+				"path": "_utils.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "httpx",
+				"dir": "httpx/tip/httpx",
+				"path": "_utils.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "77cb36f181b6ee728dd25c781ba5550a8804ee1d",
+				"tip": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "29d50df6e3f39e3e",
+		"pairId": "pc-15bdc921e58f",
+		"side": "clean",
+		"source": "history",
+		"repo": "tornado",
+		"path": "httputil.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-15bdc921e58f",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "tornado:tornado/httputil.py",
+			"heldout": false,
+			"violation": {
+				"repo": "tornado",
+				"dir": "tornado/24m/tornado",
+				"path": "httputil.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "tornado",
+				"dir": "tornado/tip/tornado",
+				"path": "httputil.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "1f8b2d78fee5e5a15e686815e0285d4a3c831a2c",
+				"tip": "3e051be75c64f2cb4610d9cb20a06f10609a3446",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "f0eff33aaa401038",
+		"pairId": "pc-37bf74c6a024",
+		"side": "clean",
+		"source": "history",
+		"repo": "pytest",
+		"path": "outcomes.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-37bf74c6a024",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "pytest:src/_pytest/outcomes.py",
+			"heldout": false,
+			"violation": {
+				"repo": "pytest",
+				"dir": "pytest/24m/src/_pytest",
+				"path": "outcomes.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "pytest",
+				"dir": "pytest/tip/src/_pytest",
+				"path": "outcomes.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9515dfa58a144f3644fd29b256113d723c9c1955",
+				"tip": "25a8658c901c5534760a287e03e43b165513b27d",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "0cce86ec4b282459",
+		"pairId": "pc-b3f819ca9eb1",
+		"side": "clean",
+		"source": "history",
+		"repo": "anyio",
+		"path": "_backends/_asyncio.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-b3f819ca9eb1",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "anyio:src/anyio/_backends/_asyncio.py",
+			"heldout": false,
+			"violation": {
+				"repo": "anyio",
+				"dir": "anyio/3m/src/anyio",
+				"path": "_backends/_asyncio.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "anyio",
+				"dir": "anyio/tip/src/anyio",
+				"path": "_backends/_asyncio.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "3m",
+				"cohort": "extra",
+				"pin": "5c570abd2768f524bef6486d4e9e5c18b66c85d8",
+				"tip": "ab0a88f80c7cb4c0e55b7c30ecb8f998b16f3f75",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "6a2193b5d17f0a18",
+		"pairId": "pc-a9d3fbab456f",
+		"side": "clean",
+		"source": "history",
+		"repo": "numpy",
+		"path": "lib/_utils_impl.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-a9d3fbab456f",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "numpy:numpy/lib/_utils_impl.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "numpy/24m/numpy",
+				"path": "lib/_utils_impl.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "numpy/tip/numpy",
+				"path": "lib/_utils_impl.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "ff1c4e61b7b8cbe68fa4543802d4d40306032bbf",
+				"tip": "e3e07bf9b50447059585f368fc4ad9ead52d2a49",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "da4855005f212ab8",
+		"pairId": "fx-291ea7f2e99bfbcb",
+		"side": "violation",
+		"source": "fixes",
+		"repo": "sqlalchemy",
+		"path": "dialects/oracle/base.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "fx-291ea7f2e99bfbcb",
+			"kind": "exception-density",
+			"source": "fixes",
+			"cluster": "sqlalchemy:lib/sqlalchemy/dialects/oracle/base.py",
+			"heldout": false,
+			"violation": {
+				"repo": "sqlalchemy",
+				"dir": "291ea7f2e99bfbcb/before",
+				"path": "dialects/oracle/base.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "sqlalchemy",
+				"dir": "291ea7f2e99bfbcb/after",
+				"path": "dialects/oracle/base.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"route": "model-written minimal fix"
+			}
+		}
+	},
+	{
+		"id": "396ebce89799d6f4",
+		"pairId": "pc-0532b2ec4a63",
+		"side": "clean",
+		"source": "history",
+		"repo": "werkzeug",
+		"path": "sansio/request.py",
+		"kind": "shallow-module",
+		"contrast": {
+			"pairId": "pc-0532b2ec4a63",
+			"kind": "shallow-module",
+			"source": "history",
+			"cluster": "werkzeug:src/werkzeug/sansio/request.py",
+			"heldout": false,
+			"violation": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/24m/src/werkzeug",
+				"path": "sansio/request.py",
+				"owner": "Request",
+				"line": 39,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/tip/src/werkzeug",
+				"path": "sansio/request.py",
+				"owner": "Request",
+				"line": 34
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9e050f7750214d6779636813b8d661250804e811",
+				"tip": "0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "199e3f25ecc8f2c5",
+		"pairId": "fx-f779658d5a1ee682",
+		"side": "violation",
+		"source": "fixes",
+		"repo": "click",
+		"path": "testing.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "fx-f779658d5a1ee682",
+			"kind": "exception-density",
+			"source": "fixes",
+			"cluster": "click:src/click/testing.py",
+			"heldout": false,
+			"violation": {
+				"repo": "click",
+				"dir": "f779658d5a1ee682/before",
+				"path": "testing.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "click",
+				"dir": "f779658d5a1ee682/after",
+				"path": "testing.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"route": "model-written minimal fix"
+			}
+		}
+	},
+	{
+		"id": "323a11f2123824c1",
+		"pairId": "pc-231397112f91",
+		"side": "violation",
+		"source": "history",
+		"repo": "numpy",
+		"path": "testing/_private/utils.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-231397112f91",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "numpy:numpy/testing/_private/utils.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "numpy/24m/numpy",
+				"path": "testing/_private/utils.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "numpy/tip/numpy",
+				"path": "testing/_private/utils.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "ff1c4e61b7b8cbe68fa4543802d4d40306032bbf",
+				"tip": "e3e07bf9b50447059585f368fc4ad9ead52d2a49",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "ba8ce1804f46c0ab",
+		"pairId": "pc-504e834aa741",
+		"side": "violation",
+		"source": "history",
+		"repo": "sqlalchemy",
+		"path": "util/langhelpers.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-504e834aa741",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "sqlalchemy:lib/sqlalchemy/util/langhelpers.py",
+			"heldout": true,
+			"violation": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/24m/lib/sqlalchemy",
+				"path": "util/langhelpers.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/tip/lib/sqlalchemy",
+				"path": "util/langhelpers.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "a32b917a8836fe0670385c2d11aff58589aefd9c",
+				"tip": "9a038afe71595aa9904de946baec8d10ff50a0a6",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "7e49cbd8258d4a63",
+		"pairId": "pc-cacbf9eb16b3",
+		"side": "violation",
+		"source": "history",
+		"repo": "pytest",
+		"path": "assertion/rewrite.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-cacbf9eb16b3",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "pytest:src/_pytest/assertion/rewrite.py",
+			"heldout": false,
+			"violation": {
+				"repo": "pytest",
+				"dir": "pytest/24m/src/_pytest",
+				"path": "assertion/rewrite.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "pytest",
+				"dir": "pytest/tip/src/_pytest",
+				"path": "assertion/rewrite.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9515dfa58a144f3644fd29b256113d723c9c1955",
+				"tip": "25a8658c901c5534760a287e03e43b165513b27d",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "0eb7ee9157149b6b",
+		"pairId": "pc-33edffdfc316",
+		"side": "clean",
+		"source": "history",
+		"repo": "numpy",
+		"path": "_core/numerictypes.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-33edffdfc316",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "numpy:numpy/_core/numerictypes.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "numpy/24m/numpy",
+				"path": "_core/numerictypes.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "numpy/tip/numpy",
+				"path": "_core/numerictypes.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "ff1c4e61b7b8cbe68fa4543802d4d40306032bbf",
+				"tip": "e3e07bf9b50447059585f368fc4ad9ead52d2a49",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "7d329029f5df8ec8",
+		"pairId": "pc-a9d3fbab456f",
+		"side": "violation",
+		"source": "history",
+		"repo": "numpy",
+		"path": "lib/_utils_impl.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-a9d3fbab456f",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "numpy:numpy/lib/_utils_impl.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "numpy/24m/numpy",
+				"path": "lib/_utils_impl.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "numpy/tip/numpy",
+				"path": "lib/_utils_impl.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "ff1c4e61b7b8cbe68fa4543802d4d40306032bbf",
+				"tip": "e3e07bf9b50447059585f368fc4ad9ead52d2a49",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "20dd3dcf9c824bc6",
+		"pairId": "pc-15bf9aac8946",
+		"side": "violation",
+		"source": "history",
+		"repo": "sqlalchemy",
+		"path": "orm/loading.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-15bf9aac8946",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "sqlalchemy:lib/sqlalchemy/orm/loading.py",
+			"heldout": true,
+			"violation": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/24m/lib/sqlalchemy",
+				"path": "orm/loading.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/tip/lib/sqlalchemy",
+				"path": "orm/loading.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "a32b917a8836fe0670385c2d11aff58589aefd9c",
+				"tip": "9a038afe71595aa9904de946baec8d10ff50a0a6",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "1226954e22322f17",
+		"pairId": "pc-a45d519c67fd",
+		"side": "clean",
+		"source": "history",
+		"repo": "pytest",
+		"path": "pathlib.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-a45d519c67fd",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "pytest:src/_pytest/pathlib.py",
+			"heldout": false,
+			"violation": {
+				"repo": "pytest",
+				"dir": "pytest/24m/src/_pytest",
+				"path": "pathlib.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "pytest",
+				"dir": "pytest/tip/src/_pytest",
+				"path": "pathlib.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9515dfa58a144f3644fd29b256113d723c9c1955",
+				"tip": "25a8658c901c5534760a287e03e43b165513b27d",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "8ce5d443a3890026",
+		"pairId": "pc-0532b2ec4a63",
+		"side": "violation",
+		"source": "history",
+		"repo": "werkzeug",
+		"path": "sansio/request.py",
+		"kind": "shallow-module",
+		"contrast": {
+			"pairId": "pc-0532b2ec4a63",
+			"kind": "shallow-module",
+			"source": "history",
+			"cluster": "werkzeug:src/werkzeug/sansio/request.py",
+			"heldout": false,
+			"violation": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/24m/src/werkzeug",
+				"path": "sansio/request.py",
+				"owner": "Request",
+				"line": 39,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/tip/src/werkzeug",
+				"path": "sansio/request.py",
+				"owner": "Request",
+				"line": 34
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9e050f7750214d6779636813b8d661250804e811",
+				"tip": "0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "865b1c3bd4ce8fcf",
+		"pairId": "pc-cacbf9eb16b3",
+		"side": "clean",
+		"source": "history",
+		"repo": "pytest",
+		"path": "assertion/rewrite.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-cacbf9eb16b3",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "pytest:src/_pytest/assertion/rewrite.py",
+			"heldout": false,
+			"violation": {
+				"repo": "pytest",
+				"dir": "pytest/24m/src/_pytest",
+				"path": "assertion/rewrite.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "pytest",
+				"dir": "pytest/tip/src/_pytest",
+				"path": "assertion/rewrite.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9515dfa58a144f3644fd29b256113d723c9c1955",
+				"tip": "25a8658c901c5534760a287e03e43b165513b27d",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "c65142ae174eb110",
+		"pairId": "fx-f7c41ee53f61e3bb",
+		"side": "clean",
+		"source": "fixes",
+		"repo": "dateutil",
+		"path": "tz/tz.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "fx-f7c41ee53f61e3bb",
+			"kind": "exception-density",
+			"source": "fixes",
+			"cluster": "dateutil:src/dateutil/tz/tz.py",
+			"heldout": false,
+			"violation": {
+				"repo": "dateutil",
+				"dir": "f7c41ee53f61e3bb/before",
+				"path": "tz/tz.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "dateutil",
+				"dir": "f7c41ee53f61e3bb/after",
+				"path": "tz/tz.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"route": "model-written minimal fix"
+			}
+		}
+	},
+	{
+		"id": "1896a427ad97c8b8",
+		"pairId": "fx-1ab4ae13f253fb3d",
+		"side": "clean",
+		"source": "fixes",
+		"repo": "numpy",
+		"path": "f2py/auxfuncs.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "fx-1ab4ae13f253fb3d",
+			"kind": "exception-density",
+			"source": "fixes",
+			"cluster": "numpy:numpy/f2py/auxfuncs.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "1ab4ae13f253fb3d/before",
+				"path": "f2py/auxfuncs.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "1ab4ae13f253fb3d/after",
+				"path": "f2py/auxfuncs.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"route": "model-written minimal fix"
+			}
+		}
+	},
+	{
+		"id": "dfed130ae3cfe895",
+		"pairId": "pc-fc218077c635",
+		"side": "violation",
+		"source": "history",
+		"repo": "pytest",
+		"path": "compat.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-fc218077c635",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "pytest:src/_pytest/compat.py",
+			"heldout": false,
+			"violation": {
+				"repo": "pytest",
+				"dir": "pytest/24m/src/_pytest",
+				"path": "compat.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "pytest",
+				"dir": "pytest/tip/src/_pytest",
+				"path": "compat.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9515dfa58a144f3644fd29b256113d723c9c1955",
+				"tip": "25a8658c901c5534760a287e03e43b165513b27d",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "de5f2aab2ba37d1e",
+		"pairId": "pc-a45d519c67fd",
+		"side": "violation",
+		"source": "history",
+		"repo": "pytest",
+		"path": "pathlib.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-a45d519c67fd",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "pytest:src/_pytest/pathlib.py",
+			"heldout": false,
+			"violation": {
+				"repo": "pytest",
+				"dir": "pytest/24m/src/_pytest",
+				"path": "pathlib.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "pytest",
+				"dir": "pytest/tip/src/_pytest",
+				"path": "pathlib.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9515dfa58a144f3644fd29b256113d723c9c1955",
+				"tip": "25a8658c901c5534760a287e03e43b165513b27d",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "a33d8973d1582043",
+		"pairId": "pc-b2b38bdcfd3c",
+		"side": "violation",
+		"source": "history",
+		"repo": "dateutil",
+		"path": "tz/tz.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-b2b38bdcfd3c",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "dateutil:src/dateutil/tz/tz.py",
+			"heldout": false,
+			"violation": {
+				"repo": "dateutil",
+				"dir": "dateutil/24m/src/dateutil",
+				"path": "tz/tz.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "dateutil",
+				"dir": "dateutil/tip/src/dateutil",
+				"path": "tz/tz.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "1ae807774053c071acc9e7d3d27778fba0a7773e",
+				"tip": "261e2913961865300032cf30df1d59f4f0ff6f1a",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "21cc78275552e88f",
+		"pairId": "pc-d14f9f0a6322",
+		"side": "clean",
+		"source": "history",
+		"repo": "sqlalchemy",
+		"path": "orm/identity.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-d14f9f0a6322",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "sqlalchemy:lib/sqlalchemy/orm/identity.py",
+			"heldout": true,
+			"violation": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/24m/lib/sqlalchemy",
+				"path": "orm/identity.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/tip/lib/sqlalchemy",
+				"path": "orm/identity.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "a32b917a8836fe0670385c2d11aff58589aefd9c",
+				"tip": "9a038afe71595aa9904de946baec8d10ff50a0a6",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "6fb96428b9370392",
+		"pairId": "fx-82a023d60d483ccd",
+		"side": "violation",
+		"source": "fixes",
+		"repo": "numpy",
+		"path": "polynomial/_polybase.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "fx-82a023d60d483ccd",
+			"kind": "exception-density",
+			"source": "fixes",
+			"cluster": "numpy:numpy/polynomial/_polybase.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "82a023d60d483ccd/before",
+				"path": "polynomial/_polybase.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "82a023d60d483ccd/after",
+				"path": "polynomial/_polybase.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"route": "model-written minimal fix"
+			}
+		}
+	},
+	{
+		"id": "5bfaf19df6bf8050",
+		"pairId": "pc-59661c628d50",
+		"side": "violation",
+		"source": "history",
+		"repo": "black",
+		"path": "blackd/__init__.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-59661c628d50",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "black:src/blackd/__init__.py",
+			"heldout": false,
+			"violation": {
+				"repo": "black",
+				"dir": "black/24m/src",
+				"path": "blackd/__init__.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "black",
+				"dir": "black/tip/src",
+				"path": "blackd/__init__.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "ac28187bf4a4ac159651c73d3a50fe6d0f653eac",
+				"tip": "6afc958c2591bde57e9ff1c10896e8e2ff5b0dd1",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "9356defca1288a1b",
+		"pairId": "pc-63ce78596476",
+		"side": "clean",
+		"source": "history",
+		"repo": "numpy",
+		"path": "f2py/crackfortran.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-63ce78596476",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "numpy:numpy/f2py/crackfortran.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "numpy/24m/numpy",
+				"path": "f2py/crackfortran.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "numpy/tip/numpy",
+				"path": "f2py/crackfortran.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "ff1c4e61b7b8cbe68fa4543802d4d40306032bbf",
+				"tip": "e3e07bf9b50447059585f368fc4ad9ead52d2a49",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "2bb1ab80b6278062",
+		"pairId": "pc-ee65c444dc59",
+		"side": "violation",
+		"source": "history",
+		"repo": "click",
+		"path": "testing.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-ee65c444dc59",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "click:src/click/testing.py",
+			"heldout": false,
+			"violation": {
+				"repo": "click",
+				"dir": "click/24m/src/click",
+				"path": "testing.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "click",
+				"dir": "click/tip/src/click",
+				"path": "testing.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "4a758f5c38636ecd9d030356d85bcca3d8fbd0ca",
+				"tip": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "ad71838131e703e5",
+		"pairId": "pc-183c4ef760e5",
+		"side": "clean",
+		"source": "history",
+		"repo": "numpy",
+		"path": "ma/core.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-183c4ef760e5",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "numpy:numpy/ma/core.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "numpy/24m/numpy",
+				"path": "ma/core.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "numpy/tip/numpy",
+				"path": "ma/core.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "ff1c4e61b7b8cbe68fa4543802d4d40306032bbf",
+				"tip": "e3e07bf9b50447059585f368fc4ad9ead52d2a49",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "97000989cf6c36a5",
+		"pairId": "pc-42977682fa64",
+		"side": "clean",
+		"source": "history",
+		"repo": "werkzeug",
+		"path": "test.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-42977682fa64",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "werkzeug:src/werkzeug/test.py",
+			"heldout": false,
+			"violation": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/24m/src/werkzeug",
+				"path": "test.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/tip/src/werkzeug",
+				"path": "test.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9e050f7750214d6779636813b8d661250804e811",
+				"tip": "0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "5d388c570c03d38f",
+		"pairId": "pc-657f05840c0d",
+		"side": "clean",
+		"source": "history",
+		"repo": "werkzeug",
+		"path": "datastructures/structures.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-657f05840c0d",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "werkzeug:src/werkzeug/datastructures/structures.py",
+			"heldout": false,
+			"violation": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/24m/src/werkzeug",
+				"path": "datastructures/structures.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/tip/src/werkzeug",
+				"path": "datastructures/structures.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9e050f7750214d6779636813b8d661250804e811",
+				"tip": "0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "13cd9195b1771768",
+		"pairId": "fx-3a6b42b141bbe8fa",
+		"side": "violation",
+		"source": "fixes",
+		"repo": "dateutil",
+		"path": "parser/_parser.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "fx-3a6b42b141bbe8fa",
+			"kind": "exception-density",
+			"source": "fixes",
+			"cluster": "dateutil:src/dateutil/parser/_parser.py",
+			"heldout": false,
+			"violation": {
+				"repo": "dateutil",
+				"dir": "3a6b42b141bbe8fa/before",
+				"path": "parser/_parser.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "dateutil",
+				"dir": "3a6b42b141bbe8fa/after",
+				"path": "parser/_parser.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"route": "model-written minimal fix"
+			}
+		}
+	},
+	{
+		"id": "2f9e91898421e6f4",
+		"pairId": "fx-3a6b42b141bbe8fa",
+		"side": "clean",
+		"source": "fixes",
+		"repo": "dateutil",
+		"path": "parser/_parser.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "fx-3a6b42b141bbe8fa",
+			"kind": "exception-density",
+			"source": "fixes",
+			"cluster": "dateutil:src/dateutil/parser/_parser.py",
+			"heldout": false,
+			"violation": {
+				"repo": "dateutil",
+				"dir": "3a6b42b141bbe8fa/before",
+				"path": "parser/_parser.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "dateutil",
+				"dir": "3a6b42b141bbe8fa/after",
+				"path": "parser/_parser.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"route": "model-written minimal fix"
+			}
+		}
+	},
+	{
+		"id": "af248f594272b12f",
+		"pairId": "pc-15bf9aac8946",
+		"side": "clean",
+		"source": "history",
+		"repo": "sqlalchemy",
+		"path": "orm/loading.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-15bf9aac8946",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "sqlalchemy:lib/sqlalchemy/orm/loading.py",
+			"heldout": true,
+			"violation": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/24m/lib/sqlalchemy",
+				"path": "orm/loading.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/tip/lib/sqlalchemy",
+				"path": "orm/loading.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "a32b917a8836fe0670385c2d11aff58589aefd9c",
+				"tip": "9a038afe71595aa9904de946baec8d10ff50a0a6",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "27dbef74019a8d0b",
+		"pairId": "pc-59661c628d50",
+		"side": "clean",
+		"source": "history",
+		"repo": "black",
+		"path": "blackd/__init__.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-59661c628d50",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "black:src/blackd/__init__.py",
+			"heldout": false,
+			"violation": {
+				"repo": "black",
+				"dir": "black/24m/src",
+				"path": "blackd/__init__.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "black",
+				"dir": "black/tip/src",
+				"path": "blackd/__init__.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "ac28187bf4a4ac159651c73d3a50fe6d0f653eac",
+				"tip": "6afc958c2591bde57e9ff1c10896e8e2ff5b0dd1",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "aac412881adb60de",
+		"pairId": "pc-183c4ef760e5",
+		"side": "violation",
+		"source": "history",
+		"repo": "numpy",
+		"path": "ma/core.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-183c4ef760e5",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "numpy:numpy/ma/core.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "numpy/24m/numpy",
+				"path": "ma/core.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "numpy/tip/numpy",
+				"path": "ma/core.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "ff1c4e61b7b8cbe68fa4543802d4d40306032bbf",
+				"tip": "e3e07bf9b50447059585f368fc4ad9ead52d2a49",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "56d07e367bb3f461",
+		"pairId": "pc-02362ebf5ffb",
+		"side": "clean",
+		"source": "history",
+		"repo": "werkzeug",
+		"path": "http.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-02362ebf5ffb",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "werkzeug:src/werkzeug/http.py",
+			"heldout": false,
+			"violation": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/24m/src/werkzeug",
+				"path": "http.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/tip/src/werkzeug",
+				"path": "http.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9e050f7750214d6779636813b8d661250804e811",
+				"tip": "0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "8d1fa71b3e6e96ee",
+		"pairId": "pc-15bdc921e58f",
+		"side": "violation",
+		"source": "history",
+		"repo": "tornado",
+		"path": "httputil.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-15bdc921e58f",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "tornado:tornado/httputil.py",
+			"heldout": false,
+			"violation": {
+				"repo": "tornado",
+				"dir": "tornado/24m/tornado",
+				"path": "httputil.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "tornado",
+				"dir": "tornado/tip/tornado",
+				"path": "httputil.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "1f8b2d78fee5e5a15e686815e0285d4a3c831a2c",
+				"tip": "3e051be75c64f2cb4610d9cb20a06f10609a3446",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "a36b5c56a0ccd4b2",
+		"pairId": "fx-a427f212e17e8c46",
+		"side": "violation",
+		"source": "fixes",
+		"repo": "numpy",
+		"path": "f2py/crackfortran.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "fx-a427f212e17e8c46",
+			"kind": "exception-density",
+			"source": "fixes",
+			"cluster": "numpy:numpy/f2py/crackfortran.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "a427f212e17e8c46/before",
+				"path": "f2py/crackfortran.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "a427f212e17e8c46/after",
+				"path": "f2py/crackfortran.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"route": "model-written minimal fix"
+			}
+		}
+	},
+	{
+		"id": "b1848a51c4aa2adf",
+		"pairId": "pc-822f41e97fe2",
+		"side": "violation",
+		"source": "history",
+		"repo": "sqlalchemy",
+		"path": "sql/type_api.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-822f41e97fe2",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "sqlalchemy:lib/sqlalchemy/sql/type_api.py",
+			"heldout": true,
+			"violation": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/24m/lib/sqlalchemy",
+				"path": "sql/type_api.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/tip/lib/sqlalchemy",
+				"path": "sql/type_api.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "a32b917a8836fe0670385c2d11aff58589aefd9c",
+				"tip": "9a038afe71595aa9904de946baec8d10ff50a0a6",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "8848d8922ff6284f",
+		"pairId": "fx-291ea7f2e99bfbcb",
+		"side": "clean",
+		"source": "fixes",
+		"repo": "sqlalchemy",
+		"path": "dialects/oracle/base.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "fx-291ea7f2e99bfbcb",
+			"kind": "exception-density",
+			"source": "fixes",
+			"cluster": "sqlalchemy:lib/sqlalchemy/dialects/oracle/base.py",
+			"heldout": false,
+			"violation": {
+				"repo": "sqlalchemy",
+				"dir": "291ea7f2e99bfbcb/before",
+				"path": "dialects/oracle/base.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "sqlalchemy",
+				"dir": "291ea7f2e99bfbcb/after",
+				"path": "dialects/oracle/base.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"route": "model-written minimal fix"
+			}
+		}
+	},
+	{
+		"id": "0d4429b4e55fa193",
+		"pairId": "pc-686914a060a0",
+		"side": "clean",
+		"source": "history",
+		"repo": "packaging",
+		"path": "utils.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-686914a060a0",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "packaging:src/packaging/utils.py",
+			"heldout": true,
+			"violation": {
+				"repo": "packaging",
+				"dir": "packaging/24m/src/packaging",
+				"path": "utils.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "packaging",
+				"dir": "packaging/tip/src/packaging",
+				"path": "utils.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "c385b58c4d0e4d66f5c8273ebb155801c92aadf3",
+				"tip": "a1527f8bed98d3faa41a83048564d02e56d20a76",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "c4aa1109d0755ca8",
+		"pairId": "pc-b2b38bdcfd3c",
+		"side": "clean",
+		"source": "history",
+		"repo": "dateutil",
+		"path": "tz/tz.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-b2b38bdcfd3c",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "dateutil:src/dateutil/tz/tz.py",
+			"heldout": false,
+			"violation": {
+				"repo": "dateutil",
+				"dir": "dateutil/24m/src/dateutil",
+				"path": "tz/tz.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "dateutil",
+				"dir": "dateutil/tip/src/dateutil",
+				"path": "tz/tz.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "1ae807774053c071acc9e7d3d27778fba0a7773e",
+				"tip": "261e2913961865300032cf30df1d59f4f0ff6f1a",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "5744258230aa0ce2",
+		"pairId": "pc-33edffdfc316",
+		"side": "violation",
+		"source": "history",
+		"repo": "numpy",
+		"path": "_core/numerictypes.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-33edffdfc316",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "numpy:numpy/_core/numerictypes.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "numpy/24m/numpy",
+				"path": "_core/numerictypes.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "numpy/tip/numpy",
+				"path": "_core/numerictypes.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "ff1c4e61b7b8cbe68fa4543802d4d40306032bbf",
+				"tip": "e3e07bf9b50447059585f368fc4ad9ead52d2a49",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "3e2f3547c5d07c84",
+		"pairId": "pc-519f9bc67e52",
+		"side": "clean",
+		"source": "history",
+		"repo": "httpx",
+		"path": "_utils.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-519f9bc67e52",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "httpx:httpx/_utils.py",
+			"heldout": false,
+			"violation": {
+				"repo": "httpx",
+				"dir": "httpx/24m/httpx",
+				"path": "_utils.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "httpx",
+				"dir": "httpx/tip/httpx",
+				"path": "_utils.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "77cb36f181b6ee728dd25c781ba5550a8804ee1d",
+				"tip": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "89fd57b98f94cfa9",
+		"pairId": "pc-822f41e97fe2",
+		"side": "clean",
+		"source": "history",
+		"repo": "sqlalchemy",
+		"path": "sql/type_api.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-822f41e97fe2",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "sqlalchemy:lib/sqlalchemy/sql/type_api.py",
+			"heldout": true,
+			"violation": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/24m/lib/sqlalchemy",
+				"path": "sql/type_api.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/tip/lib/sqlalchemy",
+				"path": "sql/type_api.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "a32b917a8836fe0670385c2d11aff58589aefd9c",
+				"tip": "9a038afe71595aa9904de946baec8d10ff50a0a6",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "92bfb330297bb6f2",
+		"pairId": "fx-1ab4ae13f253fb3d",
+		"side": "violation",
+		"source": "fixes",
+		"repo": "numpy",
+		"path": "f2py/auxfuncs.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "fx-1ab4ae13f253fb3d",
+			"kind": "exception-density",
+			"source": "fixes",
+			"cluster": "numpy:numpy/f2py/auxfuncs.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "1ab4ae13f253fb3d/before",
+				"path": "f2py/auxfuncs.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "1ab4ae13f253fb3d/after",
+				"path": "f2py/auxfuncs.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"route": "model-written minimal fix"
+			}
+		}
+	},
+	{
+		"id": "eb31c02659b541a6",
+		"pairId": "pc-657f05840c0d",
+		"side": "violation",
+		"source": "history",
+		"repo": "werkzeug",
+		"path": "datastructures/structures.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-657f05840c0d",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "werkzeug:src/werkzeug/datastructures/structures.py",
+			"heldout": false,
+			"violation": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/24m/src/werkzeug",
+				"path": "datastructures/structures.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/tip/src/werkzeug",
+				"path": "datastructures/structures.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9e050f7750214d6779636813b8d661250804e811",
+				"tip": "0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "f0612923f385a54e",
+		"pairId": "fx-a427f212e17e8c46",
+		"side": "clean",
+		"source": "fixes",
+		"repo": "numpy",
+		"path": "f2py/crackfortran.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "fx-a427f212e17e8c46",
+			"kind": "exception-density",
+			"source": "fixes",
+			"cluster": "numpy:numpy/f2py/crackfortran.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "a427f212e17e8c46/before",
+				"path": "f2py/crackfortran.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "a427f212e17e8c46/after",
+				"path": "f2py/crackfortran.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"route": "model-written minimal fix"
+			}
+		}
+	},
+	{
+		"id": "2029249209bc2dc2",
+		"pairId": "pc-c0bb6725ff50",
+		"side": "clean",
+		"source": "history",
+		"repo": "pytest",
+		"path": "_code/code.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-c0bb6725ff50",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "pytest:src/_pytest/_code/code.py",
+			"heldout": false,
+			"violation": {
+				"repo": "pytest",
+				"dir": "pytest/24m/src/_pytest",
+				"path": "_code/code.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "pytest",
+				"dir": "pytest/tip/src/_pytest",
+				"path": "_code/code.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9515dfa58a144f3644fd29b256113d723c9c1955",
+				"tip": "25a8658c901c5534760a287e03e43b165513b27d",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "af9c9fc93d54f9e4",
+		"pairId": "pc-686914a060a0",
+		"side": "violation",
+		"source": "history",
+		"repo": "packaging",
+		"path": "utils.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-686914a060a0",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "packaging:src/packaging/utils.py",
+			"heldout": true,
+			"violation": {
+				"repo": "packaging",
+				"dir": "packaging/24m/src/packaging",
+				"path": "utils.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "packaging",
+				"dir": "packaging/tip/src/packaging",
+				"path": "utils.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "c385b58c4d0e4d66f5c8273ebb155801c92aadf3",
+				"tip": "a1527f8bed98d3faa41a83048564d02e56d20a76",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "ab749105ffeab5cd",
+		"pairId": "pc-504e834aa741",
+		"side": "clean",
+		"source": "history",
+		"repo": "sqlalchemy",
+		"path": "util/langhelpers.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-504e834aa741",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "sqlalchemy:lib/sqlalchemy/util/langhelpers.py",
+			"heldout": true,
+			"violation": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/24m/lib/sqlalchemy",
+				"path": "util/langhelpers.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/tip/lib/sqlalchemy",
+				"path": "util/langhelpers.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "a32b917a8836fe0670385c2d11aff58589aefd9c",
+				"tip": "9a038afe71595aa9904de946baec8d10ff50a0a6",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "e206c2773b642ae3",
+		"pairId": "pc-b3f819ca9eb1",
+		"side": "violation",
+		"source": "history",
+		"repo": "anyio",
+		"path": "_backends/_asyncio.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-b3f819ca9eb1",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "anyio:src/anyio/_backends/_asyncio.py",
+			"heldout": false,
+			"violation": {
+				"repo": "anyio",
+				"dir": "anyio/3m/src/anyio",
+				"path": "_backends/_asyncio.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "anyio",
+				"dir": "anyio/tip/src/anyio",
+				"path": "_backends/_asyncio.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "3m",
+				"cohort": "extra",
+				"pin": "5c570abd2768f524bef6486d4e9e5c18b66c85d8",
+				"tip": "ab0a88f80c7cb4c0e55b7c30ecb8f998b16f3f75",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "772403570b1aeade",
+		"pairId": "pc-c89f075ff758",
+		"side": "clean",
+		"source": "history",
+		"repo": "tornado",
+		"path": "util.py",
+		"kind": "shallow-module",
+		"contrast": {
+			"pairId": "pc-c89f075ff758",
+			"kind": "shallow-module",
+			"source": "history",
+			"cluster": "tornado:tornado/util.py",
+			"heldout": false,
+			"violation": {
+				"repo": "tornado",
+				"dir": "tornado/24m/tornado",
+				"path": "util.py",
+				"owner": "GzipDecompressor",
+				"line": 68,
+				"band": "flag"
+			},
+			"clean": {
+				"repo": "tornado",
+				"dir": "tornado/tip/tornado",
+				"path": "util.py",
+				"owner": "GzipDecompressor",
+				"line": 65
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "1f8b2d78fee5e5a15e686815e0285d4a3c831a2c",
+				"tip": "3e051be75c64f2cb4610d9cb20a06f10609a3446",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "85089cfaf586e3d6",
+		"pairId": "pc-b0b619d239d1",
+		"side": "clean",
+		"source": "history",
+		"repo": "numpy",
+		"path": "f2py/diagnose.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-b0b619d239d1",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "numpy:numpy/f2py/diagnose.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "numpy/24m/numpy",
+				"path": "f2py/diagnose.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "numpy/tip/numpy",
+				"path": "f2py/diagnose.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "ff1c4e61b7b8cbe68fa4543802d4d40306032bbf",
+				"tip": "e3e07bf9b50447059585f368fc4ad9ead52d2a49",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "2a7ec1ceea90c2e2",
+		"pairId": "pc-b0b619d239d1",
+		"side": "violation",
+		"source": "history",
+		"repo": "numpy",
+		"path": "f2py/diagnose.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-b0b619d239d1",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "numpy:numpy/f2py/diagnose.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "numpy/24m/numpy",
+				"path": "f2py/diagnose.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "numpy/tip/numpy",
+				"path": "f2py/diagnose.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "ff1c4e61b7b8cbe68fa4543802d4d40306032bbf",
+				"tip": "e3e07bf9b50447059585f368fc4ad9ead52d2a49",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "f5ecec4384328abc",
+		"pairId": "pc-ee65c444dc59",
+		"side": "clean",
+		"source": "history",
+		"repo": "click",
+		"path": "testing.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-ee65c444dc59",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "click:src/click/testing.py",
+			"heldout": false,
+			"violation": {
+				"repo": "click",
+				"dir": "click/24m/src/click",
+				"path": "testing.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "click",
+				"dir": "click/tip/src/click",
+				"path": "testing.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "4a758f5c38636ecd9d030356d85bcca3d8fbd0ca",
+				"tip": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "7f474020926a7ebb",
+		"pairId": "pc-982ffffca5bf",
+		"side": "clean",
+		"source": "history",
+		"repo": "numpy",
+		"path": "f2py/auxfuncs.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-982ffffca5bf",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "numpy:numpy/f2py/auxfuncs.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "numpy/24m/numpy",
+				"path": "f2py/auxfuncs.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "numpy/tip/numpy",
+				"path": "f2py/auxfuncs.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "ff1c4e61b7b8cbe68fa4543802d4d40306032bbf",
+				"tip": "e3e07bf9b50447059585f368fc4ad9ead52d2a49",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "8418e5be79f7a5a0",
+		"pairId": "pc-fc218077c635",
+		"side": "clean",
+		"source": "history",
+		"repo": "pytest",
+		"path": "compat.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-fc218077c635",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "pytest:src/_pytest/compat.py",
+			"heldout": false,
+			"violation": {
+				"repo": "pytest",
+				"dir": "pytest/24m/src/_pytest",
+				"path": "compat.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "pytest",
+				"dir": "pytest/tip/src/_pytest",
+				"path": "compat.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9515dfa58a144f3644fd29b256113d723c9c1955",
+				"tip": "25a8658c901c5534760a287e03e43b165513b27d",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "627fdfea6f30a645",
+		"pairId": "fx-f779658d5a1ee682",
+		"side": "clean",
+		"source": "fixes",
+		"repo": "click",
+		"path": "testing.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "fx-f779658d5a1ee682",
+			"kind": "exception-density",
+			"source": "fixes",
+			"cluster": "click:src/click/testing.py",
+			"heldout": false,
+			"violation": {
+				"repo": "click",
+				"dir": "f779658d5a1ee682/before",
+				"path": "testing.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "click",
+				"dir": "f779658d5a1ee682/after",
+				"path": "testing.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"route": "model-written minimal fix"
+			}
+		}
+	},
+	{
+		"id": "045583dce44225eb",
+		"pairId": "pc-982ffffca5bf",
+		"side": "violation",
+		"source": "history",
+		"repo": "numpy",
+		"path": "f2py/auxfuncs.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-982ffffca5bf",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "numpy:numpy/f2py/auxfuncs.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "numpy/24m/numpy",
+				"path": "f2py/auxfuncs.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "numpy/tip/numpy",
+				"path": "f2py/auxfuncs.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "ff1c4e61b7b8cbe68fa4543802d4d40306032bbf",
+				"tip": "e3e07bf9b50447059585f368fc4ad9ead52d2a49",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "4b397679aea5cbd8",
+		"pairId": "pc-231397112f91",
+		"side": "clean",
+		"source": "history",
+		"repo": "numpy",
+		"path": "testing/_private/utils.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-231397112f91",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "numpy:numpy/testing/_private/utils.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "numpy/24m/numpy",
+				"path": "testing/_private/utils.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "numpy/tip/numpy",
+				"path": "testing/_private/utils.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "ff1c4e61b7b8cbe68fa4543802d4d40306032bbf",
+				"tip": "e3e07bf9b50447059585f368fc4ad9ead52d2a49",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "2d078976cce5a392",
+		"pairId": "pc-42977682fa64",
+		"side": "violation",
+		"source": "history",
+		"repo": "werkzeug",
+		"path": "test.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-42977682fa64",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "werkzeug:src/werkzeug/test.py",
+			"heldout": false,
+			"violation": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/24m/src/werkzeug",
+				"path": "test.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/tip/src/werkzeug",
+				"path": "test.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9e050f7750214d6779636813b8d661250804e811",
+				"tip": "0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "f310a105e1d83037",
+		"pairId": "pc-c0bb6725ff50",
+		"side": "violation",
+		"source": "history",
+		"repo": "pytest",
+		"path": "_code/code.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-c0bb6725ff50",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "pytest:src/_pytest/_code/code.py",
+			"heldout": false,
+			"violation": {
+				"repo": "pytest",
+				"dir": "pytest/24m/src/_pytest",
+				"path": "_code/code.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "pytest",
+				"dir": "pytest/tip/src/_pytest",
+				"path": "_code/code.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9515dfa58a144f3644fd29b256113d723c9c1955",
+				"tip": "25a8658c901c5534760a287e03e43b165513b27d",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "1952cd76ec625f11",
+		"pairId": "pc-37bf74c6a024",
+		"side": "violation",
+		"source": "history",
+		"repo": "pytest",
+		"path": "outcomes.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-37bf74c6a024",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "pytest:src/_pytest/outcomes.py",
+			"heldout": false,
+			"violation": {
+				"repo": "pytest",
+				"dir": "pytest/24m/src/_pytest",
+				"path": "outcomes.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "pytest",
+				"dir": "pytest/tip/src/_pytest",
+				"path": "outcomes.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9515dfa58a144f3644fd29b256113d723c9c1955",
+				"tip": "25a8658c901c5534760a287e03e43b165513b27d",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "da892e71acd3fc77",
+		"pairId": "pc-63ce78596476",
+		"side": "violation",
+		"source": "history",
+		"repo": "numpy",
+		"path": "f2py/crackfortran.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-63ce78596476",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "numpy:numpy/f2py/crackfortran.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "numpy/24m/numpy",
+				"path": "f2py/crackfortran.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "numpy/tip/numpy",
+				"path": "f2py/crackfortran.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "ff1c4e61b7b8cbe68fa4543802d4d40306032bbf",
+				"tip": "e3e07bf9b50447059585f368fc4ad9ead52d2a49",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "32022068758dcee7",
+		"pairId": "pc-d14f9f0a6322",
+		"side": "violation",
+		"source": "history",
+		"repo": "sqlalchemy",
+		"path": "orm/identity.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-d14f9f0a6322",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "sqlalchemy:lib/sqlalchemy/orm/identity.py",
+			"heldout": true,
+			"violation": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/24m/lib/sqlalchemy",
+				"path": "orm/identity.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "sqlalchemy",
+				"dir": "sqlalchemy/tip/lib/sqlalchemy",
+				"path": "orm/identity.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "manifest",
+				"pin": "a32b917a8836fe0670385c2d11aff58589aefd9c",
+				"tip": "9a038afe71595aa9904de946baec8d10ff50a0a6",
+				"via": "changed"
+			}
+		}
+	},
+	{
+		"id": "db4b8b17549c01d7",
+		"pairId": "fx-f7c41ee53f61e3bb",
+		"side": "violation",
+		"source": "fixes",
+		"repo": "dateutil",
+		"path": "tz/tz.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "fx-f7c41ee53f61e3bb",
+			"kind": "exception-density",
+			"source": "fixes",
+			"cluster": "dateutil:src/dateutil/tz/tz.py",
+			"heldout": false,
+			"violation": {
+				"repo": "dateutil",
+				"dir": "f7c41ee53f61e3bb/before",
+				"path": "tz/tz.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "dateutil",
+				"dir": "f7c41ee53f61e3bb/after",
+				"path": "tz/tz.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"route": "model-written minimal fix"
+			}
+		}
+	},
+	{
+		"id": "3780f0d3e2abf50a",
+		"pairId": "fx-82a023d60d483ccd",
+		"side": "clean",
+		"source": "fixes",
+		"repo": "numpy",
+		"path": "polynomial/_polybase.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "fx-82a023d60d483ccd",
+			"kind": "exception-density",
+			"source": "fixes",
+			"cluster": "numpy:numpy/polynomial/_polybase.py",
+			"heldout": false,
+			"violation": {
+				"repo": "numpy",
+				"dir": "82a023d60d483ccd/before",
+				"path": "polynomial/_polybase.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "numpy",
+				"dir": "82a023d60d483ccd/after",
+				"path": "polynomial/_polybase.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"route": "model-written minimal fix"
+			}
+		}
+	},
+	{
+		"id": "7ca887639c62296d",
+		"pairId": "pc-02362ebf5ffb",
+		"side": "violation",
+		"source": "history",
+		"repo": "werkzeug",
+		"path": "http.py",
+		"kind": "exception-density",
+		"contrast": {
+			"pairId": "pc-02362ebf5ffb",
+			"kind": "exception-density",
+			"source": "history",
+			"cluster": "werkzeug:src/werkzeug/http.py",
+			"heldout": false,
+			"violation": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/24m/src/werkzeug",
+				"path": "http.py",
+				"owner": "module",
+				"line": 1,
+				"band": "needs-model"
+			},
+			"clean": {
+				"repo": "werkzeug",
+				"dir": "werkzeug/tip/src/werkzeug",
+				"path": "http.py",
+				"owner": "module",
+				"line": 1
+			},
+			"meta": {
+				"window": "24m",
+				"cohort": "extra",
+				"pin": "9e050f7750214d6779636813b8d661250804e811",
+				"tip": "0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f",
+				"via": "changed"
+			}
+		}
+	}
+]

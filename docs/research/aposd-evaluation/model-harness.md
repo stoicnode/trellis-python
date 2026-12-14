@@ -31,6 +31,7 @@ and so on, so a spend stop leaves balanced partial data. Every raw answer is kep
 | `injected` | `corpus/aposd-injection-fixtures` with two mid-band injectors (below) |
 | `real` | `--labels`, `--key`, `--prepared-root` (paths from the command line only) |
 | `routed-real` | `--routed <file>`, `--prepared-root` (jury labels of routed units; below) |
+| `real-contrast` | `--contrasts <file>`, `--prepared-root`, `--latest-root`, `--fixes-root` (blind-jury-confirmed before/after pairs of real code; see [contrasts.md](contrasts.md)) |
 
 `pairs.json` lists only contrasts that the corpus README or a rationale names. Each entry carries
 the text it rests on in `basis`. They are called contrasts, not twins: the two units are
@@ -108,6 +109,21 @@ The owner joins the jury's labels to the key and supplies the list:
 builds its packet through the real triage and `buildPackets` path and labels it. `unsure` items
 are dropped and counted. `routed-real` metrics are reported on their own rows and are not part of
 the `all` rollups or of the ship gate.
+
+### Real contrasts
+
+`--source real-contrast --contrasts contrasts.json` loads pairs built from real history (BEFORE
+at an old pin, AFTER at the tip) and from model-written fixes, kept only when a blind jury said
+BEFORE yes and AFTER no. Each side is re-located read-only under `--prepared-root` (old pins),
+`--latest-root` (tips) or `--fixes-root` and built through the real triage and packet path with
+the same span policy as injected pairs. Contrasts of one repository file are one independent
+contrast; so are contrasts whose clean sides share one tip location. Held-out contrasts appear in
+the held-out aggregate only. The ship gate is computed twice: pooled (`all`) and on real-contrast alone; direction
+tables list real-contrast and injected rows apart. Labels are model labels, never gold. The real
+run (26 candidate history pairs plus 2 shallow-module, 7 Opus-authored fixes, 70 blind items judged
+by Opus, Sonnet and Haiku) produced 7 strict contrasts (6 exception-density, 1 shallow-module),
+fewer than the 8 needed, so the gate stays `insufficient-data`. Method, counts and limits:
+[contrasts.md](contrasts.md).
 
 ## Jurors
 
