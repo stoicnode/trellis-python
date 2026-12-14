@@ -232,6 +232,15 @@ describe("aposd pass-through variables a layer converts", () => {
 		expect(await flagged(["def mid(source):", ...unbound])).toEqual(["source"]);
 	});
 
+	test("ends the chain only when every place the layer passes the parameter converts it", async () => {
+		const both = ["    one = read(source)", "    two = spare(source)", "    return one + two"];
+		const spare = ["def spare(source):", "    return source.second"];
+		expect(await flagged(["def mid(source):", ...both], spare)).toEqual([]);
+		const mixed = ["    one = read(source)", "    return spare(one, source)"];
+		const second = ["def spare(one, source):", "    return one + source.second"];
+		expect(await flagged(["def mid(source):", ...mixed], second)).toEqual(["source"]);
+	});
+
 	test("still confirms a chain when a layer below the root has the parameter unused", async () => {
 		const middle = ["def mid(source):", "    spare(source)", "    return read(source)"];
 		expect(await flagged(middle, ["def spare(source):", "    pass"])).toEqual(["source"]);

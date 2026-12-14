@@ -95,6 +95,13 @@ describe("python aposd facts", () => {
 		]);
 	});
 
+	test("marks a pass as converting when the body works with what the call returns", () => {
+		const [fn] = facts("def f(a, b):\n    x = g(a)\n    h(b)\n    return x.size\n").callables;
+		const uses = Object.fromEntries((fn?.paramUses ?? []).map((u) => [u.param, u]));
+		expect(uses.a?.passes.map((site) => site.converts)).toEqual([true]);
+		expect(uses.b?.passes.map((site) => site.converts)).toEqual([false]);
+	});
+
 	test("maps call arguments for parameters that are only passed along", () => {
 		const [fn] = facts(
 			"def f(a, b, c, d, e):\n    g(a, b=b)\n    g(*c)\n    g(d + 1)\n    h(e)\n    return e.x\n",

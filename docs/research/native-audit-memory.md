@@ -16,7 +16,8 @@ Nothing here changes retention behavior. It records measurements and proposals.
 | Report, pretty JSON | 4.0 MiB (2.8 MiB compact), 1,251 findings |
 
 For comparison, the issue recorded Warren (1,603 files, 23,092 functions) at
-1,624 MiB and a 36.1 MB pretty report. Warren was not re-measured.
+1,624 MiB and a 36.1 MB pretty report. That figure is peak resident set, a different
+measure from the footprint above. Warren was not re-measured.
 
 ## What is retained
 
@@ -82,7 +83,7 @@ block.
 | Whole-audit footprint, alternating runs | 1,222 to 1,240 MiB | 1,063 to 1,184 MiB (four runs) |
 
 The saving after parse is about 170 MiB. The whole-audit saving is smaller and
-noisier, about 4 to 14 percent, because the duplication tokenizer
+noisier, about 3 to 14 percent, because the duplication tokenizer
 (`src/metrics/duplication.ts`) and `clone-semantics.ts` call `getChildren` again.
 
 ## Proposals, in order

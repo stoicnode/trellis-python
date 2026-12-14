@@ -2,7 +2,7 @@
 
 Provenance: labels are model-labelled, not human gold. The first 260 items were labelled by the majority of four Anthropic jurors (Opus, Fable, Sonnet, Haiku; Fleiss kappa 0.50). Liquid d1.3-ultra also labelled them but agreed only weakly (kappa 0.23 against the Anthropic majority, 43% "unsure"), so it was not used to freeze labels. Liquid is also the checker's own decision stage, so its agreement would not have been independent anyway. Two later tune-only expansions (120 and 130 items) were labelled by Opus, Fable and Sonnet (kappa 0.69 and 0.71). Any split among jurors counts as "unsure" and is ignored in scoring.
 
-Tuning used only the 8 non-held-out repositories. Held-out aggregates were printed by the scorer after every iteration, so they are not a pristine final check; no held-out item was ever shown to a designer or implementer.
+Tuning used only the 8 non-held-out repositories. Held-out aggregates were printed by the scorer after every iteration, so they are not a pristine final check; no held-out item was ever shown to a designer or implementer. (Superseded for pass-through-variable and repeated-handler by the 2026-12-13 section below.)
 
 ## Results (flagged TP / FP / FN on labelled items; tune sample grew from 260 to 510 items, so tune rows are not like for like)
 
@@ -25,7 +25,7 @@ The fresh 130-item expansion was drawn after iteration 3 and used by no designer
 
 ## Caveats
 - Exception-density and shallow-module have no "yes" label anywhere. Their drop to near-silence is abstention, not demonstrated precision. Corpus-wide they now flag 7 and 5 units.
-- Held-out precision for pass-through-variable (3 FP) and recall for repeated-handler (0 of 3) did not move; nothing visible on the tuning side explains them.
+- Held-out precision for pass-through-variable (3 FP) and recall for repeated-handler (0 of 3) did not move; nothing visible on the tuning side explains them. (Superseded for pass-through-variable by the 2026-12-13 section below.)
 - Pass-through-method still has about 394 unlabelled corpus flags; its precision rests on samples of 81 plus 41.
 - Not done: the ActRef refactoring-history test, the mechanical injectors, the model-stage harness (PR 3) and extra sources (PR 4).
 
