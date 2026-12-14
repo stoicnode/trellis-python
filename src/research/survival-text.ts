@@ -73,18 +73,30 @@ function changed(before: string[], after: string[], publicBefore: string[], publ
 	);
 }
 
+/** Whether `text` holds at least `MERGE_SHARE` of the body's normalised lines. */
+function holdsBody(body: ReadonlySet<string>, text: string): boolean {
+	const there = new Set(normalise(text.split("\n")));
+	let hit = 0;
+	for (const line of body) if (there.has(line)) hit++;
+	return hit / body.size >= MERGE_SHARE;
+}
+
 /** The one other file in `latest` that holds at least 60% of the body's normalised lines, or null. */
 export function absorbingFile(lines: readonly string[], latest: Tree, skip: string): string | null {
 	const body = new Set(normalise(lines));
 	if (body.size < MIN_BODY_LINES) return null;
-	for (const [path, text] of latest) {
-		if (path === skip) continue;
-		const there = new Set(normalise(text.split("\n")));
-		let hit = 0;
-		for (const line of body) if (there.has(line)) hit++;
-		if (hit / body.size >= MERGE_SHARE) return path;
-	}
+	for (const [path, text] of latest) if (path !== skip && holdsBody(body, text)) return path;
 	return null;
+}
+
+/**
+ * Whether the home file itself, which no longer defines the class, holds the body: the same-file
+ * Inline Class that {@link absorbingFile} cannot see because it skips the home file. The text is
+ * the child's, so it is already the home file minus the class's own span.
+ */
+export function absorbedInHome(lines: readonly string[], homeText: string): boolean {
+	const body = new Set(normalise(lines));
+	return body.size >= MIN_BODY_LINES && holdsBody(body, homeText);
 }
 
 const absorbedElsewhere = (lines: readonly string[], latest: Tree, skip: string): boolean =>

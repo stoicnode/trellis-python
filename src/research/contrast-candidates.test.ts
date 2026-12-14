@@ -47,6 +47,7 @@ function run(units: Unit[], outcomes: Record<string, Outcome>, pin = "a".repeat(
 					: [[unitId(u), { outcome, goneOrChanged: outcome !== "unchanged", actRef: null }]];
 			}),
 		),
+		pinBadness: new Map(),
 		history: { available: true, reason: null, tip: "b".repeat(40) },
 	};
 }
