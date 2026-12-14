@@ -147,6 +147,10 @@ const fill = (template: string, counts: PreambleCounts): string =>
 
 const capital = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
+/** The sentence that tells a reader how much of the unit a packet shows. */
+export const partialNote = (partial: PartialShown): string =>
+	`Showing ${partial.shown} of ${partial.total} ${partial.unit}.`;
+
 function triagedQuestion(
 	question: TriagedQuestion,
 	counts: PreambleCounts | null,
@@ -158,8 +162,7 @@ function triagedQuestion(
 			: question.clauses
 					.filter((clause) => clause.always === true || (counts[clause.key] ?? 0) > 0)
 					.map((clause) => fill(clause.text, counts));
-	const shown =
-		partial === null ? [] : [`Showing ${partial.shown} of ${partial.total} ${partial.unit}.`];
+	const shown = partial === null ? [] : [partialNote(partial)];
 	const head =
 		stated.length === 0
 			? [question.intro, ...shown, capital(question.judge)]

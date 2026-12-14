@@ -73,11 +73,13 @@ function misses(routed: Routed): string[] {
  * difference), at least 80% of items agree on k of k runs, and at most 30% end unsure. Anything
  * short of complete data (a failure, a cap stop, an unanswered routed item, too few contrasts)
  * is `insufficient-data`, never `keep`. Otherwise the ask-jev rows revert to non-blocking.
+ * `source` picks the population: `all` pools every source but routed-real, `real-contrast` is
+ * the real-code contrasts alone.
  */
-export function shipGate(metrics: Metrics): GateRow[] {
+export function shipGate(metrics: Metrics, source = "all"): GateRow[] {
 	const blockers = recordBlockers(metrics);
 	return GATE_KINDS.map((kind) => {
-		const routed = metrics.groups.find((g) => g.kind === kind && g.source === "all")?.routed;
+		const routed = metrics.groups.find((g) => g.kind === kind && g.source === source)?.routed;
 		const gaps = [
 			...blockers,
 			...(routed === undefined || routed.accuracy.items === 0
