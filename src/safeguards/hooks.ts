@@ -19,7 +19,7 @@
  * unsupported → `unknown`, never guessed. `.git/hooks/` is not committed
  * configuration and is never inspected.
  */
-import yaml from "js-yaml";
+import { parseYaml } from "../config/yaml.ts";
 import type { SafeguardLocation } from "../contract/index.ts";
 import type { SafeguardContext, SurfaceEvidence } from "./types.ts";
 import { EVIDENCE_RANK } from "./types.ts";
@@ -187,7 +187,7 @@ async function inspectYamlHookConfigs(ctx: SafeguardContext): Promise<SurfaceEvi
 
 function tryYamlMap(text: string): { ok: true } | { ok: false; error: string } {
 	try {
-		const value: unknown = yaml.load(text);
+		const value: unknown = parseYaml(text);
 		if (typeof value !== "object" || value === null) {
 			return { ok: false, error: "document is not a mapping" };
 		}
