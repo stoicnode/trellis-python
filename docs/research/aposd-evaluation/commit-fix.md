@@ -6,85 +6,108 @@ Generated 2026-12-14; seed `commit-fix-1`. Research only: nothing here feeds sco
 
 ## What was drawn
 
-238 commits were categorised: 119 refactoring-looking and 119 ordinary controls drawn from 21 of 26 repositories (survival-test repositories; commits of the last 24 months before each tip, single-parent, touching production `.py`, test-only commits excluded; target 13 per arm).
+269 commits were categorised from 21 of 26 repositories (survival-test repositories; commits of the last 24 months before each tip, single-parent, touching production `.py`, test-only commits excluded; target 16 per arm per repository): 104 keyword, 104 control, 61 structural.
 
-The refactoring-looking arm is chosen by diff structure (a class removed, at least 2 forwarders removed, or at least 2 handlers removed), not by message: 5 of 119 (4.2%) also match the simplifying-change keyword pattern, so a keyword search would have missed the rest. The control arm has none of those structures and no keyword, matched to the cases by repository and touched-file bucket.
+- **keyword**: the subject matches the survival test's simplifying-change keyword pattern. Chosen by the commit message alone; the rules never read it.
+- **control**: no keyword match, matched to each keyword case on repository and touched-line-count bucket (1-10, 11-50, 51-200, 200+ lines added plus removed). 3 of 104 controls came from another size bucket because the repository had none left in the case's bucket; 0 keyword cases got no control.
+- **structural**: no keyword, but the diff removes a class, at least 2 forwarders or at least 2 handlers. This arm is chosen by the same structure the rules credit, so it is circular as a test and is reported only as a coverage check (below), never compared with the control.
+
+## Keyword versus control
+
+A commit counts as **fixed** when the rules place it in one of the six design kinds or in `mixed`; `ambiguous` is not counted (the lenient row counts it).
+
+| arm | fixed | rate | 95% Wilson interval |
+|---|---|---|---|
+| keyword (message) | 0 of 104 | 0.0% | 0.0% to 3.6% |
+| control (no keyword) | 1 of 104 | 1.0% | 0.2% to 5.2% |
+
+Keyword minus control: -1.0% (Newcombe 95% interval -5.2% to 2.7%); Fisher's exact two-sided p = 1.0000. Counting ambiguous commits as fixed: p = 0.3689, interval -8.6% to 2.0%.
+
+**What this comparison can show.** The arms are chosen by signals the categoriser never reads: the keyword arm by the words of the commit message (which the rules ignore), the control by the absence of those words, matched on repository and touched-line-count bucket. So a clearly higher fixed rate among keyword commits is evidence that the rule outputs track something authors call simplification, and a similar rate would be evidence that they do not.
+
+**What it cannot show.** It does not show that any single category is correct, and it is not precision or recall: no person labelled a commit. A message keyword is a noisy proxy for a design fix (many keyword commits are not design fixes, many design fixes carry no keyword), so a small difference says little and a large one does not validate the labels. Commits are pooled across repositories under per-repository quotas, the controls are matched but the test treats the arms as independent, and the rule outputs are themselves unvalidated.
 
 ## Category counts (why the commit changed design)
 
-| category | refactoring-looking (n=119) | ordinary control (n=119) |
-|---|---|---|
-| shallow-module | 0 (0.0%) | 0 (0.0%) |
-| pass-through-method | 4 (3.4%) | 0 (0.0%) |
-| pass-through-variable | 2 (1.7%) | 1 (0.8%) |
-| pass-through-class | 0 (0.0%) | 0 (0.0%) |
-| exception-density | 0 (0.0%) | 0 (0.0%) |
-| repeated-handler | 1 (0.8%) | 0 (0.0%) |
-| no-design-problem | 106 (89.1%) | 115 (96.6%) |
-| mixed | 0 (0.0%) | 0 (0.0%) |
-| ambiguous | 6 (5.0%) | 3 (2.5%) |
+| category | keyword (message) (n=104) | control (no keyword) (n=104) | structural (coverage only) (n=61) |
+|---|---|---|---|
+| shallow-module | 0 (0.0%) | 0 (0.0%) | 0 (0.0%) |
+| pass-through-method | 0 (0.0%) | 0 (0.0%) | 0 (0.0%) |
+| pass-through-variable | 0 (0.0%) | 1 (1.0%) | 0 (0.0%) |
+| pass-through-class | 0 (0.0%) | 0 (0.0%) | 0 (0.0%) |
+| exception-density | 0 (0.0%) | 0 (0.0%) | 0 (0.0%) |
+| repeated-handler | 0 (0.0%) | 0 (0.0%) | 0 (0.0%) |
+| no-design-problem | 103 (99.0%) | 100 (96.2%) | 57 (93.4%) |
+| mixed | 0 (0.0%) | 0 (0.0%) | 0 (0.0%) |
+| ambiguous | 1 (1.0%) | 3 (2.9%) | 4 (6.6%) |
 
-Ambiguous commits: **9** of 238 (packets written when --packets is given).
+The structural column is a coverage check only (see above); do not read it against the control column.
+
+Ambiguous commits: **8** of 269 (packets written when --packets is given).
 
 ## WHAT by WHY
 
 Rows are the WHAT label (the input file's refactoring types when it gives them, else the cheap derived label); a commit with several labels counts in each row.
 
-| WHAT label | pass-through-method | pass-through-variable | repeated-handler | no-design-problem | ambiguous |
-|---|---|---|---|---|---|
-| Extract Method | 0 | 1 | 0 | 14 | 1 |
-| Inline Class | 0 | 0 | 0 | 3 | 0 |
-| Inline Method | 2 | 2 | 0 | 43 | 2 |
-| Move Class | 0 | 0 | 0 | 4 | 0 |
-| Move File | 0 | 0 | 0 | 1 | 0 |
-| Remove Parameter | 2 | 3 | 1 | 167 | 8 |
-| Rename Class | 0 | 0 | 0 | 4 | 0 |
-| Rename Method | 0 | 0 | 0 | 4 | 0 |
+| WHAT label | no-design-problem | ambiguous |
+|---|---|---|
+| Extract Method | 14 | 0 |
+| Inline Class | 6 | 0 |
+| Inline Method | 32 | 2 |
+| Move Class | 4 | 0 |
+| Remove Parameter | 8 | 2 |
+| Rename Class | 4 | 0 |
+| Rename Method | 3 | 0 |
+
+## Structural arm: coverage check
+
+Whether the categoriser finds anything at all in commits that visibly remove a class, forwarders or handlers. It says nothing about precision, because these commits were chosen by the structure the rules credit.
+
+| category | structural arm (n=61) |
+|---|---|
+| no-design-problem | 57 (93.4%) |
+| ambiguous | 4 (6.6%) |
 
 ## Example commits for spot-checking
 
-| repo | commit | subject | category | evidence |
-|---|---|---|---|---|
-| starlette | `27b6f4c0e9` | collect errors more reliably from websocket test client (#2814) | pass-through-method | pass-through-method improved. WHAT: Remove Parameter. pass-through-method: pass-through-method _notify_close is gone from starlette/testclient.py |
-| fastapi | `2e7d3754cd` | ♻️ Refactor and simplify Pydantic v2 (and v1) compatibility internal utils (#148 | pass-through-method | pass-through-method improved. WHAT: Inline Method. pass-through-method: pass-through-method required is gone from fastapi/_compat/v2.py |
-| black | `5342d2eeda` | Replace the blib2to3 tokenizer with pytokens (#4536) | pass-through-variable | pass-through-variable improved. WHAT: Inline Method, Remove Parameter. pass-through-variable: parse_file shrank 3 to 2; pass-through-variable: pass-through-variable tokenize is gone from src/blib2to3/pgen2/tokenize.py |
-| black | `976bbe4863` | Remove unused code (#5614) | pass-through-variable | pass-through-variable improved. WHAT: Inline Method, Remove Parameter. pass-through-variable: pass-through-variable parse_file is gone from src/blib2to3/pgen2/driver.py |
-| anyio | `920a072707` | Added support for using tokens to enter the event loop from foreign threads (#97 | repeated-handler | repeated-handler improved. WHAT: Remove Parameter. repeated-handler: repeated-handler handler:18714dc0dbd5 is gone from src/anyio/from_thread.py |
-| starlette | `004250a3f2` | Inline `OpenTelemetryResponder` and document middleware parameters (#3522) | no-design-problem | no design finding of any kind was removed or improved. |
-| dateutil | `0313a9e27c` | Add support for tzdata | no-design-problem | no design finding of any kind was removed or improved. WHAT: Inline Method, Remove Parameter. |
-| sqlalchemy | `64ffacf862` | don't rewrite pyformat-like literal text as positional binds | ambiguous | evidence near the margin or conflicting for pass-through-method. WHAT: Inline Method, Remove Parameter. pass-through-method: is no longer a forwarder but still exists; pass-through-method: lib/sqlalchemy/sql/compiler.py  |
-| click | `745464765a` | remove colorama | ambiguous | evidence near the margin or conflicting for exception-density. WHAT: Inline Method, Remove Parameter. exception-density: src/click/_compat.py: improvement inside the margin boundary zone |
+| repo | arm | commit | subject | category | evidence |
+|---|---|---|---|---|---|
+| black | control | `61cafcb874` | Remove unnecessary parentheses in unpacking targets (#3080) (#5416) | pass-through-variable | pass-through-variable improved. pass-through-variable: pass-through-variable visit_old_comp_for is gone from src/black/linegen.py |
+| starlette | keyword | `004250a3f2` | Inline `OpenTelemetryResponder` and document middleware parameters (#3522) | no-design-problem | no design finding of any kind was removed or improved. WHAT: Inline Class. |
+| more-itertools | keyword | `06f3181912` | Simplify nth_combination_with_replacement. Fix incorrect exception. | no-design-problem | no design finding of any kind was removed or improved. |
+| werkzeug | keyword | `ad8533c647` | simplify form parsing customization | ambiguous | evidence near the margin or conflicting for pass-through-method. WHAT: Inline Method. pass-through-method: _get_file_stream is no longer a forwarder but still exists |
+| sqlalchemy | control | `2bf968d4e9` | docs: document sequence arguments to any_ and all_ | ambiguous | evidence near the margin or conflicting for pass-through-method. pass-through-method: is no longer a forwarder but still exists |
 
 ## Draw per repository
 
-| repository | eligible commits | read | refactoring-looking | control |
-|---|---|---|---|---|
-| click | 204 | 204 | 9 | 9 |
-| requests | 47 | 47 | 0 | 0 |
-| flask | 55 | 55 | 1 | 1 |
-| rich | 125 | 125 | 2 | 2 |
-| numpy | 737 | 584 | 13 | 13 |
-| sqlalchemy | 560 | 346 | 13 | 13 |
-| pydantic | 486 | 428 | 13 | 13 |
-| attrs | 48 | 48 | 1 | 1 |
-| jinja | 50 | 50 | 0 | 0 |
-| packaging | 348 | 348 | 6 | 6 |
-| dateutil | 49 | 49 | 5 | 5 |
-| sniffio | 0 | 0 | 0 | 0 |
-| httpx | 12 | 12 | 0 | 0 |
-| httpcore | 32 | 32 | 1 | 1 |
-| starlette | 207 | 207 | 4 | 4 |
-| uvicorn | 138 | 138 | 1 | 1 |
-| black | 343 | 343 | 3 | 3 |
-| fastapi | 370 | 370 | 3 | 3 |
-| pytest | 577 | 288 | 13 | 13 |
-| werkzeug | 222 | 152 | 13 | 13 |
-| urllib3 | 106 | 106 | 1 | 1 |
-| tornado | 270 | 270 | 1 | 1 |
-| pyyaml | 0 | 0 | 0 | 0 |
-| anyio | 210 | 210 | 8 | 8 |
-| tenacity | 59 | 59 | 3 | 3 |
-| more-itertools | 345 | 345 | 5 | 5 |
+| repository | eligible commits | read | keyword | control | controls from another size bucket | cases with no control | structural |
+|---|---|---|---|---|---|---|---|
+| click | 204 | 150 | 1 | 1 | 0 | 0 | 6 |
+| requests | 47 | 47 | 0 | 0 | 0 | 0 | 0 |
+| flask | 55 | 55 | 0 | 0 | 0 | 0 | 1 |
+| rich | 125 | 118 | 7 | 7 | 0 | 0 | 2 |
+| numpy | 737 | 150 | 16 | 16 | 1 | 0 | 3 |
+| sqlalchemy | 560 | 150 | 8 | 8 | 0 | 0 | 5 |
+| pydantic | 486 | 150 | 6 | 6 | 0 | 0 | 2 |
+| attrs | 48 | 48 | 0 | 0 | 0 | 0 | 1 |
+| jinja | 50 | 49 | 1 | 1 | 0 | 0 | 0 |
+| packaging | 348 | 150 | 13 | 13 | 0 | 0 | 3 |
+| dateutil | 49 | 49 | 0 | 0 | 0 | 0 | 5 |
+| sniffio | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| httpx | 12 | 12 | 0 | 0 | 0 | 0 | 0 |
+| httpcore | 32 | 32 | 0 | 0 | 0 | 0 | 1 |
+| starlette | 207 | 150 | 1 | 1 | 0 | 0 | 1 |
+| uvicorn | 138 | 137 | 1 | 1 | 0 | 0 | 1 |
+| black | 343 | 150 | 7 | 7 | 0 | 0 | 2 |
+| fastapi | 370 | 150 | 13 | 13 | 2 | 0 | 0 |
+| pytest | 577 | 150 | 16 | 16 | 0 | 0 | 4 |
+| werkzeug | 222 | 150 | 1 | 1 | 0 | 0 | 12 |
+| urllib3 | 106 | 106 | 0 | 0 | 0 | 0 | 1 |
+| tornado | 270 | 150 | 0 | 0 | 0 | 0 | 0 |
+| pyyaml | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| anyio | 210 | 150 | 0 | 0 | 0 | 0 | 7 |
+| tenacity | 59 | 56 | 3 | 3 | 0 | 0 | 3 |
+| more-itertools | 345 | 150 | 10 | 10 | 0 | 0 | 1 |
 
 ## Repositories that failed
 

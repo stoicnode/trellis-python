@@ -5,6 +5,7 @@
  * categoriser unit by unit, so its move, reformat and count guards apply unchanged.
  */
 
+import { callersRewired, classInHome, isDefined, scanText } from "./commit-fix-defs.ts";
 import type { FindingKind, KindFinding, SideFacts } from "./commit-fix-facts.ts";
 import type { CommitInput, FixKind, KindDelta, KindVerdict } from "./commit-fix-types.ts";
 import type { AmbiguityPacket } from "./design-fix.ts";
@@ -119,6 +120,37 @@ const classDefined = (tree: ReadonlyMap<string, string>, name: string): boolean 
 /** What became of a finding that is no longer reported in a live place: a fix, a move, or neither. */
 type Fate = "fixed" | "moved" | "uncertain" | "skip";
 
+/** The defs a parent finding is about that no longer exist anywhere in the child. */
+function lostDefs(p: KindFinding, input: CommitInput): string[] {
+	const memberOfClass = p.kind === "pass-through-method" || p.kind === "pass-through-class";
+	const cls = memberOfClass ? p.className : null;
+	return p.defs.filter(
+		(name) => ![...input.child.values()].some((text) => isDefined(text, name, cls)),
+	);
+}
+
+/**
+ * Whether every vanished def was absorbed rather than merely deleted: its callers existed and now
+ * call something else (same call count at each caller), or another file holds its body (as
+ * `fateOfClass` requires). Deleting dead code is neither, so it is not a design fix.
+ */
+function absorbed(p: KindFinding, lost: readonly string[], input: CommitInput): boolean {
+	if (callersRewired(lost, input.parent, input.child, input.renames)) return true;
+	const home = input.renames.get(p.path) ?? p.path;
+	const spans = scanText(input.parent.get(p.path) ?? "").defs;
+	return lost.every(
+		(name) =>
+			absorbingFile(
+				spans.filter((d) => d.name === name).flatMap((d) => d.body),
+				input.child,
+				home,
+			) !== null,
+	);
+}
+
+const REMOVED = (lost: readonly string[]): string =>
+	`${lost.join(", ")} removed with no rewired caller or absorbing code: removal, not a design fix`;
+
 function fateOfGone(p: KindFinding, input: CommitInput): [Fate, string] {
 	const home = input.renames.get(p.path) ?? p.path;
 	if (p.kind === "pass-through-class") return fateOfClass(p, input);
@@ -127,6 +159,8 @@ function fateOfGone(p: KindFinding, input: CommitInput): [Fate, string] {
 		return ["skip", `${p.className} is gone: judged at class level`];
 	if (p.kind === "repeated-handler" && handlersRelocated(p.path, input.parent, input.child, home))
 		return ["moved", "the handlers reappear in other files"];
+	const lost = lostDefs(p, input);
+	if (lost.length > 0 && !absorbed(p, lost, input)) return ["skip", REMOVED(lost)];
 	if (p.kind === "pass-through-method" && stillDefined(p, input.child.get(home) ?? ""))
 		return ["uncertain", `${nameOf(p.owner)} is no longer a forwarder but still exists`];
 	return ["fixed", `${p.kind} ${nameOf(p.owner)} is gone from ${home}`];
@@ -142,8 +176,17 @@ function fateOfClass(p: KindFinding, input: CommitInput): [Fate, string] {
 	if (classDefined(input.child, name))
 		return ["skip", `${name} still exists: judged by its forwarders (pass-through-method)`];
 	const ref = { path: p.path, owner: name };
-	if (classifyUnit(ref, input.parent, input.child, input.renames) !== "merged")
+	const outcome = classifyUnit(ref, input.parent, input.child, input.renames);
+	if (outcome !== "merged") {
+		const same =
+			outcome === "removed"
+				? classInHome(input.parent, input.child, input.renames, p.path, name)
+				: null;
+		if (same === "inlined")
+			return ["fixed", `${name} was inlined into the same file (Inline Class evidence)`];
+		if (same === "renamed") return ["moved", `${name} was renamed within its file`];
 		return ["skip", `${name} was removed with no absorption evidence`];
+	}
 	const none = { shallow: [], density: [] };
 	const unit = { repository: input.repository, kind: "shallow-module" as const, ...ref };
 	const verdict = categoriseDesignFix({
@@ -182,6 +225,11 @@ export function findingKindDelta(
 	for (const [p, c] of sets.survived) {
 		const s = shrank(p, c);
 		if (s === null) continue;
+		const lost = lostDefs(p, input);
+		if (lost.length > 0 && !absorbed(p, lost, input)) {
+			d.notes.push(REMOVED(lost));
+			continue;
+		}
 		d[s === "better" ? "removed" : "uncertain"]++;
 		d.paths.push(p.path);
 		d.notes.push(`${nameOf(p.owner)} shrank ${p.size} to ${c.size}`);

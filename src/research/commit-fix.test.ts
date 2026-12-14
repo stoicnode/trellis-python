@@ -8,6 +8,7 @@ import {
 	newRepo,
 	REAL,
 	REPEATED,
+	USERS,
 } from "./commit-fix.fixtures.ts";
 import { commitPacketsJsonl, decide } from "./commit-fix.ts";
 import type { KindDelta } from "./commit-fix-types.ts";
@@ -29,10 +30,13 @@ describe("the synthetic gold set (design intent unambiguous)", () => {
 		expect(result.packet).toBeNull();
 	});
 
-	test("removing forwarders from a live class is pass-through-method", async () => {
+	test("removing forwarders whose callers now call the delegate is pass-through-method", async () => {
 		const repo = await newRepo();
-		await repo.commit({ "pkg/s.py": KLASS("Svc", 4) + REAL(2) }, "init");
-		const hash = await repo.commit({ "pkg/s.py": KLASS("Svc", 1) + REAL(2) }, "drop forwarders");
+		await repo.commit({ "pkg/s.py": KLASS("Svc", 4) + REAL(2) + USERS("svc") }, "init");
+		const hash = await repo.commit(
+			{ "pkg/s.py": KLASS("Svc", 1) + REAL(2) + USERS("svc.x") },
+			"call the delegate directly",
+		);
 		const result = await categorise(repo, hash);
 		expect(result.category).toBe("pass-through-method");
 		const delta = result.deltas.find((d) => d.kind === "pass-through-method");

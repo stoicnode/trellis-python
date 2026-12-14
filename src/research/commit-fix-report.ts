@@ -6,16 +6,22 @@
  */
 
 import { commitDesignSection } from "./commit-fix-design.ts";
-import { COMMIT_CATEGORIES, type CommitCategory, type CommitFix } from "./commit-fix-types.ts";
+import {
+	COMMIT_CATEGORIES,
+	type CommitCategory,
+	type CommitFix,
+	FIX_KINDS,
+} from "./commit-fix-types.ts";
+import { compareRates, wilson } from "./survival-stats.ts";
 
-export type Source = "refactoring" | "control" | "actref";
+export type Source = "keyword" | "control" | "structural" | "actref";
 
 export interface CommitRecord {
 	source: Source;
 	fix: CommitFix;
 	/** The subject matches the simplifying-change keyword pattern. */
 	keyword: boolean;
-	/** The structural reasons that put a commit in the refactoring-looking arm. */
+	/** The structural reasons that put a commit in the structural arm. */
 	structure: string[];
 	/** Refactoring types the input file gave (ActRef), when it did. */
 	given: string[];
@@ -25,8 +31,13 @@ export interface RepoDraw {
 	repository: string;
 	eligible: number;
 	examined: number;
-	refactoring: number;
+	keyword: number;
 	control: number;
+	structural: number;
+	/** Controls drawn from another size bucket than their case. */
+	fallbacks: number;
+	/** Keyword cases left without a control. */
+	unmatched: number;
 }
 
 export interface ReportMeta {
@@ -40,11 +51,12 @@ export interface ReportMeta {
 	actref: { file: string; entries: number; rejected: number } | null;
 }
 
-const SOURCES: Source[] = ["refactoring", "control", "actref"];
+const SOURCES: Source[] = ["keyword", "control", "actref", "structural"];
 const SOURCE_TITLE: Record<Source, string> = {
-	refactoring: "refactoring-looking",
-	control: "ordinary control",
-	actref: "ActRef-style input",
+	keyword: "keyword (message)",
+	control: "control (no keyword)",
+	actref: "ActRef-labelled",
+	structural: "structural (coverage only)",
 };
 
 const cell = (text: string): string => text.replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
@@ -113,31 +125,96 @@ function examples(records: readonly CommitRecord[], per: number): string[] {
 			.slice(0, per)
 			.map(
 				(r) =>
-					`| ${cell(r.fix.repository)} | \`${short(r.fix.hash)}\` | ${cell(r.fix.subject).slice(0, 80)} | ${r.fix.category}${r.fix.kinds.length > 1 ? ` (${r.fix.kinds.join(", ")})` : ""} | ${cell(evidence(r)).slice(0, 220)} |`,
+					`| ${cell(r.fix.repository)} | ${r.source} | \`${short(r.fix.hash)}\` | ${cell(r.fix.subject).slice(0, 80)} | ${r.fix.category}${r.fix.kinds.length > 1 ? ` (${r.fix.kinds.join(", ")})` : ""} | ${cell(evidence(r)).slice(0, 220)} |`,
 			),
 	);
 	return rows.length === 0
 		? ["No commits."]
-		: ["| repo | commit | subject | category | evidence |", "|---|---|---|---|---|", ...rows];
+		: [
+				"| repo | arm | commit | subject | category | evidence |",
+				"|---|---|---|---|---|---|",
+				...rows,
+			];
 }
 
 function drawTable(repos: readonly RepoDraw[]): string[] {
 	const rows = repos.map(
-		(r) => `| ${r.repository} | ${r.eligible} | ${r.examined} | ${r.refactoring} | ${r.control} |`,
+		(r) =>
+			`| ${r.repository} | ${r.eligible} | ${r.examined} | ${r.keyword} | ${r.control} | ${r.fallbacks} | ${r.unmatched} | ${r.structural} |`,
 	);
 	return [
-		"| repository | eligible commits | read | refactoring-looking | control |",
-		"|---|---|---|---|---|",
+		"| repository | eligible commits | read | keyword | control | controls from another size bucket | cases with no control | structural |",
+		"|---|---|---|---|---|---|---|---|",
 		...rows,
 	];
 }
 
+/** A commit scored as fixing a design problem: one kind, or several (`mixed`). */
+export const isFixed = (r: CommitRecord): boolean =>
+	r.fix.category === "mixed" || (FIX_KINDS as readonly string[]).includes(r.fix.category);
+
+const pc = (x: number): string => `${(100 * x).toFixed(1)}%`;
+const ci = (k: number, n: number): string => {
+	const w = wilson(k, n);
+	return `${pc(w.low)} to ${pc(w.high)}`;
+};
+const p4 = (p: number): string => (p < 0.0001 ? "< 0.0001" : p.toFixed(4));
+
+/** The keyword-versus-control comparison and what it can and cannot show. */
+function comparison(records: readonly CommitRecord[]): string[] {
+	const [kw, ctl] = [inSource(records, "keyword"), inSource(records, "control")];
+	const count = (rs: readonly CommitRecord[]) => rs.filter(isFixed).length;
+	const unsure = (rs: readonly CommitRecord[]) =>
+		rs.filter((r) => r.fix.category === "ambiguous").length;
+	const [k1, k2] = [count(kw), count(ctl)];
+	const t = compareRates(k1, kw.length, k2, ctl.length);
+	const lenient = compareRates(k1 + unsure(kw), kw.length, k2 + unsure(ctl), ctl.length);
+	const head = [
+		"A commit counts as **fixed** when the rules place it in one of the six design kinds or in `mixed`; `ambiguous` is not counted (the lenient row counts it).",
+		"",
+	];
+	if (t.difference === null)
+		return [...head, "One arm is empty, so no comparison can be made on this run."];
+	const row = (name: string, fixed: number, n: number) =>
+		`| ${name} | ${fixed} of ${n} | ${pc(fixed / n)} | ${ci(fixed, n)} |`;
+	return [
+		...head,
+		"| arm | fixed | rate | 95% Wilson interval |",
+		"|---|---|---|---|",
+		row("keyword (message)", k1, kw.length),
+		row("control (no keyword)", k2, ctl.length),
+		"",
+		`Keyword minus control: ${pc((t.rate1 ?? 0) - (t.rate2 ?? 0))} (Newcombe 95% interval ${pc(t.difference.low)} to ${pc(t.difference.high)}); Fisher's exact two-sided p = ${p4(t.pValue)}. Counting ambiguous commits as fixed: p = ${p4(lenient.pValue)}, interval ${pc(lenient.difference?.low ?? 0)} to ${pc(lenient.difference?.high ?? 0)}.`,
+		"",
+		"**What this comparison can show.** The arms are chosen by signals the categoriser never reads: the keyword arm by the words of the commit message (which the rules ignore), the control by the absence of those words, matched on repository and touched-line-count bucket. So a clearly higher fixed rate among keyword commits is evidence that the rule outputs track something authors call simplification, and a similar rate would count against that.",
+		"",
+		"**What it cannot show.** It does not show that any single category is correct, and it is not precision or recall: no person labelled a commit. A message keyword is a noisy proxy for a design fix (many keyword commits are not design fixes, many design fixes carry no keyword), so a small difference says little and a large one does not validate the labels. Commits are pooled across repositories under per-repository quotas, the controls are matched but the test treats the arms as independent, and the rule outputs are themselves unvalidated.",
+		"",
+	];
+}
+
+/** Category counts of the structural arm, reported on its own as a coverage check. */
+function coverage(records: readonly CommitRecord[]): string[] {
+	const mine = inSource(records, "structural");
+	if (mine.length === 0) return ["No structural-arm commits were drawn."];
+	const rows = COMMIT_CATEGORIES.map((category) => {
+		const n = mine.filter((r) => r.fix.category === category).length;
+		return `| ${category} | ${n} (${pct(n, mine.length)}) |`;
+	}).filter((_, i) => mine.some((r) => r.fix.category === COMMIT_CATEGORIES[i]));
+	return [`| category | structural arm (n=${mine.length}) |`, "|---|---|", ...rows];
+}
+
 /** The full markdown report. */
 export function renderCommitFixReport(records: readonly CommitRecord[], meta: ReportMeta): string {
-	const refactoring = inSource(records, "refactoring");
-	const keyword = refactoring.filter((r) => r.keyword).length;
+	const [keyword, control, structural] = [
+		inSource(records, "keyword"),
+		inSource(records, "control"),
+		inSource(records, "structural"),
+	];
 	const ambiguous = records.filter((r) => r.fix.category === "ambiguous").length;
-	const used = meta.repos.filter((r) => r.refactoring + r.control > 0).length;
+	const used = meta.repos.filter((r) => r.keyword + r.control + r.structural > 0).length;
+	const fallbacks = meta.repos.reduce((n, r) => n + r.fallbacks, 0);
+	const unmatched = meta.repos.reduce((n, r) => n + r.unmatched, 0);
 	const out: string[] = [
 		"# Commit design-fix categoriser",
 		"",
@@ -147,13 +224,20 @@ export function renderCommitFixReport(records: readonly CommitRecord[], meta: Re
 		"",
 		"## What was drawn",
 		"",
-		`${records.length} commits were categorised: ${refactoring.length} refactoring-looking and ${inSource(records, "control").length} ordinary controls drawn from ${used} of ${meta.repos.length} repositories (survival-test repositories; commits of the last ${meta.windowMonths} months before ${meta.tipsPinned ? "the pinned tips" : "each tip"}, single-parent, touching production \`.py\`, test-only commits excluded; target ${meta.quota} per arm)${meta.actref === null ? "" : `, plus ${inSource(records, "actref").length} from the ActRef-style file \`${meta.actref.file}\` (${meta.actref.entries} entries read, ${meta.actref.rejected} rejected)`}.`,
+		`${records.length} commits were categorised from ${used} of ${meta.repos.length} repositories (survival-test repositories; commits of the last ${meta.windowMonths} months before ${meta.tipsPinned ? "the pinned tips" : "each tip"}, single-parent, touching production \`.py\`, test-only commits excluded; target ${meta.quota} per arm per repository): ${keyword.length} keyword, ${control.length} control, ${structural.length} structural${meta.actref === null ? "" : `, ${inSource(records, "actref").length} ActRef-labelled from \`${meta.actref.file}\` (${meta.actref.entries} entries read, ${meta.actref.rejected} rejected)`}.`,
 		"",
-		`The refactoring-looking arm is chosen by diff structure (a class removed, at least 2 forwarders removed, or at least 2 handlers removed), not by message: ${keyword} of ${refactoring.length} (${pct(keyword, refactoring.length)}) also match the simplifying-change keyword pattern, so a keyword search would have missed the rest. The control arm has none of those structures and no keyword, matched to the cases by repository and touched-file bucket.`,
+		"- **keyword**: the subject matches the survival test's simplifying-change keyword pattern. Chosen by the commit message alone; the rules never read it.",
+		`- **control**: no keyword match, matched to each keyword case on repository and touched-line-count bucket (1-10, 11-50, 51-200, 200+ lines added plus removed). ${fallbacks} of ${control.length} controls came from another size bucket because the repository had none left in the case's bucket; ${unmatched} keyword cases got no control.`,
+		"- **structural**: no keyword, but the diff removes a class, at least 2 forwarders or at least 2 handlers. This arm is chosen by the same structure the rules credit, so it is circular as a test and is reported only as a coverage check (below), never compared with the control.",
 		"",
+		"## Keyword versus control",
+		"",
+		...comparison(records),
 		"## Category counts (why the commit changed design)",
 		"",
 		...countsTable(records),
+		"",
+		"The structural column is a coverage check only (see above); do not read it against the control column.",
 		"",
 		`Ambiguous commits: **${ambiguous}** of ${records.length}${ambiguous === 0 ? "" : " (packets written when --packets is given)"}.`,
 		"",
@@ -162,6 +246,12 @@ export function renderCommitFixReport(records: readonly CommitRecord[], meta: Re
 		"Rows are the WHAT label (the input file's refactoring types when it gives them, else the cheap derived label); a commit with several labels counts in each row.",
 		"",
 		...crossTab(records),
+		"",
+		"## Structural arm: coverage check",
+		"",
+		"Whether the categoriser finds anything at all in commits that visibly remove a class, forwarders or handlers. It says nothing about precision, because these commits were chosen by the structure the rules credit.",
+		"",
+		...coverage(records),
 		"",
 		"## Example commits for spot-checking",
 		"",

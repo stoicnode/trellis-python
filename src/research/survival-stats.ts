@@ -103,3 +103,44 @@ export function minimumDetectableRate(n: number, controlRate: number): number | 
 	}
 	return null;
 }
+
+export interface TwoByTwo {
+	rate1: number | null;
+	rate2: number | null;
+	/** Fisher's exact two-sided p (sum of tables no more likely than the observed one). */
+	pValue: number;
+	/** Newcombe-Wilson 95% interval of rate1 minus rate2; null when an arm is empty. */
+	difference: Interval | null;
+}
+
+/** Fisher's exact test of k1/n1 against k2/n2, with the rate difference and its Newcombe interval. */
+export function compareRates(k1: number, n1: number, k2: number, n2: number): TwoByTwo {
+	const successes = k1 + k2;
+	const logTable = (x: number): number =>
+		logChoose(n1, x) + logChoose(n2, successes - x) - logChoose(n1 + n2, successes);
+	const observed = logTable(k1);
+	let pValue = 0;
+	if (n1 + n2 > 0)
+		for (let x = Math.max(0, successes - n2); x <= Math.min(successes, n1); x++) {
+			const here = logTable(x);
+			if (here <= observed + 1e-9) pValue += Math.exp(here);
+		}
+	if (n1 === 0 || n2 === 0)
+		return {
+			rate1: n1 === 0 ? null : k1 / n1,
+			rate2: n2 === 0 ? null : k2 / n2,
+			pValue: 1,
+			difference: null,
+		};
+	const [p1, p2] = [k1 / n1, k2 / n2];
+	const [a, b] = [wilson(k1, n1), wilson(k2, n2)];
+	return {
+		rate1: p1,
+		rate2: p2,
+		pValue: Math.min(1, pValue),
+		difference: {
+			low: p1 - p2 - Math.sqrt((p1 - a.low) ** 2 + (b.high - p2) ** 2),
+			high: p1 - p2 + Math.sqrt((a.high - p1) ** 2 + (p2 - b.low) ** 2),
+		},
+	};
+}

@@ -78,15 +78,20 @@ function parseChanges(out: string): Change[] {
 	});
 }
 
-async function blob(root: string, rev: string, path: string): Promise<string | null> {
+/** A blob's text, `null` when the path does not exist at the revision, `OVERSIZE` past the cap. */
+const OVERSIZE = Symbol("oversize");
+
+async function blob(root: string, rev: string, path: string): Promise<string | null | symbol> {
 	const size = await runGit(root, ["cat-file", "-s", "--end-of-options", `${rev}:${path}`]);
-	if (!size.ok || Number(size.out.trim()) > MAX_FILE_BYTES) return null;
+	if (!size.ok) return null;
+	if (Number(size.out.trim()) > MAX_FILE_BYTES) return OVERSIZE;
 	const shown = await runGit(root, ["show", "--no-textconv", "--end-of-options", `${rev}:${path}`]);
 	return shown.ok ? shown.out : null;
 }
 
 export type ReadResult = { ok: true; input: CommitInput } | { ok: false; reason: string };
 
+/** The parent and child trees of the changes, or null when any touched file is over the size cap. */
 async function trees(root: string, parents: string, full: string, changes: readonly Change[]) {
 	const parent = new Map<string, string>();
 	const child = new Map<string, string>();
@@ -95,8 +100,9 @@ async function trees(root: string, parents: string, full: string, changes: reado
 		if (c.status.startsWith("R")) renames.set(c.from, c.to);
 		const before = c.status.startsWith("A") ? null : await blob(root, parents, c.from);
 		const after = c.status.startsWith("D") ? null : await blob(root, full, c.to);
-		if (before !== null) parent.set(c.from, before);
-		if (after !== null) child.set(c.to, after);
+		if (before === OVERSIZE || after === OVERSIZE) return null;
+		if (typeof before === "string") parent.set(c.from, before);
+		if (typeof after === "string") child.set(c.to, after);
 	}
 	return { parent, child, renames };
 }
@@ -116,13 +122,13 @@ export async function readCommit(
 	if (!/^[0-9a-f]{40}$/.test(parents)) return { ok: false, reason: "not a single-parent commit" };
 	const flags = ["--name-status", "--no-ext-diff", "--no-textconv", "-l5000"];
 	const diff = await runGit(root, ["diff", "-M", ...flags, parents, full]);
+	if (!diff.ok) return { ok: false, reason: "git diff failed" };
 	const changes = parseChanges(diff.out).filter(
 		(c) => isProductionPython(c.to) && underScopes(c.to, scopes),
 	);
 	if (changes.length === 0) return { ok: false, reason: "no production Python file touched" };
 	if (changes.length > MAX_FILES) return { ok: false, reason: `more than ${MAX_FILES} files` };
-	return {
-		ok: true,
-		input: { repository, hash: full, subject, ...(await trees(root, parents, full, changes)) },
-	};
+	const read = await trees(root, parents, full, changes);
+	if (read === null) return { ok: false, reason: `a touched file is over ${MAX_FILE_BYTES} bytes` };
+	return { ok: true, input: { repository, hash: full, subject, ...read } };
 }

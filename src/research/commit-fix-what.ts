@@ -4,49 +4,17 @@
  * a refactoring detector: each label is one narrow textual rule and a commit may carry none.
  */
 
+import {
+	callersRewired,
+	callSites,
+	classInHome,
+	type DefSpan,
+	scanText,
+	someCallerSurvives,
+} from "./commit-fix-defs.ts";
 import type { CommitInput } from "./commit-fix-types.ts";
 import { normalisedContent } from "./design-fix.ts";
 import { classifyUnit, classSpan, MERGE_SHARE, normalise, type Tree } from "./survival-text.ts";
-
-interface Def {
-	name: string;
-	params: string[];
-	body: string[];
-}
-
-const DEF = /^([ \t]*)(?:async[ \t]+)?def[ \t]+(\w+)[ \t]*\(([^)]*)\)[^:\n]*:/gm;
-
-const paramName = (raw: string): string =>
-	raw.trim().replace(/^\*+/, "").split(/[:=]/)[0]?.trim() ?? "";
-
-/** Every `def` of a module with its parameter names (self and cls excluded) and body lines. */
-function defsOf(text: string): Def[] {
-	const lines = text.split("\n");
-	return [...text.matchAll(DEF)].map((m) => {
-		const at = text.slice(0, m.index).split("\n").length - 1;
-		const indent = (m[1] ?? "").length;
-		let end = at + 1;
-		while (end < lines.length) {
-			const line = lines[end] ?? "";
-			if (line.trim() !== "" && (line.match(/^\s*/)?.[0] ?? "").length <= indent) break;
-			end++;
-		}
-		return {
-			name: m[2] ?? "",
-			params: (m[3] ?? "")
-				.split(",")
-				.map(paramName)
-				.filter((p) => p !== "" && p !== "self" && p !== "cls"),
-			body: normalise(lines.slice(at + 1, end)),
-		};
-	});
-}
-
-const all = (tree: Tree): Def[] => [...tree.values()].flatMap(defsOf);
-const names = (defs: readonly Def[]): Set<string> => new Set(defs.map((d) => d.name));
-
-const mask = (lines: readonly string[], name: string): string =>
-	lines.map((line) => line.replace(new RegExp(`\\b${name}\\b`, "g"), "$N")).join("\n");
 
 const calls = (tree: Tree, name: string): number =>
 	[...tree.values()].reduce(
@@ -54,33 +22,59 @@ const calls = (tree: Tree, name: string): number =>
 		0,
 	);
 
+const all = (tree: Tree): DefSpan[] => [...tree.values()].flatMap((text) => scanText(text).defs);
+const names = (defs: readonly DefSpan[]): Set<string> => new Set(defs.map((d) => d.name));
+
+const mask = (lines: readonly string[], name: string): string =>
+	lines.map((line) => line.replace(new RegExp(`\\b${name}\\b`, "g"), "$N")).join("\n");
+
+/** Defs of one file keyed by class and name; a key held by several defs (overloads) is dropped. */
+function keyed(text: string): Map<string, DefSpan> {
+	const seen = new Map<string, DefSpan[]>();
+	for (const d of scanText(text).defs) {
+		const key = `${d.cls ?? ""}\0${d.name}`;
+		seen.set(key, [...(seen.get(key) ?? []), d]);
+	}
+	return new Map(
+		[...seen].flatMap(([k, v]) => (v.length === 1 && v[0] ? [[k, v[0]] as const] : [])),
+	);
+}
+
+/** The same def (class and name) at both versions lost a parameter and gained none. */
 function removeParameter(input: CommitInput): boolean {
 	return [...input.parent].some(([path, text]) => {
-		const after = defsOf(input.child.get(input.renames.get(path) ?? path) ?? "");
-		return defsOf(text).some((d) =>
-			after.some(
-				(a) =>
-					a.name === d.name &&
-					a.params.length < d.params.length &&
-					a.params.every((p) => d.params.includes(p)),
-			),
-		);
+		const childText = input.child.get(input.renames.get(path) ?? path);
+		if (childText === undefined) return false;
+		const after = keyed(childText);
+		return [...keyed(text)].some(([key, d]) => {
+			const a = after.get(key);
+			return (
+				a !== undefined &&
+				a.params.length < d.params.length &&
+				a.params.every((p) => d.params.includes(p))
+			);
+		});
 	});
 }
 
-/** Methods whose definition vanished while every call of them vanished with it. */
-function inlineMethod(input: CommitInput, before: Def[], after: Def[]): boolean {
+/**
+ * Methods whose definition vanished while their callers (not their own forwarding body) live on
+ * and no longer mention them, or still make as many calls as before (the call now goes elsewhere).
+ */
+function inlineMethod(input: CommitInput, before: DefSpan[], after: DefSpan[]): boolean {
 	const kept = names(after);
 	return before.some(
 		(d) =>
 			!kept.has(d.name) &&
-			calls(input.parent, d.name) > 1 &&
-			calls(input.child, d.name) === 0 &&
-			d.body.length > 0,
+			d.body.length > 0 &&
+			callSites(input.parent, d.name).length > 0 &&
+			someCallerSurvives(d.name, input.parent, input.child, input.renames) &&
+			(callSites(input.child, d.name).length === 0 ||
+				callersRewired([d.name], input.parent, input.child, input.renames)),
 	);
 }
 
-function renameMethod(before: Def[], after: Def[]): boolean {
+function renameMethod(before: DefSpan[], after: DefSpan[]): boolean {
 	const old = names(before);
 	const fresh = after.filter((d) => !old.has(d.name) && d.body.length > 0);
 	const kept = names(after);
@@ -91,7 +85,7 @@ function renameMethod(before: Def[], after: Def[]): boolean {
 	);
 }
 
-function extractMethod(input: CommitInput, before: Def[], after: Def[]): boolean {
+function extractMethod(input: CommitInput, before: DefSpan[], after: DefSpan[]): boolean {
 	const old = names(before);
 	const parentLines = new Set(normalise([...input.parent.values()].join("\n").split("\n")));
 	return after.some((d) => {
@@ -126,7 +120,10 @@ function classLabels(input: CommitInput): string[] {
 		else {
 			const path = [...input.parent].find(([, t]) => classSpan(t, name) !== null)?.[0] ?? "";
 			const outcome = classifyUnit({ path, owner: name }, input.parent, input.child, input.renames);
-			if (outcome === "merged") out.push("Inline Class");
+			const same =
+				outcome === "removed" &&
+				classInHome(input.parent, input.child, input.renames, path, name) === "inlined";
+			if (outcome === "merged" || same) out.push("Inline Class");
 		}
 	}
 	return out;

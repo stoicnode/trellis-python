@@ -18,6 +18,7 @@ import { densityRecord } from "../metrics/aposd-handlers.ts";
 import { shallowRecords } from "../metrics/aposd-shallow.ts";
 import { buildSyntaxInventory } from "../syntax/index.ts";
 import type { TriageScan } from "./aposd-triage.ts";
+import { enclosingDef } from "./commit-fix-defs.ts";
 import type { Tree } from "./survival-text.ts";
 
 /** The finding-only kinds (the two triaged kinds are read from the triage records). */
@@ -40,6 +41,8 @@ export interface KindFinding {
 	size: number | null;
 	/** Enclosing class name for member findings, else null. */
 	className: string | null;
+	/** The defs the finding is about (forwarders, chain functions, functions sharing a handler). */
+	defs: string[];
 }
 
 export interface SideFacts {
@@ -57,6 +60,30 @@ function sizeOf(kind: FindingKind, facts: Record<string, unknown>): number | nul
 	if (kind === "pass-through-variable" && typeof facts.intermediates === "number")
 		return facts.intermediates;
 	return null;
+}
+
+const strings = (value: unknown): string[] =>
+	Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+
+/** Names of the defs a finding concerns, read from its facts (handlers: from the member lines). */
+function defsOf(kind: FindingKind, facts: Record<string, unknown>, text: string): string[] {
+	if (kind === "pass-through-method") return typeof facts.name === "string" ? [facts.name] : [];
+	if (kind === "pass-through-class") return strings(facts.forwarders);
+	if (kind === "pass-through-variable")
+		return strings(
+			(Array.isArray(facts.chain) ? facts.chain : []).map(
+				(hop: { function?: unknown }) => hop.function,
+			),
+		);
+	const members = Array.isArray(facts.members) ? facts.members : [];
+	return [
+		...new Set(
+			members.flatMap((m: { startLine?: unknown }) => {
+				const name = typeof m.startLine === "number" ? enclosingDef(text, m.startLine) : null;
+				return name === null ? [] : [name];
+			}),
+		),
+	];
 }
 
 const classOf = (owner: string): string | null => owner.match(/^class:([^/]+)/)?.[1] ?? null;
@@ -99,6 +126,7 @@ export async function scanSide(tree: Tree): Promise<SideFacts> {
 					endLine: f.range.end.line,
 					size: sizeOf(kind, facts),
 					className: classOf(owner),
+					defs: defsOf(kind, facts, tree.get(f.path) ?? ""),
 				},
 			];
 		});

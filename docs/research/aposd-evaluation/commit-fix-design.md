@@ -42,17 +42,39 @@ Rename Class and similar, or none. They only fill the WHAT-by-WHY cross-tab.
 
 - Candidates mined from the repos pinned for the survival test (clone and shallow-since machinery of
   `survival-fetch.ts` and `survival-history.ts`), 24-month window, single-parent commits touching
-  `.py`, test-only commits excluded. The refactoring-looking arm is chosen by diff structure (class
-  removed, forwarders removed, handlers removed), not by message. The control arm is ordinary
-  commits matched by repo and size bucket. Sampling is seeded.
+  `.py`, test-only commits excluded; a commit with any touched file over 300 kB is skipped whole.
+  Arms are chosen by signals the scorer never reads:
+  - **keyword**: the subject matches the simplifying-change keyword pattern (and, with `--actref`,
+    the ActRef-labelled commits are categorised as a separate `actref` arm);
+  - **control**: no keyword, matched to each keyword case on repository and touched-line-count
+    bucket (1-10, 11-50, 51-200, 200+). When a repository has no unused control in the case's
+    bucket, any unused control is taken and the report counts how often that happened;
+  - **structural**: no keyword, but the diff removes a class, 2+ forwarders or 2+ handlers. Kept
+    for coverage only. It is chosen by the structure the rules credit, so it is never compared with
+    the control.
+  Sampling is seeded.
+  The report compares the fixed rate of keyword against control with Fisher's exact test and a
+  Newcombe interval, and says what that can and cannot show: it checks that the rules respond to
+  commits their authors call simplifications, not that any label is correct.
 - `--actref <file>`: ActRef-style JSON, JSON Lines or CSV with a repo URL (or `owner/name`), a commit
   hash and optional refactoring-type labels; column names are matched loosely and validated with
   zod. ActRef is on figshare and must be fetched by the operator; nothing downloads it.
 
 ```
-bun scripts/aposd-commit-fix.ts --sample 150 --seed commit-fix-1 \
-  [--actref actref.csv] [--packets packets.jsonl] [--out docs/research/aposd-evaluation/commit-fix.md]
+bun scripts/aposd-commit-fix.ts [--actref actref.csv] [--packets packets.jsonl] \
+  [--out docs/research/aposd-evaluation/commit-fix.md]
 ```
+
+The published run in [commit-fix.md](commit-fix.md) used exactly (output path aside):
+
+```
+bun scripts/aposd-commit-fix.ts --sample 400 --max-examine 150 --window-months 24 \
+  --seed commit-fix-1 --clone-root /tmp/cf-clones --concurrency 3
+```
+
+with the survival manifests as the defaults and no `--tips`, so each repository ends at its default
+branch tip on the day of the run (2026-12-14); `--sample 400` is 16 keyword commits per repository
+at most, and keyword commits are rare, so the realised keyword arm is far smaller.
 
 ## Limits
 

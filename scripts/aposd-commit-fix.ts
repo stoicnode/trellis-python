@@ -6,8 +6,9 @@
  *        [--actref <file.json|file.csv>] [--packets <jsonl>] [--tips <tips.json>]
  *        [--clone-root <dir>] [--concurrency 3] [--out <commit-fix.md>]
  * Repositories default to the survival test's manifests; each is cloned blobless into the clone
- * root (an existing clone is fetched first). `--sample` is the number of refactoring-looking
- * commits wanted over all repositories; the control arm draws as many.
+ * root (an existing clone is fetched first). `--sample` is the number of keyword-matching
+ * commits wanted over all repositories (split evenly per repository); the control arm draws a
+ * matched control per case and the coverage-only structural arm up to the same quota.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";

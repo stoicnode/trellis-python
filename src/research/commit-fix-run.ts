@@ -1,7 +1,7 @@
 /**
  * Orchestration of the commit categoriser run (research only): read the survival repositories,
  * clone each blobless (the only network use, through the hardened git of the survival test), draw
- * the two arms, read the optional ActRef-style file, categorise every commit and collect the
+ * the three arms, read the optional ActRef-style file, categorise every commit and collect the
  * records the report renders. Clones and the categoriser run one commit at a time per repository;
  * repositories run a few at a time.
  */
@@ -61,7 +61,7 @@ export const openClone: OpenFn = async (spec, parent) => {
 export interface RunOptions {
 	seed: string;
 	windowMonths: number;
-	/** Refactoring-looking commits per arm, over all repositories. */
+	/** Keyword commits wanted over all repositories; the control and structural arms draw as many. */
 	sample: number;
 	maxExamine: number;
 	cloneRoot: string;
@@ -118,11 +118,14 @@ async function mine(spec: RepoSpec, quota: number, options: RunOptions): Promise
 		repository: spec.id,
 		eligible: sampled.eligible,
 		examined: sampled.examined,
-		refactoring: count("refactoring"),
+		keyword: count("keyword"),
 		control: count("control"),
+		structural: count("structural"),
+		fallbacks: sampled.drawn.filter((d) => d.fallback).length,
+		unmatched: sampled.unmatched,
 	};
 	options.log?.(
-		`${spec.id}: ${draw.refactoring} refactoring-looking, ${draw.control} control of ${draw.eligible} eligible`,
+		`${spec.id}: ${draw.keyword} keyword, ${draw.control} control, ${draw.structural} structural of ${draw.eligible} eligible`,
 	);
 	return { records, draw, failure: null };
 }

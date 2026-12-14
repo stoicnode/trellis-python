@@ -116,3 +116,43 @@ export const CLIENT_BEFORE = `class Client:
                 out.append(i)
         return out
 `;
+
+/** Callers of the forwarders m1..m3 of a class, through `svc` (or `svc.x` once they are gone). */
+export const USERS = (target: "svc" | "svc.x"): string => `
+
+def use(svc, v):
+    a = ${target}.m1(v)
+    b = ${target}.m2(v)
+    c = ${target}.m3(v)
+    return a, b, c
+`;
+
+/** A parameter threaded top -> mid -> low, and a function that really works. */
+export const CHAIN = `def top(cfg, v):
+    return mid(cfg, v)
+
+
+def mid(cfg, v):
+    return low(cfg, v)
+
+
+def low(cfg, v):
+    return cfg.get(v)
+`;
+
+export const WORK = `
+
+def work(items):
+    total = 0
+    for i in items:
+        if i.ok:
+            total += i.size
+    return total
+`;
+
+/** Callers of read_0..read_3, which read through the shared handler or its helper. */
+export const READERS = (read: (i: number) => string): string => `
+
+def load(path):
+    return [${Array.from({ length: 4 }, (_, i) => read(i)).join(", ")}]
+`;
