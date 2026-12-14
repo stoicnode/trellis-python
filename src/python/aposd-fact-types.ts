@@ -28,6 +28,11 @@ export type ArgSite =
 export interface PassSite {
 	callee: CalleeRef;
 	arg: ArgSite;
+	/**
+	 * The parameter is the first argument of a plain function, the call takes no other parameter
+	 * of this function, and the body keeps working with what comes back.
+	 */
+	converts: boolean;
 }
 
 export interface ParamUse {

@@ -101,13 +101,17 @@ describe("python aposd facts", () => {
 		).callables;
 		const uses = Object.fromEntries((fn?.paramUses ?? []).map((u) => [u.param, u]));
 		expect(uses.a?.passes).toEqual([
-			{ callee: { kind: "name", name: "g" }, arg: { kind: "positional", index: 0 } },
+			{
+				callee: { kind: "name", name: "g" },
+				arg: { kind: "positional", index: 0 },
+				converts: false,
+			},
 		]);
 		expect(uses.b?.passes).toEqual([
-			{ callee: { kind: "name", name: "g" }, arg: { kind: "keyword", name: "b" } },
+			{ callee: { kind: "name", name: "g" }, arg: { kind: "keyword", name: "b" }, converts: false },
 		]);
 		expect(uses.c?.passes).toEqual([
-			{ callee: { kind: "name", name: "g" }, arg: { kind: "star" } },
+			{ callee: { kind: "name", name: "g" }, arg: { kind: "star" }, converts: false },
 		]);
 		expect(uses.d?.otherUses).toBe(1);
 		expect(uses.e).toMatchObject({ otherUses: 1 });
