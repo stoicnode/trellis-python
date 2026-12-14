@@ -2,6 +2,7 @@
 
 import { unitId } from "./survival.ts";
 import type { SliceResult } from "./survival-analysis.ts";
+import { renderDesignFixed } from "./survival-design-report.ts";
 import type { DedupedWindow, RunFailure } from "./survival-orchestrate.ts";
 import {
 	buildPooled,
@@ -266,6 +267,7 @@ export function renderPooledSurvival(runs: readonly RepoRun[], header: PooledHea
 		"",
 		looTable(p),
 		"",
+		renderDesignFixed(runs, p),
 		"## Per window (EXPLORATORY, post-hoc)",
 		"",
 		"Window labels name how the old pin was chosen; the span is how far before the tip the pins actually sit, which differs by repository. The 3m window is the manifest pin itself, so its span is the pin's own age.",

@@ -1,6 +1,6 @@
 # Commit-history survival test
 
-Generated 2026-12-13; seed `survival-1`. Research only: nothing here feeds scoring.
+Generated 2026-12-14; seed `survival-1`. Research only: nothing here feeds scoring.
 
 Question: are units that triage flagged or routed to a model at an old pin more often gone or substantially changed at the latest default-branch checkout than matched unflagged units of the same repository? Gone-or-changed means removed, renamed or moved, merged or inlined, or substantially changed (normalised line Jaccard under 0.5 or a changed public set).
 
@@ -63,6 +63,32 @@ Only the `one control each` row is independent. The other rows keep every matche
 | sqlalchemy | 2.32 [1.43, 3.87] (b=58, c=25, p=0.000) | 31 | 3.00 [1.37, 7.25] (b=27, c=9, p=0.004) |
 | tornado | 1.22 [0.83, 1.80] (b=62, c=51, p=0.347) | 41 | 1.21 [0.68, 2.17] (b=29, c=24, p=0.583) |
 | werkzeug | 1.40 [0.95, 2.07] (b=67, c=48, p=0.093) | 38 | 1.30 [0.73, 2.35] (b=30, c=23, p=0.410) |
+
+## Design-fixed outcome (second outcome; defined post hoc)
+
+**Pre-registration status.** This outcome was defined after the gone-or-changed results above came back null and inconclusive, so it is post hoc with respect to that history. Its definition (rules, margin, tie handling and primary row) was fixed in `src/research/design-fix.ts` and `docs/research/aposd-evaluation/design-fix.md` before it was run on this data, and was not tuned afterwards. The gone-or-changed outcome and its numbers are unchanged.
+
+Gone-or-changed is undirected churn: a reformat or an unrelated rewrite counts like a design fix. Design-fixed asks the directed question: did the unit's own rule metric move to the healthy side by at least a fixed margin (shallow-module: implementation per interface member, or the class inlined into other code; exception-density: handlers per module line, with handlers actually removed). The same rule is applied to flagged cases and to exempt controls, so a control that improves by the same margin counts too. Evidence that conflicts or sits near the margin is `ambiguous` and gets a model packet (written to JSONL; no model is called here). Ambiguous units count as not fixed in the primary row; the two rows below it bound that choice.
+
+| slice | flagged design-fixed | control design-fixed | conditional odds ratio (exact 95%) | min detectable flagged rate |
+| --- | --- | --- | --- | --- |
+| independent: one case per file, one control each (PRIMARY) | 6/43 = 14.0% | 5/43 = 11.6% | 1.25 [0.27, 6.30] (b=5, c=4, p=1.000) | 37.3% |
+| independent, ambiguous pairs dropped | 6/39 = 15.4% | 5/39 = 12.8% | 1.25 [0.27, 6.30] (b=5, c=4, p=1.000) | 40.5% |
+| independent, ambiguous counted as fixed | 7/43 = 16.3% | 8/43 = 18.6% | 0.86 [0.24, 2.98] (b=6, c=7, p=1.000) | 46.6% |
+| pooled over nested windows (not independent) | 10/113 = 8.8% | 14/275 = 5.1% | 1.36 [0.59, 3.28] (b=15, c=11, p=0.557) | 16.7% |
+| independent, shallow-module only (exploratory) | 2/11 = 18.2% | 1/11 = 9.1% | inf [0.03, inf] (b=1, c=0, p=1.000) | 63.6% |
+| independent, exception-density only (exploratory) | 4/32 = 12.5% | 4/32 = 12.5% | 1.00 [0.19, 5.37] (b=4, c=4, p=1.000) | 43.4% |
+
+Category counts per arm (independent pairs, then every matched unit across nested windows):
+
+| set | arm | units | fixed | worsened | unrelated-change | removed | unchanged | ambiguous |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| independent | flagged | 43 | 6 | 1 | 13 | 4 | 18 | 1 |
+| independent | control | 43 | 5 | 2 | 10 | 8 | 15 | 3 |
+| pooled | flagged | 113 | 10 | 3 | 24 | 9 | 64 | 3 |
+| pooled | control | 275 | 14 | 23 | 44 | 23 | 161 | 10 |
+
+Ambiguous: 4 of 86 independent units and 13 of 388 pooled units. Their packets are in `docs/research/aposd-evaluation/data/design-fix-packets.jsonl`.
 
 ## Per window (EXPLORATORY, post-hoc)
 
@@ -182,9 +208,9 @@ Each repository is one blobless clone under the work directory; old trees and th
 | rich | manifest | 24m | rich | 349042fd89 2024-05-01 | 3a109ccdff 2026-11-07 | 30.2 | 3 cases / 0 unmatched |
 | rich | manifest | 12m | rich | 2b0234ee83 2025-06-21 | 3a109ccdff 2026-11-07 | 16.6 | 2 cases / 1 unmatched |
 | rich | manifest | 3m | rich | 9d8f9a372c 2026-06-23 | 3a109ccdff 2026-11-07 | 4.5 | 3 cases / 0 unmatched |
-| numpy | manifest | 24m | numpy | ff1c4e61b7 2024-09-21 | 6f2fae69dd 2026-12-13 | 26.7 | 10 cases / 2 unmatched |
-| numpy | manifest | 12m | numpy | c8c3ea4464 2025-09-21 | 6f2fae69dd 2026-12-13 | 14.7 | 10 cases / 2 unmatched |
-| numpy | manifest | 3m | numpy | 0714bda057 2026-09-22 | 6f2fae69dd 2026-12-13 | 2.7 | 5 cases / 6 unmatched |
+| numpy | manifest | 24m | numpy | ff1c4e61b7 2024-09-21 | e3e07bf9b5 2026-12-13 | 26.7 | 10 cases / 2 unmatched |
+| numpy | manifest | 12m | numpy | c8c3ea4464 2025-09-21 | e3e07bf9b5 2026-12-13 | 14.7 | 10 cases / 2 unmatched |
+| numpy | manifest | 3m | numpy | 0714bda057 2026-09-22 | e3e07bf9b5 2026-12-13 | 2.7 | 5 cases / 6 unmatched |
 | sqlalchemy | manifest | 24m | lib/sqlalchemy | a32b917a88 2024-09-19 | 9a038afe71 2026-12-10 | 26.7 | 12 cases / 0 unmatched |
 | sqlalchemy | manifest | 12m | lib/sqlalchemy | fb3243475e 2025-09-20 | 9a038afe71 2026-12-10 | 14.6 | 12 cases / 0 unmatched |
 | sqlalchemy | manifest | 3m | lib/sqlalchemy | 6e870776cb 2026-09-21 | 9a038afe71 2026-12-10 | 2.6 | 11 cases / 1 unmatched |

@@ -7,7 +7,7 @@
 
 import { join } from "node:path";
 import { z } from "zod";
-import { triageRecordsIn } from "./aposd-triage.ts";
+import { type TriageScan, triageRecordsIn } from "./aposd-triage.ts";
 import {
 	cloneBlobless,
 	commitAtOrBefore,
@@ -100,6 +100,7 @@ interface WindowJob {
 	cloned: Cloned;
 	reference: { sha: string; date: string };
 	latestTree: Map<string, string>;
+	latestScan: TriageScan;
 	options: RunOptions;
 	/** Old pins already used for this scope, by commit, with the window that used each. */
 	seen: Map<string, string>;
@@ -153,6 +154,7 @@ async function runWindow(job: WindowJob): Promise<RepoRun | RunFailure | Deduped
 			latestSha: cloned.tip,
 			pinTree: await readPyTree(dir.dir),
 			latestTree: job.latestTree,
+			latestScan: job.latestScan,
 			scan: await triageRecordsIn(dir.dir),
 		},
 		{ seed: options.seed, deepen: options.history ? deepen : null, workDir: options.cloneRoot },
@@ -206,6 +208,7 @@ async function runScope(opened: Opened, scope: string, options: RunOptions): Pro
 		return result;
 	}
 	const latestTree = await readPyTree(tipDir.dir);
+	const latestScan = await triageRecordsIn(tipDir.dir);
 	const seen = new Map<string, string>();
 	for (const window of options.windows) {
 		const done = await runWindow({
@@ -215,6 +218,7 @@ async function runScope(opened: Opened, scope: string, options: RunOptions): Pro
 			cloned,
 			reference,
 			latestTree,
+			latestScan,
 			options,
 			seen,
 		});

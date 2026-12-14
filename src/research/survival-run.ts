@@ -3,6 +3,7 @@
 import { readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import type { TriageScan } from "./aposd-triage.ts";
+import { categoriseDesignFix } from "./design-fix.ts";
 import { type Matching, matchControls, type Unit, unitId, unitsOf } from "./survival.ts";
 import type { UnitOutcome } from "./survival-analysis.ts";
 import { actRefHits, type DeepenFn, renameMap } from "./survival-history.ts";
@@ -39,6 +40,8 @@ export interface RepoInput {
 	pinTree: Tree;
 	latestTree: Tree;
 	scan: TriageScan;
+	/** Triage of the latest tree; without it the design-fixed outcome is not computed. */
+	latestScan?: TriageScan;
 }
 
 export interface RepoRun {
@@ -105,7 +108,18 @@ export async function evaluateRepo(
 						unit.owner,
 					)
 				: null;
-		outcomes.set(unitId(unit), { outcome, goneOrChanged: goneOrChanged(outcome), actRef });
+		const design =
+			input.latestScan === undefined
+				? null
+				: categoriseDesignFix({
+						unit,
+						pin: input.pinTree,
+						latest: input.latestTree,
+						pinScan: input.scan,
+						latestScan: input.latestScan,
+						renames,
+					});
+		outcomes.set(unitId(unit), { outcome, goneOrChanged: goneOrChanged(outcome), actRef, design });
 	}
 	return {
 		id: input.id,

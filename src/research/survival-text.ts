@@ -73,18 +73,22 @@ function changed(before: string[], after: string[], publicBefore: string[], publ
 	);
 }
 
-function absorbedElsewhere(lines: readonly string[], latest: Tree, skip: string): boolean {
+/** The one other file in `latest` that holds at least 60% of the body's normalised lines, or null. */
+export function absorbingFile(lines: readonly string[], latest: Tree, skip: string): string | null {
 	const body = new Set(normalise(lines));
-	if (body.size < MIN_BODY_LINES) return false;
+	if (body.size < MIN_BODY_LINES) return null;
 	for (const [path, text] of latest) {
 		if (path === skip) continue;
 		const there = new Set(normalise(text.split("\n")));
 		let hit = 0;
 		for (const line of body) if (there.has(line)) hit++;
-		if (hit / body.size >= MERGE_SHARE) return true;
+		if (hit / body.size >= MERGE_SHARE) return path;
 	}
-	return false;
+	return null;
 }
+
+const absorbedElsewhere = (lines: readonly string[], latest: Tree, skip: string): boolean =>
+	absorbingFile(lines, latest, skip) !== null;
 
 export interface UnitRef {
 	path: string;

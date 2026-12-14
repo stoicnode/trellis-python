@@ -3,7 +3,7 @@
  * Multi-window commit-history survival test (research only; outside `trellis audit`).
  * usage: aposd-survival.ts --manifest <manifest.json> [--extra-manifest <survival-extra-manifest.json>]
  *        --out <survival.md> [--clone-root <dir>] [--tree-root <dir>] [--seed <text>]
- *        [--only <id,id>] [--no-history]
+ *        [--only <id,id>] [--no-history] [--packets <design-fix-packets.jsonl>]
  * Every repository is fetched with `git clone --filter=blob:none --no-checkout` into the clone
  * root (an existing clone is fetched first); windows and the latest tree are exported with
  * `git archive`. Entries are validated (id, https github.com URL, commit hex, scope) and git runs
@@ -12,6 +12,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { designPackets } from "../src/research/survival-design-report.ts";
 import { prepareWorkDir } from "../src/research/survival-fetch.ts";
 import {
 	DEFAULT_WINDOWS,
@@ -90,6 +91,8 @@ async function main(): Promise<void> {
 			`${spec.id}: ${cases || "no runs"} ${result.failures.map((f) => f.class).join(",")}`,
 		);
 	}
+	if (args.includes("--packets"))
+		writeFileSync(resolve(argument(args, "--packets")), designPackets(runs));
 	writeFileSync(
 		resolve(argument(args, "--out")),
 		renderPooledSurvival(runs, {
