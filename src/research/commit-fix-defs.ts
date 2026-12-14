@@ -228,3 +228,24 @@ export function classInHome(
 	if (renamed) return "renamed";
 	return absorbedInHome(before, text) ? "inlined" : null;
 }
+
+/** The text of a comment line without its `#` marks, whitespace squeezed (null for a code line). */
+const commentText = (line: string): string | null => {
+	const t = line.trim();
+	return t.startsWith("#") ? t.replace(/^#+\s*/, "").replace(/\s+/g, " ") : null;
+};
+
+/**
+ * Whether the code lost between `before` and the child text merely became comments: of the
+ * normalised code lines of `before` that are no longer code lines of `after`, at least
+ * `MERGE_SHARE` appear there as comment text. Commenting code out removes it from the program and
+ * adds nothing, so it is a removal, never a consolidation or an absorption.
+ */
+export function commentedOut(before: readonly string[], after: string): boolean {
+	const lines = after.split("\n");
+	const code = new Set(normalise(lines));
+	const comments = new Set(lines.flatMap((l) => commentText(l) ?? []));
+	const lost = normalise(before).filter((line) => !code.has(line));
+	if (lost.length === 0) return false;
+	return lost.filter((line) => comments.has(line)).length / lost.length >= MERGE_SHARE;
+}

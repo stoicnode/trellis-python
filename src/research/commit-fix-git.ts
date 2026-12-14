@@ -89,6 +89,12 @@ async function blob(root: string, rev: string, path: string): Promise<string | n
 	return shown.ok ? shown.out : null;
 }
 
+/** The reasons a commit is skipped, named as the report counts them. */
+export const SKIP_MISSING = "commit not in the clone";
+export const SKIP_TEST_ONLY = "touches only test files";
+export const SKIP_NO_PYTHON = "touches no Python file";
+export const SKIP_TOO_MANY = `touches more than ${MAX_FILES} production files`;
+
 export type ReadResult = { ok: true; input: CommitInput } | { ok: false; reason: string };
 
 /** The parent and child trees of the changes, or null when any touched file is over the size cap. */
@@ -117,17 +123,16 @@ export async function readCommit(
 	const format = "--format=%H%x1f%P%x1f%s";
 	const head = await runGit(root, ["show", "-s", format, "--end-of-options", hash]);
 	const [full = "", parents = "", subject = ""] = head.out.trim().split("\x1f");
-	if (!head.ok || !/^[0-9a-f]{40}$/.test(full))
-		return { ok: false, reason: "commit not in the clone" };
+	if (!head.ok || !/^[0-9a-f]{40}$/.test(full)) return { ok: false, reason: SKIP_MISSING };
 	if (!/^[0-9a-f]{40}$/.test(parents)) return { ok: false, reason: "not a single-parent commit" };
 	const flags = ["--name-status", "--no-ext-diff", "--no-textconv", "-l5000"];
 	const diff = await runGit(root, ["diff", "-M", ...flags, parents, full]);
 	if (!diff.ok) return { ok: false, reason: "git diff failed" };
-	const changes = parseChanges(diff.out).filter(
-		(c) => isProductionPython(c.to) && underScopes(c.to, scopes),
-	);
-	if (changes.length === 0) return { ok: false, reason: "no production Python file touched" };
-	if (changes.length > MAX_FILES) return { ok: false, reason: `more than ${MAX_FILES} files` };
+	const python = parseChanges(diff.out).filter((c) => c.to.endsWith(".py"));
+	const changes = python.filter((c) => isProductionPython(c.to) && underScopes(c.to, scopes));
+	if (changes.length === 0)
+		return { ok: false, reason: python.length > 0 ? SKIP_TEST_ONLY : SKIP_NO_PYTHON };
+	if (changes.length > MAX_FILES) return { ok: false, reason: SKIP_TOO_MANY };
 	const read = await trees(root, parents, full, changes);
 	if (read === null) return { ok: false, reason: `a touched file is over ${MAX_FILE_BYTES} bytes` };
 	return { ok: true, input: { repository, hash: full, subject, ...read } };

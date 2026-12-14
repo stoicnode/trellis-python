@@ -18,7 +18,7 @@ import { densityRecord } from "../metrics/aposd-handlers.ts";
 import { shallowRecords } from "../metrics/aposd-shallow.ts";
 import { buildSyntaxInventory } from "../syntax/index.ts";
 import type { TriageScan } from "./aposd-triage.ts";
-import { enclosingDef } from "./commit-fix-defs.ts";
+import { enclosingDef, scanText } from "./commit-fix-defs.ts";
 import type { Tree } from "./survival-text.ts";
 
 /** The finding-only kinds (the two triaged kinds are read from the triage records). */
@@ -43,6 +43,12 @@ export interface KindFinding {
 	className: string | null;
 	/** The defs the finding is about (forwarders, chain functions, functions sharing a handler). */
 	defs: string[];
+	/**
+	 * What the finding forwards, with every callee name left out (forwarded parameters, arity, size
+	 * of the forwarder), so the same finding under renamed callees compares equal; null when the
+	 * kind has no such structure.
+	 */
+	shape: string | null;
 }
 
 export interface SideFacts {
@@ -86,6 +92,20 @@ function defsOf(kind: FindingKind, facts: Record<string, unknown>, text: string)
 	];
 }
 
+/** Parameters and body size of each def a finding is about, plus the threaded parameter. */
+function shapeOf(kind: FindingKind, facts: Record<string, unknown>, defs: string[], text: string) {
+	if (kind !== "pass-through-method" && kind !== "pass-through-variable") return null;
+	const spans = scanText(text).defs;
+	const parts = defs.map((name) => {
+		const d = spans.find((s) => s.name === name);
+		return d === undefined ? name : `(${d.params.join(",")}):${d.body.length}`;
+	});
+	const hops = Array.isArray(facts.chain)
+		? facts.chain.map((h: { parameter?: unknown }) => String(h.parameter))
+		: [];
+	return `${kind}|${String(facts.parameter ?? "")}|${hops.join(">")}|${parts.join(";")}`;
+}
+
 const classOf = (owner: string): string | null => owner.match(/^class:([^/]+)/)?.[1] ?? null;
 
 /** Write `tree` under a fresh temp directory (the caller removes it). */
@@ -117,6 +137,8 @@ export async function scanSide(tree: Tree): Promise<SideFacts> {
 			const facts = f.facts ?? {};
 			if (kind === undefined || facts.sourceSet !== "production") return [];
 			const owner = typeof facts.ownerKey === "string" ? facts.ownerKey : "";
+			const text = tree.get(f.path) ?? "";
+			const defs = defsOf(kind, facts, text);
 			return [
 				{
 					kind,
@@ -126,7 +148,8 @@ export async function scanSide(tree: Tree): Promise<SideFacts> {
 					endLine: f.range.end.line,
 					size: sizeOf(kind, facts),
 					className: classOf(owner),
-					defs: defsOf(kind, facts, tree.get(f.path) ?? ""),
+					defs,
+					shape: shapeOf(kind, facts, defs, text),
 				},
 			];
 		});

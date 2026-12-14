@@ -68,6 +68,8 @@ export interface RunOptions {
 	repos: readonly RepoSpec[];
 	tips?: Readonly<Record<string, string>>;
 	actref?: readonly ActRefEntry[];
+	/** Read only the ActRef entries: the survival repositories are not cloned or mined. */
+	actrefOnly?: boolean;
 	open?: OpenFn;
 	concurrency?: number;
 	log?: (line: string) => void;
@@ -75,10 +77,18 @@ export interface RunOptions {
 
 export interface RunResult {
 	records: CommitRecord[];
-	meta: Pick<ReportMeta, "repos" | "failures" | "quota" | "tipsPinned">;
+	meta: Pick<ReportMeta, "repos" | "failures" | "quota" | "tipsPinned" | "skips" | "actrefOnly">;
 }
 
-type Outcome = { records: CommitRecord[]; draw: RepoDraw | null; failure: string | null };
+type Outcome = {
+	records: CommitRecord[];
+	draw: RepoDraw | null;
+	failure: string | null;
+	/** Reason to number of ActRef commits skipped for it. */
+	skips?: Map<string, number>;
+};
+
+export const SKIP_UNOPENED = "repository could not be cloned";
 
 /** The tip of a repository: the pinned commit when the tips file names one, else the clone's. */
 async function tipOf(
@@ -138,11 +148,21 @@ async function actrefRecords(
 	options: RunOptions,
 ): Promise<Outcome> {
 	const opened = await (options.open ?? openClone)({ id, remote }, options.cloneRoot);
-	if (!opened.ok) return { records: [], draw: null, failure: opened.message };
+	if (!opened.ok)
+		return {
+			records: [],
+			draw: null,
+			failure: opened.message,
+			skips: new Map([[SKIP_UNOPENED, entries.length]]),
+		};
 	const records: CommitRecord[] = [];
+	const skips = new Map<string, number>();
 	for (const entry of entries) {
 		const read = await readCommit(opened.root, id, entry.hash);
-		if (!read.ok) continue;
+		if (!read.ok) {
+			skips.set(read.reason, (skips.get(read.reason) ?? 0) + 1);
+			continue;
+		}
 		records.push({
 			source: "actref",
 			fix: await categoriseCommit(read.input),
@@ -151,7 +171,7 @@ async function actrefRecords(
 			given: entry.labels,
 		});
 	}
-	return { records, draw: null, failure: null };
+	return { records, draw: null, failure: null, skips };
 }
 
 /** Run `jobs` with at most `width` in flight, keeping the input order of the results. */
@@ -166,12 +186,16 @@ async function pool<T>(jobs: ReadonlyArray<() => Promise<T>>, width: number): Pr
 	return results;
 }
 
+const bySkip = (a: { reason: string; count: number }, b: { reason: string; count: number }) =>
+	b.count - a.count || a.reason.localeCompare(b.reason);
+
 /** Draw, categorise and collect everything the report needs. */
 export async function runCommitFix(options: RunOptions): Promise<RunResult> {
-	const quota = Math.max(1, Math.ceil(options.sample / Math.max(1, options.repos.length)));
+	const repos = options.actrefOnly === true ? [] : options.repos;
+	const quota = Math.max(1, Math.ceil(options.sample / Math.max(1, repos.length)));
 	const width = options.concurrency ?? 3;
 	const mined = await pool(
-		options.repos.map((spec) => () => mine(spec, quota, options)),
+		repos.map((spec) => () => mine(spec, quota, options)),
 		width,
 	);
 	const byRepo = new Map<string, { remote: string; entries: ActRefEntry[] }>();
@@ -194,14 +218,19 @@ export async function runCommitFix(options: RunOptions): Promise<RunResult> {
 			? []
 			: [
 					{
-						repository: options.repos[i]?.id ?? [...byRepo.keys()][i - mined.length] ?? "?",
+						repository: repos[i]?.id ?? [...byRepo.keys()][i - mined.length] ?? "?",
 						message: o.failure,
 					},
 				],
 	);
+	const skips = new Map<string, number>();
+	for (const o of all)
+		for (const [reason, n] of o.skips ?? []) skips.set(reason, (skips.get(reason) ?? 0) + n);
 	return {
 		records: all.flatMap((o) => o.records),
 		meta: {
+			skips: [...skips].map(([reason, count]) => ({ reason, count })).sort(bySkip),
+			actrefOnly: options.actrefOnly === true,
 			repos: mined.flatMap((o) => (o.draw === null ? [] : [o.draw])),
 			failures,
 			quota,

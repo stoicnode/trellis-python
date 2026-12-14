@@ -82,3 +82,38 @@ describe("readActRef", () => {
 		expect(out.rejected[0]?.reason).toContain("not allowed");
 	});
 });
+
+describe("readActRef on the real ActRef CSV", () => {
+	const url = (h: string) => `https://github.com/psf/black/commit/${h}`;
+	const csv = [
+		"sha,refactoring_type,url,match_type",
+		`${H1},Extract Method,${url(H1)},TP`,
+		`${H1},Rename Method,${url(H1)},FN`,
+		`${H1},Move Class,${url(H1)},FP`,
+		`${H2},Inline Method,${url("c".repeat(40))},TP`,
+		`${"d".repeat(40)},Extract Method,https://github.com/pallets/click/commit/${"d".repeat(40)},FP`,
+		"",
+	].join("\n");
+
+	test("keeps only TP and FN rows as labels, one entry per commit", () => {
+		const out = readActRef(csv, "actref.csv");
+		expect(out.rejected).toEqual([]);
+		expect(out.ignored).toBe(2);
+		expect(out.entries.map((e) => [e.id, e.hash, e.labels])).toEqual([
+			["psf-black", H1, ["Extract Method", "Rename Method"]],
+			["psf-black", H2, ["Inline Method"]],
+		]);
+	});
+
+	test("takes the repository from the commit URL and the commit from sha", () => {
+		const out = readActRef(csv, "actref.csv");
+		expect(out.entries[1]?.remote).toBe("https://github.com/psf/black.git");
+		expect(out.entries[1]?.hash).toBe(H2);
+	});
+
+	test("accepts a commit URL as a repository", () => {
+		expect(toRemote(`https://github.com/psf/black/commit/${H1}`)).toBe(
+			"https://github.com/psf/black.git",
+		);
+	});
+});

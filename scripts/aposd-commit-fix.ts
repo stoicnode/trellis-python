@@ -3,12 +3,14 @@
  * Commit design-fix categoriser run (research only; outside `trellis audit`; no model, no network
  * except `git`). usage: aposd-commit-fix.ts [--manifest <manifest.json>] [--extra-manifest <m.json>]
  *        [--only <id,id>] [--window-months 24] [--sample 150] [--max-examine 150] [--seed <text>]
- *        [--actref <file.json|file.csv>] [--packets <jsonl>] [--tips <tips.json>]
+ *        [--actref <file.json|file.csv>] [--actref-only] [--packets <jsonl>] [--tips <tips.json>]
  *        [--clone-root <dir>] [--concurrency 3] [--out <commit-fix.md>]
  * Repositories default to the survival test's manifests; each is cloned blobless into the clone
  * root (an existing clone is fetched first). `--sample` is the number of keyword-matching
  * commits wanted over all repositories (split evenly per repository); the control arm draws a
  * matched control per case and the coverage-only structural arm up to the same quota.
+ * `--actref-only` reads only the ActRef file: the survival repositories are not cloned or mined
+ * and the report omits the keyword, control, structural and per-repository sections.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -40,6 +42,8 @@ async function main(): Promise<void> {
 		.flatMap((m) => reposOfManifest(json(m)))
 		.filter((r) => only === null || only.includes(r.id));
 	const actrefFile = args.includes("--actref") ? argument(args, "--actref") : null;
+	const actrefOnly = args.includes("--actref-only");
+	if (actrefOnly && actrefFile === null) throw new Error("--actref-only needs --actref <file>");
 	const actref =
 		actrefFile === null ? null : readActRef(readFileSync(resolve(actrefFile), "utf8"), actrefFile);
 	const tips = args.includes("--tips")
@@ -59,6 +63,7 @@ async function main(): Promise<void> {
 		repos,
 		...(tips === undefined ? {} : { tips }),
 		...(actref === null ? {} : { actref: actref.entries }),
+		actrefOnly,
 		concurrency: Number(argument(args, "--concurrency", "3")),
 		log: (line) => console.error(line),
 	});
@@ -81,6 +86,7 @@ async function main(): Promise<void> {
 							file: actrefFile.split("/").pop() ?? actrefFile,
 							entries: actref.entries.length,
 							rejected: actref.rejected.length,
+							ignored: actref.ignored,
 						},
 		}),
 	);

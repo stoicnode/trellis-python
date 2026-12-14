@@ -5,14 +5,22 @@
  * categoriser unit by unit, so its move, reformat and count guards apply unchanged.
  */
 
-import { callersRewired, classInHome, isDefined, scanText } from "./commit-fix-defs.ts";
+import { classInHome, commentedOut, isDefined } from "./commit-fix-defs.ts";
 import type { FindingKind, KindFinding, SideFacts } from "./commit-fix-facts.ts";
+import {
+	absorbed,
+	COMMENTED,
+	copyOfParent,
+	REMOVED,
+	type UnitList,
+	unfixed,
+} from "./commit-fix-guards.ts";
 import type { CommitInput, FixKind, KindDelta, KindVerdict } from "./commit-fix-types.ts";
 import type { AmbiguityPacket } from "./design-fix.ts";
 import { type Category, categoriseDesignFix, movement } from "./design-fix.ts";
 import { handlersRelocated } from "./design-fix-handlers.ts";
 import { unitsOf } from "./survival.ts";
-import { absorbingFile, classifyUnit, classSpan, MERGE_SHARE, normalise } from "./survival-text.ts";
+import { classifyUnit, classSpan, MERGE_SHARE, normalise } from "./survival-text.ts";
 
 export interface KindOutcome {
 	delta: KindDelta;
@@ -105,13 +113,31 @@ function pair(
 		const twin = [...pool].find(
 			([, c]) => c.owner === p.owner || shares(mine, masked(child.tree.get(c.path) ?? "", c)),
 		);
-		if (twin === undefined) gone.push(p);
-		else {
+		const same = twin === undefined ? sameStructure(p, pool, renames) : undefined;
+		if (twin !== undefined) {
 			pool.delete(twin[0]);
 			moved.push(p);
-		}
+		} else if (same !== undefined) {
+			pool.delete(keyOf(same.path, same.owner));
+			survived.push([p, same]);
+		} else gone.push(p);
 	}
 	return { survived, moved, gone, added: [...pool.values()] };
+}
+
+/**
+ * A child finding that is the parent's own structure under new callee names: same file, same
+ * forwarded parameters, same arity and size. Renaming what a finding calls (or what it is called)
+ * does not change what it forwards, so it persists and is never counted as fixed or added.
+ */
+function sameStructure(
+	p: KindFinding,
+	pool: ReadonlyMap<string, KindFinding>,
+	renames: ReadonlyMap<string, string>,
+): KindFinding | undefined {
+	if (p.shape === null) return undefined;
+	const home = renames.get(p.path) ?? p.path;
+	return [...pool.values()].find((c) => c.path === home && c.shape === p.shape);
 }
 
 const classDefined = (tree: ReadonlyMap<string, string>, name: string): boolean =>
@@ -128,31 +154,15 @@ function lostDefs(p: KindFinding, input: CommitInput): string[] {
 		(name) => ![...input.child.values()].some((text) => isDefined(text, name, cls)),
 	);
 }
-
-/**
- * Whether every vanished def was absorbed rather than merely deleted: its callers existed and now
- * call something else (same call count at each caller), or another file holds its body (as
- * `fateOfClass` requires). Deleting dead code is neither, so it is not a design fix.
- */
-function absorbed(p: KindFinding, lost: readonly string[], input: CommitInput): boolean {
-	if (callersRewired(lost, input.parent, input.child, input.renames)) return true;
-	const home = input.renames.get(p.path) ?? p.path;
-	const spans = scanText(input.parent.get(p.path) ?? "").defs;
-	return lost.every(
-		(name) =>
-			absorbingFile(
-				spans.filter((d) => d.name === name).flatMap((d) => d.body),
-				input.child,
-				home,
-			) !== null,
-	);
+/** The code of a finding's own lines became comments in the child's version of its file. */
+function commentedFinding(p: KindFinding, input: CommitInput): boolean {
+	const lines = (input.parent.get(p.path) ?? "").split("\n").slice(p.line - 1, p.endLine);
+	return commentedOut(lines, input.child.get(input.renames.get(p.path) ?? p.path) ?? "");
 }
-
-const REMOVED = (lost: readonly string[]): string =>
-	`${lost.join(", ")} removed with no rewired caller or absorbing code: removal, not a design fix`;
 
 function fateOfGone(p: KindFinding, input: CommitInput): [Fate, string] {
 	const home = input.renames.get(p.path) ?? p.path;
+	if (input.child.has(home) && commentedFinding(p, input)) return ["skip", COMMENTED];
 	if (p.kind === "pass-through-class") return fateOfClass(p, input);
 	if (!input.child.has(home)) return ["skip", `${p.path} was deleted with the finding (removal)`];
 	if (p.className !== null && !classDefined(input.child, p.className))
@@ -160,7 +170,7 @@ function fateOfGone(p: KindFinding, input: CommitInput): [Fate, string] {
 	if (p.kind === "repeated-handler" && handlersRelocated(p.path, input.parent, input.child, home))
 		return ["moved", "the handlers reappear in other files"];
 	const lost = lostDefs(p, input);
-	if (lost.length > 0 && !absorbed(p, lost, input)) return ["skip", REMOVED(lost)];
+	if (lost.length > 0 && !absorbed(p.path, lost, input)) return ["skip", REMOVED(lost)];
 	if (p.kind === "pass-through-method" && stillDefined(p, input.child.get(home) ?? ""))
 		return ["uncertain", `${nameOf(p.owner)} is no longer a forwarder but still exists`];
 	return ["fixed", `${p.kind} ${nameOf(p.owner)} is gone from ${home}`];
@@ -209,6 +219,25 @@ function shrank(p: KindFinding, c: KindFinding): "better" | "near" | null {
 	return move === "better" ? "better" : move === "near-better" ? "near" : null;
 }
 
+/** Count a surviving finding that shrank, unless the shrinking was a removal in disguise. */
+function shrunkBy(d: KindDelta, p: KindFinding, c: KindFinding, input: CommitInput): void {
+	const s = shrank(p, c);
+	if (s === null) return;
+	const lost = lostDefs(p, input);
+	const note = commentedFinding(p, input)
+		? COMMENTED
+		: lost.length > 0 && !absorbed(p.path, lost, input)
+			? REMOVED(lost)
+			: null;
+	if (note !== null) {
+		d.notes.push(note);
+		return;
+	}
+	d[s === "better" ? "removed" : "uncertain"]++;
+	d.paths.push(p.path);
+	d.notes.push(`${nameOf(p.owner)} shrank ${p.size} to ${c.size}`);
+}
+
 /** The delta of one finding-only kind. */
 export function findingKindDelta(
 	kind: FindingKind,
@@ -222,18 +251,7 @@ export function findingKindDelta(
 	d.after = child.findings.filter((f) => f.kind === kind).length;
 	d.moved = sets.moved.length;
 	d.added = sets.added.length;
-	for (const [p, c] of sets.survived) {
-		const s = shrank(p, c);
-		if (s === null) continue;
-		const lost = lostDefs(p, input);
-		if (lost.length > 0 && !absorbed(p, lost, input)) {
-			d.notes.push(REMOVED(lost));
-			continue;
-		}
-		d[s === "better" ? "removed" : "uncertain"]++;
-		d.paths.push(p.path);
-		d.notes.push(`${nameOf(p.owner)} shrank ${p.size} to ${c.size}`);
-	}
+	for (const [p, c] of sets.survived) shrunkBy(d, p, c, input);
 	for (const p of sets.gone) {
 		const [fate, note] = fateOfGone(p, input);
 		if (fate === "skip") d.notes.push(note);
@@ -245,11 +263,6 @@ export function findingKindDelta(
 		}
 	}
 	return finish(d);
-}
-
-/** Whether a flagged child unit is a copy of something already in the parent (a move or split). */
-function copyOfParent(body: readonly string[], parent: CommitInput["parent"]): boolean {
-	return absorbingFile(body, parent, "") !== null;
 }
 
 /** The delta of shallow-module: every non-exempt parent class through the design-fix categoriser. */
@@ -270,8 +283,6 @@ export function shallowDelta(parent: SideFacts, child: SideFacts, input: CommitI
 	}
 	return { delta: finish(d), packets };
 }
-
-type UnitList = ReturnType<typeof unitsOf>;
 
 /** Which delta counter a design-fix category feeds (the others feed none). */
 const SLOTS: Partial<Record<Category, "removed" | "uncertain" | "added">> = {
@@ -297,12 +308,19 @@ function record(
 			latestScan: child.scan,
 			renames: input.renames,
 		});
-		const label = `${unit.owner === "module" ? unit.path : unit.owner}: ${r.evidence.note}`;
+		const barred = unfixed(unit, r, parent, child, input);
+		const name = unit.owner === "module" ? unit.path : unit.owner;
+		if (barred !== null) {
+			d.notes.push(`${name}: ${barred}`);
+			continue;
+		}
 		const slot = SLOTS[r.category];
-		if (slot !== undefined) d[slot]++;
+		if (slot !== undefined) {
+			d[slot]++;
+			d.notes.push(`${name}: ${r.evidence.note}`);
+		}
 		if (r.category === "unrelated-change" && r.evidence.latestPath !== null) d.moved++;
 		if (r.category === "fixed" || r.category === "ambiguous") d.paths.push(unit.path);
-		if (slot !== undefined) d.notes.push(label);
 		if (r.packet !== null) packets.push(r.packet);
 	}
 }

@@ -31,7 +31,11 @@ const ALIASES = {
 		"labels",
 		"label",
 	],
+	match: ["matchtype", "match", "matchkind"],
 } as const;
+
+/** ActRef's `match_type`: only a true positive or a false negative is a real refactoring label. */
+const LABEL_MATCHES = new Set(["tp", "fn"]);
 
 const squash = (key: string): string => key.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -56,9 +60,12 @@ const labelsSchema = z
 		return [...new Set(raw.map((l) => l.trim()).filter((l) => l !== ""))];
 	});
 
-/** `owner/name`, a github URL with or without `.git`, or an `git@`-free https remote. */
+/** `owner/name`, a github URL (a commit URL too) with or without `.git`, or an https remote. */
 export function toRemote(repo: string): string | null {
-	const trimmed = repo.trim().replace(/\/+$/, "");
+	const trimmed = repo
+		.trim()
+		.replace(/\/commits?\/[^/]*$/, "")
+		.replace(/\/+$/, "");
 	const url = /^[\w.-]+\/[\w.-]+$/.test(trimmed) ? `https://github.com/${trimmed}` : trimmed;
 	const withGit = url.endsWith(".git") ? url : `${url}.git`;
 	return remoteSchema.safeParse(withGit).success ? withGit : null;
@@ -122,30 +129,52 @@ function jsonRows(text: string): Record<string, unknown>[] {
 
 export interface ActRefRead {
 	entries: ActRefEntry[];
+	/** Rows left out because their `match_type` is not TP or FN (wrong detections, not labels). */
+	ignored: number;
 	/** Rows dropped as invalid, with the reason. */
 	rejected: Array<{ row: number; reason: string }>;
 }
 
-/** Parse the file text (`.csv` by extension or leading header, else JSON) into validated entries. */
+/** The commit hash a GitHub commit URL names, when it names one. */
+const hashOfUrl = (url: unknown): string | undefined =>
+	typeof url === "string" ? url.match(/\/commits?\/([0-9a-fA-F]{7,40})\/?$/)?.[1] : undefined;
+
+/**
+ * Parse the file text (`.csv` by extension, else JSON) into validated entries. A row's repository
+ * is the repository part of its `url` (a commit URL is fine) and its commit is `sha`, never the
+ * hash inside the URL when the two differ. When the file has a `match_type` column only TP and FN
+ * rows are labels; the refactoring types of a commit's rows are merged into one entry.
+ */
 export function readActRef(text: string, name: string): ActRefRead {
 	const csv = name.toLowerCase().endsWith(".csv");
 	const rows: Record<string, unknown>[] = csv ? parseCsv(text) : jsonRows(text.trim());
-	const entries: ActRefEntry[] = [];
+	const entries = new Map<string, ActRefEntry>();
 	const rejected: ActRefRead["rejected"] = [];
-	const seen = new Set<string>();
+	let ignored = 0;
 	for (const [at, row] of rows.entries()) {
+		const match = pick(row, "match");
+		if (typeof match === "string" && !LABEL_MATCHES.has(match.trim().toLowerCase())) {
+			ignored++;
+			continue;
+		}
+		const repo = pick(row, "repo");
 		const parsed = entrySchema.safeParse({
-			repo: pick(row, "repo"),
-			hash: pick(row, "hash"),
+			repo,
+			hash: pick(row, "hash") ?? hashOfUrl(repo),
 			labels: pick(row, "labels"),
 		});
-		const key = parsed.success ? `${parsed.data.id}@${parsed.data.hash}` : "";
-		if (!parsed.success)
+		if (!parsed.success) {
 			rejected.push({ row: at + 1, reason: parsed.error.issues[0]?.message ?? "invalid" });
-		else if (!seen.has(key)) {
-			seen.add(key);
-			entries.push(parsed.data);
+			continue;
 		}
+		const key = `${parsed.data.id}@${parsed.data.hash}`;
+		const seen = entries.get(key);
+		entries.set(
+			key,
+			seen === undefined
+				? parsed.data
+				: { ...seen, labels: [...new Set([...seen.labels, ...parsed.data.labels])] },
+		);
 	}
-	return { entries, rejected };
+	return { entries: [...entries.values()], ignored, rejected };
 }

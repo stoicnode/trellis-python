@@ -5,7 +5,7 @@
 
 import { MERGE_SHARE, normalise, type Tree } from "./survival-text.ts";
 
-interface HandlerRef {
+export interface HandlerRef {
 	/** The `except` line and its body, normalised. */
 	block: string;
 	/** The function that holds it, when there is one. */
@@ -52,6 +52,24 @@ function definedNames(tree: Tree, keep: (file: string) => boolean): Set<string> 
 }
 
 /**
+ * The handlers that left a module: the pin's handler multiset minus the latest one at its home. A
+ * handler is read from `except` code lines only, so text that became a comment never counts as
+ * still there.
+ */
+export function removedHandlers(
+	path: string,
+	pin: Tree,
+	latest: Tree,
+	home: string | null,
+): HandlerRef[] {
+	const left = new Map<string, HandlerRef[]>();
+	for (const h of handlersOf(pin.get(path) ?? ""))
+		left.set(h.block, [...(left.get(h.block) ?? []), h]);
+	for (const h of handlersOf(latest.get(home ?? path) ?? "")) left.get(h.block)?.pop();
+	return [...left.values()].flat();
+}
+
+/**
  * The handlers that left the module reappear in other files of the latest tree (a file split or
  * move, not consolidation): the removed handlers are the pin's handler multiset minus the module's
  * latest one, and one reappears when its normalised text is a handler in another file or its
@@ -65,11 +83,7 @@ export function handlersRelocated(
 	home: string | null,
 ): boolean {
 	const here = home ?? path;
-	const left = new Map<string, HandlerRef[]>();
-	for (const h of handlersOf(pin.get(path) ?? ""))
-		left.set(h.block, [...(left.get(h.block) ?? []), h]);
-	for (const h of handlersOf(latest.get(here) ?? "")) left.get(h.block)?.pop();
-	const removed = [...left.values()].flat();
+	const removed = removedHandlers(path, pin, latest, home);
 	if (removed.length === 0) return false;
 	const blocks = new Set<string>();
 	const defined = definedNames(latest, (file) => file !== here);

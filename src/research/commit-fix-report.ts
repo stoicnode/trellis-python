@@ -48,7 +48,11 @@ export interface ReportMeta {
 	tipsPinned: boolean;
 	repos: RepoDraw[];
 	failures: Array<{ repository: string; message: string }>;
-	actref: { file: string; entries: number; rejected: number } | null;
+	actref: { file: string; entries: number; rejected: number; ignored?: number } | null;
+	/** ActRef commits that were not categorised, by reason (most frequent first). */
+	skips?: Array<{ reason: string; count: number }>;
+	/** The run read only the ActRef file: the arms, their comparison and the draw do not exist. */
+	actrefOnly?: boolean;
 }
 
 const SOURCES: Source[] = ["keyword", "control", "actref", "structural"];
@@ -204,6 +208,46 @@ function coverage(records: readonly CommitRecord[]): string[] {
 	return [`| category | structural arm (n=${mine.length}) |`, "|---|---|", ...rows];
 }
 
+/** The arm bullets of the draw section (the survival-repository run only). */
+function armNotes(controls: number, fallbacks: number, unmatched: number): string[] {
+	return [
+		"- **keyword**: the subject matches the survival test's simplifying-change keyword pattern. Chosen by the commit message alone; the rules never read it.",
+		`- **control**: no keyword match, matched to each keyword case on repository and touched-line-count bucket (1-10, 11-50, 51-200, 200+ lines added plus removed). ${fallbacks} of ${controls} controls came from another size bucket because the repository had none left in the case's bucket; ${unmatched} keyword cases got no control.`,
+		"- **structural**: no keyword, but the diff removes a class, at least 2 forwarders or at least 2 handlers. This arm is chosen by the same structure the rules credit, so it is circular as a test and is reported only as a coverage check (below), never compared with the control.",
+		"",
+	];
+}
+
+/** The draw paragraph of an ActRef-only run: no survival repository was mined. */
+function actrefOnlyParagraph(records: readonly CommitRecord[], meta: ReportMeta): string {
+	const file = meta.actref === null ? "the ActRef file" : `\`${meta.actref.file}\``;
+	const read =
+		meta.actref === null
+			? ""
+			: ` (${meta.actref.entries} commits read, ${meta.actref.rejected} rows rejected, ${meta.actref.ignored ?? 0} rows ignored for a \`match_type\` other than TP or FN)`;
+	return `${records.length} commits were categorised from ${file}${read}. This is an ActRef-only run: the survival repositories were not mined, so there is no keyword, control or structural arm and no comparison between them.`;
+}
+
+/** How many ActRef commits were not categorised, and why (each reason counted by name). */
+function skipSection(records: readonly CommitRecord[], meta: ReportMeta): string[] {
+	const skips = meta.skips ?? [];
+	const total = skips.reduce((n, s) => n + s.count, 0);
+	return [
+		"## ActRef commits skipped",
+		"",
+		`${inSource(records, "actref").length} of ${meta.actref?.entries ?? 0} ActRef commits were categorised; ${total} were skipped before any rule ran.`,
+		"",
+		...(skips.length === 0
+			? ["None."]
+			: [
+					"| reason | commits |",
+					"|---|---|",
+					...skips.map((s) => `| ${cell(s.reason)} | ${s.count} |`),
+				]),
+		"",
+	];
+}
+
 /** The full markdown report. */
 export function renderCommitFixReport(records: readonly CommitRecord[], meta: ReportMeta): string {
 	const [keyword, control, structural] = [
@@ -215,6 +259,7 @@ export function renderCommitFixReport(records: readonly CommitRecord[], meta: Re
 	const used = meta.repos.filter((r) => r.keyword + r.control + r.structural > 0).length;
 	const fallbacks = meta.repos.reduce((n, r) => n + r.fallbacks, 0);
 	const unmatched = meta.repos.reduce((n, r) => n + r.unmatched, 0);
+	const only = meta.actrefOnly === true;
 	const out: string[] = [
 		"# Commit design-fix categoriser",
 		"",
@@ -224,21 +269,26 @@ export function renderCommitFixReport(records: readonly CommitRecord[], meta: Re
 		"",
 		"## What was drawn",
 		"",
-		`${records.length} commits were categorised from ${used} of ${meta.repos.length} repositories (survival-test repositories; commits of the last ${meta.windowMonths} months before ${meta.tipsPinned ? "the pinned tips" : "each tip"}, single-parent, touching production \`.py\`, test-only commits excluded; target ${meta.quota} per arm per repository): ${keyword.length} keyword, ${control.length} control, ${structural.length} structural${meta.actref === null ? "" : `, ${inSource(records, "actref").length} ActRef-labelled from \`${meta.actref.file}\` (${meta.actref.entries} entries read, ${meta.actref.rejected} rejected)`}.`,
-		"",
-		"- **keyword**: the subject matches the survival test's simplifying-change keyword pattern. Chosen by the commit message alone; the rules never read it.",
-		`- **control**: no keyword match, matched to each keyword case on repository and touched-line-count bucket (1-10, 11-50, 51-200, 200+ lines added plus removed). ${fallbacks} of ${control.length} controls came from another size bucket because the repository had none left in the case's bucket; ${unmatched} keyword cases got no control.`,
-		"- **structural**: no keyword, but the diff removes a class, at least 2 forwarders or at least 2 handlers. This arm is chosen by the same structure the rules credit, so it is circular as a test and is reported only as a coverage check (below), never compared with the control.",
-		"",
-		"## Keyword versus control",
-		"",
-		...comparison(records),
+		...(only
+			? [actrefOnlyParagraph(records, meta), ""]
+			: [
+					`${records.length} commits were categorised from ${used} of ${meta.repos.length} repositories (survival-test repositories; commits of the last ${meta.windowMonths} months before ${meta.tipsPinned ? "the pinned tips" : "each tip"}, single-parent, touching production \`.py\`, test-only commits excluded; target ${meta.quota} per arm per repository): ${keyword.length} keyword, ${control.length} control, ${structural.length} structural${meta.actref === null ? "" : `, ${inSource(records, "actref").length} ActRef-labelled from \`${meta.actref.file}\` (${meta.actref.entries} entries read, ${meta.actref.rejected} rejected)`}.`,
+					"",
+					...armNotes(control.length, fallbacks, unmatched),
+					"## Keyword versus control",
+					"",
+					...comparison(records),
+				]),
 		"## Category counts (why the commit changed design)",
 		"",
 		...countsTable(records),
 		"",
-		"The structural column is a coverage check only (see above); do not read it against the control column.",
-		"",
+		...(only
+			? []
+			: [
+					"The structural column is a coverage check only (see above); do not read it against the control column.",
+					"",
+				]),
 		`Ambiguous commits: **${ambiguous}** of ${records.length}${ambiguous === 0 ? "" : " (packets written when --packets is given)"}.`,
 		"",
 		"## WHAT by WHY",
@@ -247,20 +297,22 @@ export function renderCommitFixReport(records: readonly CommitRecord[], meta: Re
 		"",
 		...crossTab(records),
 		"",
-		"## Structural arm: coverage check",
-		"",
-		"Whether the categoriser finds anything at all in commits that visibly remove a class, forwarders or handlers. It says nothing about precision, because these commits were chosen by the structure the rules credit.",
-		"",
-		...coverage(records),
-		"",
+		...(only
+			? []
+			: [
+					"## Structural arm: coverage check",
+					"",
+					"Whether the categoriser finds anything at all in commits that visibly remove a class, forwarders or handlers. It says nothing about precision, because these commits were chosen by the structure the rules credit.",
+					"",
+					...coverage(records),
+					"",
+				]),
 		"## Example commits for spot-checking",
 		"",
 		...examples(records, 2),
 		"",
-		"## Draw per repository",
-		"",
-		...drawTable(meta.repos),
-		"",
+		...(meta.actref === null ? [] : skipSection(records, meta)),
+		...(only ? [] : ["## Draw per repository", "", ...drawTable(meta.repos), ""]),
 		"## Repositories that failed",
 		"",
 		...(meta.failures.length === 0

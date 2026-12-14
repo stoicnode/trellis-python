@@ -33,6 +33,27 @@ file is never a fix; a text-identical-up-to-whitespace commit is `no-design-prob
 measurement; metric changes inside the margin are not fixes. Guards must not swallow real fixes:
 tests cover an inlined class, removed forwarders, consolidated handlers, and a move plus edit.
 
+## Removal guards (from the first ActRef read)
+
+A human diff-read of the first ActRef run found 1 of 5 design-fix labels correct. The three
+false positives and the weak one showed four rule gaps, now closed in the rules (each has a
+synthetic temp-repo test in `src/research/commit-fix-rules.test.ts`, none special-cases a commit):
+
+- **Commented-out code is a removal.** When at least 60% of the code lines lost from a finding's
+  lines (or from a unit's module) reappear as comment text in the child, the finding does not
+  count as consolidated or absorbed, for handlers, forwarders and chains alike.
+- **A renamed callee does not hide a finding.** A vanished pass-through-method or
+  pass-through-variable finding whose structure (file, forwarded parameters, arity, size) reappears
+  under other names persists; it is neither fixed nor added.
+- **Added behaviour is not depth.** A shallow class is fixed only when its interface shrank or the
+  lines it gained were already in the parent elsewhere; otherwise `unrelated-change`. Exception
+  density must have fewer handlers, not just more other code.
+- **Removal with no consolidating code.** Deleted functions that held handlers count only when
+  their callers were rewired or another file absorbed their body (same rule as the finding kinds).
+
+The one verified hit, removing a method that only calls `super()` (pass-through-method), stays a
+fix and is pinned by a test.
+
 ## WHAT labels
 
 Cheap, diff-derived, not a refactoring detector: Inline Class, Remove Parameter, Inline Method,
@@ -58,10 +79,21 @@ Rename Class and similar, or none. They only fill the WHAT-by-WHY cross-tab.
   commits their authors call simplifications, not that any label is correct.
 - `--actref <file>`: ActRef-style JSON, JSON Lines or CSV with a repo URL (or `owner/name`), a commit
   hash and optional refactoring-type labels; column names are matched loosely and validated with
-  zod. ActRef is on figshare and must be fetched by the operator; nothing downloads it.
+  zod. ActRef is on figshare and must be fetched by the operator; nothing downloads it. The real
+  file is CSV with `sha, refactoring_type, url, match_type` (2,273 rows, 500 distinct commits):
+  only TP and FN rows are labels (FP rows are wrong detections and are ignored, counted in the
+  report), the repository comes from the commit URL, the commit is `sha` when the URL's hash
+  differs, and the rows of one commit are merged.
+- `--actref-only` (with `--actref`): read only the ActRef file. The survival repositories are not
+  cloned or mined, and the report omits the keyword-versus-control, structural and
+  per-repository sections. The report always counts ActRef commits skipped before any rule ran, by
+  reason: touches only test files, touches no Python file, touches more than 12 production files,
+  commit not in the clone, repository could not be cloned (the first real run: of 96 commits, 64
+  touched only test files, 23 touched more than 12 production files and 6 were missing from a
+  clone).
 
 ```
-bun scripts/aposd-commit-fix.ts [--actref actref.csv] [--packets packets.jsonl] \
+bun scripts/aposd-commit-fix.ts [--actref actref.csv [--actref-only]] [--packets packets.jsonl] \
   [--out docs/research/aposd-evaluation/commit-fix.md]
 ```
 
