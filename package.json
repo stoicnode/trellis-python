@@ -4,7 +4,7 @@
 	"description": "Offline TypeScript and Python structural audit with a native 0–100 sloppiness index and optional unscored provider evidence",
 	"type": "module",
 	"bin": {
-		"trellis": "./src/cli/main.ts"
+		"trellis": "src/cli/main.ts"
 	},
 	"main": "src/index.ts",
 	"exports": {
@@ -38,7 +38,7 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/stoicnode/trellis-python.git"
+		"url": "git+https://github.com/stoicnode/trellis-python.git"
 	},
 	"scripts": {
 		"test": "bun test --timeout 20000",
