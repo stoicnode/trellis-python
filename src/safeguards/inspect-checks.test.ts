@@ -173,6 +173,70 @@ describe("budgets", () => {
 		expect(result?.evidence).toBe("structurally-wired");
 	});
 
+	test("a CI-reachable script file naming the budget path is structurally-wired", async () => {
+		await put(
+			"package.json",
+			manifest({
+				"check:size": "bun run scripts/check-file-sizes.ts",
+				"check:coverage:ci": "bun run scripts/check-coverage.ts --junit",
+			}),
+		);
+		await put("scripts/file-size-budgets.json", '{"threshold": 400}\n');
+		await put("scripts/coverage-budgets.json", '{"functions": 96}\n');
+		await put(
+			"scripts/check-file-sizes.ts",
+			"const BUDGETS_PATH = resolve(REPO_ROOT, 'scripts/file-size-budgets.json');\n",
+		);
+		await put("scripts/check-coverage.ts", 'const P = "coverage-budgets.json";\n');
+		await put(
+			".github/workflows/ci.yml",
+			workflow(["bun run check:size", "bun run check:coverage:ci"]),
+		);
+		const results = byId((await inspectSafeguards(repo)).results);
+		const size = results.get("file-size-budget");
+		expect(size?.evidence).toBe("structurally-wired");
+		expect(size?.notes).toContain(
+			"check:size → scripts/check-file-sizes.ts → scripts/file-size-budgets.json",
+		);
+		expect(results.get("coverage-budget")?.evidence).toBe("structurally-wired");
+	});
+
+	test("a CI step running the script file directly follows the same hop", async () => {
+		await put("package.json", manifest({}));
+		await put("scripts/file-size-budgets.json", '{"threshold": 400}\n');
+		await put("scripts/check-file-sizes.ts", "read('file-size-budgets.json');\n");
+		await put(".github/workflows/ci.yml", workflow(["bun run scripts/check-file-sizes.ts"]));
+		const result = byId((await inspectSafeguards(repo)).results).get("file-size-budget");
+		expect(result?.evidence).toBe("structurally-wired");
+	});
+
+	test("a CI-reachable script file that does not name the budget stays configured", async () => {
+		await put("package.json", manifest({ "check:size": "bun run scripts/check-file-sizes.ts" }));
+		await put("scripts/file-size-budgets.json", '{"threshold": 400}\n');
+		await put("scripts/check-file-sizes.ts", "export {};\n");
+		await put(".github/workflows/ci.yml", workflow(["bun run check:size"]));
+		const result = byId((await inspectSafeguards(repo)).results).get("file-size-budget");
+		expect(result?.evidence).toBe("configured");
+	});
+
+	test("a script file naming the budget but not CI-reachable stays configured", async () => {
+		await put("package.json", manifest({ "check:size": "bun run scripts/check-file-sizes.ts" }));
+		await put("scripts/file-size-budgets.json", '{"threshold": 400}\n');
+		await put("scripts/check-file-sizes.ts", "read('scripts/file-size-budgets.json');\n");
+		await put(".github/workflows/ci.yml", workflow(["bun test"]));
+		const result = byId((await inspectSafeguards(repo)).results).get("file-size-budget");
+		expect(result?.evidence).toBe("configured");
+	});
+
+	test("a script reachable from CI only via an opaque runner stays configured", async () => {
+		await put("package.json", manifest({ "check:size": "bun run scripts/check-file-sizes.ts" }));
+		await put("scripts/file-size-budgets.json", '{"threshold": 400}\n');
+		await put("scripts/check-file-sizes.ts", "read('file-size-budgets.json');\n");
+		await put(".github/workflows/ci.yml", workflow(["bun scripts/check-all.ts"]));
+		const result = byId((await inspectSafeguards(repo)).results).get("file-size-budget");
+		expect(result?.evidence).toBe("configured");
+	});
+
 	test("an unparseable budget file is unknown", async () => {
 		await put("package.json", manifest({}));
 		await put("scripts/coverage-budgets.json", "{ nope");

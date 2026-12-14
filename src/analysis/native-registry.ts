@@ -13,6 +13,12 @@ import {
 export const DUPLICATION_NATIVE_OPTIONS = {
 	engine: "suffix-array-lcp",
 	"work-accounting": "v2",
+	/**
+	 * Token-stream revision (trellis-57aa). `v2` excludes JSDoc comment nodes and
+	 * empty SyntaxList containers (SPEC §5.3); `v1` (unrecorded) included them.
+	 * Recorded in the analyzer identity so cross-version comparison fails closed.
+	 */
+	"token-stream": "v2",
 } as const;
 
 /** Supported native analyzer ids, sorted. */
