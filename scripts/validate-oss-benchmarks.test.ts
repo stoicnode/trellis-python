@@ -168,7 +168,9 @@ describe("open-source benchmark baseline", () => {
 		});
 		expect(byId["static-import-uncertainty"]?.sourceCoverage.production.files).toBe(2);
 		expect(byId["static-import-uncertainty"]?.metrics["import-cycle.groups"]).toMatchObject({
-			state: "incomplete",
+			// trellis-42ad: a non-literal import() is unresolvable by design and no longer blocks cycles.
+			state: "complete",
+			value: 0,
 		});
 		expect(byId["unsupported-exports"]?.unresolvedReasons).toEqual({ "unsupported-exports": 1 });
 		for (const id of [
