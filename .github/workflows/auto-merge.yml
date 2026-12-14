@@ -4,7 +4,9 @@ name: auto-merge
 # one of the deployment's dedicated bot accounts, named by the repo
 # variable AUTO_MERGE_BOT_LOGIN (unset → owner-only; a comma-separated
 # list with no spaces, e.g. `warren-run-bot`) — so they merge as soon
-# as the `ci` required check passes. Other authors' PRs still run CI
+# as the `ci` required check passes (requires branch protection on `main`
+# that requires `ci`; without it GitHub merges immediately, so the job
+# refuses to arm). Other authors' PRs still run CI
 # but require a manual `gh pr merge` (or click). Squash is the chosen
 # merge method — keeps main history linear, drops the warren/run_xxx
 # branch noise from agent-opened PRs.
@@ -12,8 +14,9 @@ name: auto-merge
 # Uses the built-in GITHUB_TOKEN (no GitHub App, no keys to rotate). The
 # repository setting "Allow auto-merge" must be on. Caveat: GitHub does not
 # start workflow runs for events caused by GITHUB_TOKEN, so a merge armed
-# here may not fire the push-to-main workflows (CI, Publish, Sync labels).
-# Run Publish via workflow_dispatch after merging a version bump.
+# here does not fire the push-to-main workflows (CI, Publish, Sync labels).
+# Run Publish (and Sync labels after a labels.yml change) via
+# workflow_dispatch after merging.
 #
 # The arm step mirrors warren's: GitHub computes mergeability
 # asynchronously after `opened` / `synchronize`, so a single
@@ -47,6 +50,15 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -uo pipefail
+
+          if [ "$(gh api "repos/$GH_REPO" --jq .allow_auto_merge)" != "true" ]; then
+            echo "::warning::'Allow auto-merge' is off for this repo — not arming."
+            exit 0
+          fi
+          if [ "$(gh api "repos/$GH_REPO/branches/main" --jq .protected)" != "true" ]; then
+            echo "::warning::main has no branch protection / required checks; arming would merge before CI finishes — not arming."
+            exit 0
+          fi
 
           if [ -n "$(gh pr view "$PR_NUMBER" --json autoMergeRequest --jq '.autoMergeRequest.enabledAt // empty')" ]; then
             echo "auto-merge already armed — nothing to do."
