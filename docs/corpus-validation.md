@@ -184,6 +184,35 @@ depended on the 50-token minimum were updated in the same change
 are now 105 tokens over 13 lines at CC 10, so they never leak hotspot
 findings).
 
+## Token-stream v2 revision (trellis-57aa)
+
+The native duplication tokenizer previously let JSDoc comment nodes and empty
+`SyntaxList` containers (`()`, `{}`) into the token stream, contradicting
+SPEC §5.3 (comments/trivia never appear; leaf *tokens* only). `function x(){}`
+produced eight stream entries (six real tokens plus two empty `SyntaxList`
+leaves) and a leading `/** docs */` added a ninth. The stream is now
+`token-stream: "v2"`, recorded in the `trellis.duplication` analyzer identity
+options, so artifacts produced under `v1` are `noncomparable` rather than
+silently compared (§9 fail-closed).
+
+Effect, measured by auditing every committed corpus fixture
+(`corpus/fixtures/*`, `corpus/oss-benchmark/fixtures/*`) and the trellis
+self-audit before and after (scoring version unchanged, `0.9.0-provisional`):
+
+- **Fixtures: no change.** Every duplication metric, group count, density, and
+  the sloppiness index of every fixture (including the clone-removal,
+  branch-growth, cycle-introduction, and dilution pairs) is identical. The
+  paired-refactor numbers above stand.
+- **trellis self-audit: small movement, index unchanged (45).** Production
+  density 0.026086 → 0.025438, duplicated lines 1256 → 1225, groups 28 → 27;
+  test density 0.088685 → 0.084064, duplicated lines 3821 → 3624, groups
+  133 → 124. The duplication contribution stays 10 points. Removing JSDoc
+  alone moves almost nothing (production +3 lines, test +34 lines, +1 test
+  group); nearly all movement comes from empty `SyntaxList` removal, which
+  shortens the normalized runs that idiomatic `()`/`{}` structure padded.
+- Minimum clone size (100 tokens) is not recalibrated: no fixture crossed a
+  threshold, and the self-audit moved less than 5 percent.
+
 ## Reproduce
 
 ```bash

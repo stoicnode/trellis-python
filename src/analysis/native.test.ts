@@ -108,6 +108,12 @@ describe("native registry", () => {
 		]);
 	});
 
+	test("records the token-stream revision in the duplication analyzer identity", () => {
+		expect(NATIVE_REGISTRY.get("trellis.duplication")?.identity.options).toMatchObject({
+			"token-stream": "v2",
+		});
+	});
+
 	test("derives the scoring catalog's required analyses without the safeguard inspection", () => {
 		expect(nativeScoringRequiredIds()).toEqual([
 			"trellis.complexity",

@@ -367,6 +367,11 @@ Semantics fixed by this decision:
   it mis-tokenizes template literals without manual re-scan state
   (reproduced); the AST walk is correct by construction and needs no second
   parse.
+  Revision `token-stream: v2` (trellis-57aa) enforces this literally: JSDoc
+  comment nodes and empty `SyntaxList` containers are not tokens. The revision
+  is recorded in the duplication analyzer identity options (§16 provenance),
+  so older artifacts compare as noncomparable; effects are in
+  `docs/corpus-validation.md`.
 - **Exact/normalized semantics**: every identifier maps to one placeholder
   and every literal (string, numeric, bigint, regex, template part) maps to
   one placeholder; all other tokens contribute their `SyntaxKind`. This
