@@ -6,7 +6,7 @@ interface Binding {
 	/** Plain local names the statement binds; an attribute or subscript target stores, it does not bind. */
 	targets: Set<string>;
 	targetNodes: Set<Node>;
-	/** Where the statement starts, or the start of the outermost loop around it: a loop carries the name round. */
+	/** Where the statement ends, or the start of the outermost loop around it: a loop carries the name round. */
 	from: number;
 	values: readonly Node[];
 }
@@ -36,10 +36,7 @@ function bindingOf(node: Node, text: string, loops: readonly Node[]): Binding | 
 	return {
 		targets: new Set(targetNodes.map((target) => slice(text, target))),
 		targetNodes: new Set(targetNodes),
-		from: Math.min(
-			node.from,
-			...loops.filter((loop) => within(loop, node)).map((loop) => loop.from),
-		),
+		from: Math.min(node.to, ...loops.filter((loop) => within(loop, node)).map((loop) => loop.from)),
 		values: kids.slice(op + 1),
 	};
 }

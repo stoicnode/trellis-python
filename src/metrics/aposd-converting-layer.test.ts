@@ -148,6 +148,41 @@ describe("aposd pass-through variables a layer converts", () => {
 		]);
 	});
 
+	test("starts the lower chain whichever order converting layers are defined in", async () => {
+		const x = ["def x(source):", "    v = a(source)", "    return v + 1"];
+		const y = ["def y(source):", "    v = x(source)", "    return v + 1"];
+		const rest = [
+			"def a(source):",
+			"    return b(source)",
+			"def b(source):",
+			"    return c(source)",
+			"def c(source):",
+			"    return d(source)",
+			"def d(source):",
+			"    return source.v",
+		];
+		for (const order of [
+			[...x, ...y],
+			[...y, ...x],
+		]) {
+			const source = [...order, ...rest, ""].join("\n");
+			const found = kind(await findings({ "c.py": source }), "aposd.pass-through-variable");
+			expect(found.map((f) => f.facts?.chain)).toHaveLength(1);
+		}
+	});
+
+	test("does not count a read in the statement that rebinds the name", async () => {
+		const middle = [
+			"def mid(source):",
+			"    value = 0",
+			"    value = blend(source, value)",
+			"    return value",
+		];
+		expect(
+			await flagged(middle, ["def blend(source, prior):", "    return source.first + prior"]),
+		).toEqual(["source"]);
+	});
+
 	test("still flags a root that converts before the parameter goes further down", async () => {
 		const source = [
 			"def top(source):",
