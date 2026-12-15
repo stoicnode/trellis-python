@@ -161,18 +161,32 @@ function pureHops(file: AposdFile): Hop[] {
 	return pure;
 }
 
-/** Pure parameters that another pure parameter is handed to: never chain roots. */
+/** The pure parameter a pass site hands the value to, when the call resolves. */
+function pureTarget(file: AposdFile, hop: Hop, site: PassSite): string | null {
+	const callee = resolveCallee(file, hop.fn, site);
+	const param = callee === null ? null : calleeParam(callee, site);
+	return callee !== null && param !== null && isPure(callee, param)
+		? `${callee.index}:${param}`
+		: null;
+}
+
+/**
+ * Pure parameters that another pure parameter is handed to: never chain roots. The search stops at a layer that
+ * converts the value, so such a layer only hides what it hands to while it is itself reached from above; a
+ * converting layer that nothing reaches is a root, and what it hands to is reached through it.
+ */
 function reachedKeys(file: AposdFile, pure: readonly Hop[]): Set<string> {
 	const reached = new Set<string>();
-	for (const hop of pure) {
+	const mark = (hop: Hop): void => {
 		const use = hop.fn.paramUses.find((candidate) => candidate.param === hop.param);
 		for (const site of use?.passes ?? []) {
-			const callee = resolveCallee(file, hop.fn, site);
-			const param = callee === null ? null : calleeParam(callee, site);
-			if (callee !== null && param !== null && isPure(callee, param))
-				reached.add(`${callee.index}:${param}`);
+			const key = pureTarget(file, hop, site);
+			if (key !== null) reached.add(key);
 		}
-	}
+	};
+	const converting = pure.filter((hop) => converts(hop.fn, hop.param));
+	for (const hop of pure) if (!converting.includes(hop)) mark(hop);
+	for (const hop of converting) if (!reached.has(`${hop.fn.index}:${hop.param}`)) mark(hop);
 	return reached;
 }
 
