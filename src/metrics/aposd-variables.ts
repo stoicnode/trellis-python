@@ -161,18 +161,43 @@ function pureHops(file: AposdFile): Hop[] {
 	return pure;
 }
 
-/** Pure parameters that another pure parameter is handed to: never chain roots. */
+/** The pure parameter a pass site hands the value to, when the call resolves. */
+function pureTarget(file: AposdFile, hop: Hop, site: PassSite): string | null {
+	const callee = resolveCallee(file, hop.fn, site);
+	const param = callee === null ? null : calleeParam(callee, site);
+	return callee !== null && param !== null && isPure(callee, param)
+		? `${callee.index}:${param}`
+		: null;
+}
+
+const keyOf = (hop: Hop): string => `${hop.fn.index}:${hop.param}`;
+
+/** Keys of the pure parameters this hop hands its value to, other than itself. */
+function handedTo(file: AposdFile, hop: Hop): string[] {
+	const use = hop.fn.paramUses.find((candidate) => candidate.param === hop.param);
+	const keys = (use?.passes ?? []).map((site) => pureTarget(file, hop, site));
+	return keys.filter((key): key is string => key !== null && key !== keyOf(hop));
+}
+
+/**
+ * Pure parameters that another pure parameter is handed to: never chain roots. The search stops at a layer that
+ * converts the value, so such a layer only hides what it hands to while it is itself reached from above; a
+ * converting layer that nothing reaches is a root, and what it hands to is reached through it. Converting layers
+ * that another converting layer reaches are dropped together, so definition order cannot change the result.
+ */
 function reachedKeys(file: AposdFile, pure: readonly Hop[]): Set<string> {
 	const reached = new Set<string>();
-	for (const hop of pure) {
-		const use = hop.fn.paramUses.find((candidate) => candidate.param === hop.param);
-		for (const site of use?.passes ?? []) {
-			const callee = resolveCallee(file, hop.fn, site);
-			const param = callee === null ? null : calleeParam(callee, site);
-			if (callee !== null && param !== null && isPure(callee, param))
-				reached.add(`${callee.index}:${param}`);
-		}
+	const converting = pure.filter((hop) => converts(hop.fn, hop.param));
+	for (const hop of pure)
+		if (!converting.includes(hop)) for (const key of handedTo(file, hop)) reached.add(key);
+	let roots = converting.filter((hop) => !reached.has(keyOf(hop)));
+	for (;;) {
+		const among = new Set(roots.flatMap((hop) => handedTo(file, hop)));
+		const next = roots.filter((hop) => !among.has(keyOf(hop)));
+		if (next.length === roots.length) break;
+		roots = next;
 	}
+	for (const hop of roots) for (const key of handedTo(file, hop)) reached.add(key);
 	return reached;
 }
 

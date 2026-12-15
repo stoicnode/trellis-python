@@ -10,6 +10,7 @@ While pre-1.0, breaking changes go in MINOR and additive changes go in PATCH.
 ## [Unreleased]
 
 ### Fixed
+- APOSD `pass-through-variable` fixes after review of the converting-layer rule: a chain below a layer that converts the value is reported again, starting at the first layer under it; a result counts as worked with only when the name is read after the binding that made it (an earlier loop variable of the same name no longer counts, a loop carrying the binding round does); `return [value]`, `{value}` and `{"k": value}` hand the value back like a tuple does. Findings can change with `aposd.enabled`.
 - A non-literal `import(expr)` is now unresolvable-by-design evidence: still a located `graph.unresolved-import` finding, but it no longer marks the dependency graph or cycle metrics incomplete or withholds the cycle score (trellis-42ad). Graph policy 1.6.0, scoring 0.10.0-provisional; older baselines need a fresh comparison.
 - Workspace packages whose declared entry names absent build output now fall back deterministically to source (tsconfig `outDir`/`rootDir`, then `dist/`/`lib/`/... to `src/`) only when the entry was selected but its output is absent; null exclusions and condition mismatches stay unresolved, recording `sourceFallback` evidence (trellis-a98b).
 - coverage-budget and file-size-budget safeguards follow CI command, package script, then local script file and report `structurally-wired` when that file names the budget (trellis-b412).
